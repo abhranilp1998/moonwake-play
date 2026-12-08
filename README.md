@@ -4,7 +4,7 @@
 
 **Draw a constellation. Hear it play.**
 
-[**Play Moonwake**](https://abhranilp1998.github.io/moonwake-play/) &nbsp; · &nbsp; [Download for offline play](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) &nbsp; · &nbsp; [Try a shared melody](https://abhranilp1998.github.io/moonwake-play/#m=AQFRDQAFAgIDAQYBCQENAQ8DEgcUCBgKGgkbCB8FVG8gdGhlIHN0YXJzbGE) &nbsp; · &nbsp; [Hear all three worlds](#one-melody-three-worlds)
+[**Play Moonwake**](https://abhranilp1998.github.io/moonwake-play/) &nbsp; · &nbsp; [Download for offline play](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) &nbsp; · &nbsp; [Try a shared melody](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) &nbsp; · &nbsp; [Hear all three worlds](#one-melody-three-worlds)
 
 ![A line of music crosses a constellation above Lunar Bay. Each star lights up and sends a ripple across the lake.](docs/showcase/lunar-bay.webp)
 
@@ -12,15 +12,23 @@
 
 Moonwake is a musical instrument you play by drawing. A line sweeping upward becomes a rising phrase. A gap leaves a moment of silence. Put three stars above one another and they ring together.
 
-[**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. After download, everything runs offline.
+[**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
 ## Send someone a melody
 
-Choose **Share** after drawing a melody. Use **Copy link** to paste it into a message, or pick an app from the share menu on supported devices. [Open this example](https://abhranilp1998.github.io/moonwake-play/#m=AQFRDQAFAgIDAQYBCQENAQ8DEgcUCBgKGgkbCB8FVG8gdGhlIHN0YXJzbGE) and press **Play** to hear *To the stars*.
+Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.
 
 A link captures the notes, world, and tempo at the moment you share. Anyone who opens it can remix the tune and share a new link. Later edits leave the first version intact. No account or file download is needed.
 
 **Want to keep the words private?** Uncheck **Include my wish** before copying. Anyone with the link can read an included wish. Moonwake stores the melody in the part of the URL after the `#` and never uploads it to a song database.
+
+## Community leaderboard
+
+[Open the leaderboard](https://abhranilp1998.github.io/moonwake-play/#board) or select the trophy. Tap a song to hear it and choose **Undo** to return to your own loop. Until the first submission, you can listen to three studio picks.
+
+**Enter a melody** opens a draft on GitHub. Give it a public title, review it, then create the issue to publish your tune under your GitHub username. Your wish is omitted. Close the issue to take your entry off the board.
+
+**Vote** by selecting the heart beside a track and adding a ❤️ reaction to its GitHub post. The board shows the ten most loved songs among the latest 100 open posts. Newer entries win ties. Anyone can listen. Posting and voting require a GitHub account.
 
 ## One melody, three worlds
 

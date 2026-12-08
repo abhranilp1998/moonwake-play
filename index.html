@@ -5,6 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#061428">
 <meta name="description" content="Draw stars to make a looping melody, hear it on three instruments, and share your melody with a link. Moonwake runs offline in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Moonwake">
+<meta property="og:title" content="Moonwake · Draw music in the sky">
+<meta property="og:description" content="Draw a constellation, hear it play, and send someone a melody.">
+<meta property="og:url" content="https://abhranilp1998.github.io/moonwake-play/">
+<meta property="og:image" content="https://abhranilp1998.github.io/moonwake-play/cards/lunar-bay.jpg">
+<meta property="og:image:secure_url" content="https://abhranilp1998.github.io/moonwake-play/cards/lunar-bay.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Moonwake in Lunar Bay, with a crescent moon over blue water.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Moonwake · Draw music in the sky">
+<meta name="twitter:description" content="Draw a constellation, hear it play, and send someone a melody.">
+<meta name="twitter:image" content="https://abhranilp1998.github.io/moonwake-play/cards/lunar-bay.jpg">
 <title>Moonwake · A musical sky</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23082037'/%3E%3Cpath fill='%23ffde99' d='M16 3Q17 15 27 16Q17 17 16 29Q15 17 5 16Q15 15 16 3'/%3E%3C/svg%3E">
 <style>:root{--gold:#ffdfa0;--paper:#fff7e8;--glass:rgba(6,17,31,.63);--edge:rgba(255,248,224,.23);--pad:clamp(22px,3.5vw,72px);--foot:clamp(24px,5.2vh,65px);color-scheme:dark}
@@ -154,6 +169,28 @@ h1{font-size:clamp(29px,8.5vw,44px);margin:6px 0 9px}
 @media(max-width:540px) and (max-height:500px){
  .brand{font-size:20px;gap:4px}nav{gap:3px}nav button,#wish{min-width:32px;width:32px;height:32px;padding:0;margin:0}
 }
+#board{color:var(--gold)}
+.whatsApp,.boardLink,.vote{display:flex;align-items:center;justify-content:center;color:var(--gold);text-decoration:none;cursor:pointer;border-radius:24px}
+.whatsApp{font-size:14px;margin:15px auto -6px;min-height:32px}
+.whatsApp:hover{text-decoration:underline}
+.boardLink:not([href]){opacity:.5;cursor:default}
+.boardTop,.chartRow,.listen,.record{display:flex;align-items:center}
+.boardTop{justify-content:space-between;color:var(--gold);border-top:1px solid var(--edge);padding-top:6px}
+#reloadBoard{width:34px;height:34px;min-width:34px}
+#reloadBoard svg{width:17px}
+dialog .fine{font-size:13px;line-height:1.45;color:#c0d3e2;margin:6px 0 14px}
+dialog .chartNote{text-align:center;margin:12px 0 0;font-size:12px}
+#entries h3{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--gold);margin:24px 0 6px}
+.chartRow{border-bottom:1px solid #ffffff1c;padding:5px 0}
+.listen{height:60px;flex:1;min-width:0;border-radius:12px;gap:10px;text-align:left;justify-content:flex-start}
+.rank{color:var(--gold);font:15px Georgia;min-width:19px;text-align:center}
+.record{width:42px;height:42px;flex:none;justify-content:center;border-radius:50%;background-size:cover;background-position:center;border:1px solid #ffdf9e88}
+.record svg{fill:white;stroke:none;width:16px;height:16px}
+.songInfo{min-width:0}.songInfo strong,.songInfo small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.songInfo strong{font:19px Georgia,serif}.songInfo small{font-size:12px;color:#c0d3e2;margin-top:5px}
+.vote{border:1px solid var(--edge);padding:8px 11px;font-size:14px;white-space:nowrap}
+.vote:hover{background:#ffffff1c}
+@media(max-width:380px){nav{gap:3px}nav button,#wish{min-width:32px;width:32px;height:32px;padding:0;margin:0}.brand{font-size:20px}.brand svg{width:26px}.listen{gap:6px}.record{width:35px;height:35px}}
 </style>
 </head>
 <body>
@@ -166,6 +203,7 @@ h1{font-size:clamp(29px,8.5vw,44px);margin:6px 0 9px}
     <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M37 26A16 16 0 0 1 14 5.5 17 17 0 0 0 8.3 30M7 32q8-3 17 0t17 0M11 37q5-2 13 0t13 0M18 42q4-1.5 11 0"/><path d="M29 4Q30 14 38 15Q30 16 29 26Q28 16 20 15Q28 14 29 4Z" fill="currentColor" stroke="none"/><path d="M40 6v6m-3-3h6"/></svg>Moonwake</div>
     <nav>
       <button id="wish" class="pill" aria-label="Make a wish" data-icon="stars"><span>Make a wish</span></button>
+      <button id="board" aria-label="Leaderboard" data-icon="trophy"></button>
       <button id="help" aria-label="How to play" data-icon="help"></button>
       <button id="sound" aria-label="Mute" data-icon="sound"></button>
       <button id="full" aria-label="Full screen" data-icon="full"></button>
@@ -503,10 +541,27 @@ function frame(ms){
  ctx.globalAlpha=1;
 }
 
+// These recipes are part of the link format. Keep them stable for old links.
+function compose(word){
+ let hash=2166136261;
+ for(const c of word)hash=Math.imul(hash^c.codePointAt(0),16777619);
+ function rand(){hash=(Math.imul(1664525,hash)+1013904223)>>>0;return hash/4294967296}
+ const result=[],start=3+Math.floor(rand()*4);
+ let p=start;
+ for(let i=0;i<32;){
+  result.push({s:i,p:i>=29?start:p});
+  let step=[-3,-2,-1,-1,1,1,2,3][Math.floor(rand()*8)];
+  p=Math.min(11,Math.max(1,p+step));if(i===14||i===15)p=start+2;
+  i+=[1,2,2,3,3,4][Math.floor(rand()*6)];
+ }
+ return result;
+}
+const tune=[ [0,5],[3,7],[6,9],[8,8],[12,6],[14,4],[16,5],[19,2],[22,4],[24,7],[26,6],[29,4] ].map(([s,p])=>({s,p}));
+
 // Version 1 stores world, tempo, note count, step/pitch pairs and a UTF-8 wish.
 // The checksum catches truncated links. It does not make the contents private.
 const melodyLinks = (() => {
-  const base = 'https://abhranilp1998.github.io/moonwake-play/#m=';
+  const base = 'https://abhranilp1998.github.io/moonwake-play/';
   const version = 1;
   const pack = bytes => btoa(String.fromCharCode(...bytes))
     .replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
@@ -520,39 +575,197 @@ const melodyLinks = (() => {
     return crc;
   }
 
-  function create({world, bpm, notes, wish}) {
-    const bytes = [version, world, bpm, notes.length];
-    for (const {s,p} of notes) bytes.push(s,p);
+  const invalid = () => { throw new Error('Invalid melody link'); };
+  function validate({world,bpm,notes,wish}) {
+    if (!Number.isInteger(world) || world<0 || world>2 || !Number.isInteger(bpm) || bpm<48 || bpm>144 ||
+        !notes.length || notes.length>96 || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
+    const seen = new Set(), columns = new Uint8Array(32);
+    for(const {s,p} of notes){
+      if(!Number.isInteger(s) || !Number.isInteger(p) || s<0 || s>31 || p<0 || p>12 ||
+         ++columns[s]>3 || seen.has(s*16+p)) invalid();
+      seen.add(s*16+p);
+    }
+    return {world,bpm,notes,wish};
+  }
+
+  // Compact format. The first two bytes hold the world, tempo offset and count.
+  // 0 means the exact wish recipe, 97 means the built-in sample. Other notes
+  // need five bits for the time step and four for pitch, in original edit order.
+  function create(song) {
+    const {world,bpm,notes,wish}=validate(song);
+    const matches=pattern=>notes.length===pattern.length && notes.every(({s,p},i)=>s===pattern[i].s && p===pattern[i].p);
+    const count=wish && matches(compose(wish)) ? 0 : matches(tune) ? 97 : notes.length;
+    const bytes=[(world<<6)|((bpm-48)>>1), ((bpm&1)<<7)|count];
+    if(count>0 && count<=96){
+      let bits=0,buffer=0;
+      for(const {s,p} of notes){
+        buffer=(buffer<<9)|(s<<4)|p;
+        bits+=9;
+        while(bits>=8){
+          bits-=8;
+          bytes.push((buffer>>bits)&255);
+        }
+      }
+      if(bits)bytes.push((buffer<<(8-bits))&255);
+    }
     bytes.push(...new TextEncoder().encode(wish));
-    const crc = checksum(bytes);
-    return base + pack([...bytes, crc >> 8, crc & 255]);
+    const crc=checksum(bytes);
+    return base+'lre'[world]+'/#s'+pack([...bytes,crc>>8,crc&255]);
+  }
+
+  function compact(data){
+    const world=data[0]>>6, bpm=48+((data[0]&63)<<1)+(data[1]>>7), count=data[1]&127;
+    if(count>97)invalid();
+    const end=2+(count===97?0:Math.ceil(count*9/8));
+    if(end>data.length)invalid();
+    const wish=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data.subarray(end));
+    if(!count && !wish)invalid();
+    const notes=count===97?tune.slice():count===0?compose(wish):[];
+    for(let i=0;i<count && count!==97;i++){
+      const start=2+Math.floor(i*9/8), offset=(i*9)%8;
+      const n=(((data[start]<<8)|data[start+1])>>(7-offset))&511;
+      notes.push({s:n>>4,p:n&15});
+    }
+    return validate({world,bpm,notes,wish});
   }
 
   function read(hash) {
-    if (!hash.startsWith('#m=')) return null;
-    const token = hash.slice(3);
-    const invalid = () => { throw new Error('Invalid melody link'); };
-    if (!/^[A-Za-z0-9_-]{11,376}$/.test(token)) invalid();
-    const bytes = Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')), ch => ch.charCodeAt(0));
-    const data = bytes.subarray(0,-2);
-    if (pack(bytes) !== token || checksum(data) !== (bytes.at(-2) << 8 | bytes.at(-1))) invalid();
-    const [v, world, bpm, count] = data;
-    if (v !== version || world > 2 || bpm < 48 || bpm > 144 ||
-        count < 1 || count > 96 || data.length < 4 + 2*count) invalid();
-    const notes = [], columns = new Uint8Array(32);
-    for (let i=0; i<count; i++) {
-      const s = data[4+2*i], p = data[5+2*i];
-      if (s > 31 || p > 12 || ++columns[s] > 3 || notes.some(n => n.s===s && n.p===p)) invalid();
-      notes.push({s,p});
-    }
-    const wish = new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(4+2*count));
-    if (wish.length > 28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
-    return {world,bpm,notes,wish};
+    const short=hash.startsWith('#s');
+    if (!short && !hash.startsWith('#m=')) return null;
+    const token=hash.slice(short?2:3);
+    if (!/^[A-Za-z0-9_-]{6,376}$/.test(token)) invalid();
+    const bytes=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
+    const data=bytes.subarray(0,-2);
+    if(pack(bytes)!==token || checksum(data)!==(bytes.at(-2)<<8 | bytes.at(-1)))invalid();
+    if(short)return compact(data);
+    const [v,world,bpm,count]=data;
+    if(v!==version || data.length<4+2*count)invalid();
+    const notes=Array.from({length:count},(_,i)=>({s:data[4+2*i],p:data[5+2*i]}));
+    const wish=new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(4+2*count));
+    return validate({world,bpm,notes,wish});
   }
-  return {create,read};
+  return {create,read,base};
 })();
 
+// Only explicit, public GitHub submissions enter the chart. The player never
+// stores a token or writes to GitHub. Publishing and voting happen on GitHub.
+const chart = (() => {
+  const repo='abhranilp1998/moonwake-play';
+  const issues='https://github.com/'+repo+'/issues';
+  const prefix='[Moonwake] ';
+  const allowed=/^[\p{L}\p{N}\p{M} .,'’!?&()–-]{1,40}$/u;
+  function submission(song,title){
+    title=title.trim();
+    if(!allowed.test(title))return null;
+    const url=new URL(issues+'/new');
+    url.searchParams.set('title',prefix+title);
+    const melody=melodyLinks.create({...song,wish:''});
+    url.searchParams.set('body','[Play this melody]('+melody+')\n\nVote with a ❤️ reaction on this post. Close the issue to remove it from the Moonwake leaderboard.');
+    return url.href;
+  }
+  function rank(rows){
+    const entries=[];
+    for(const row of rows){
+      if(row.pull_request || row.state!=='open' || !row.title?.startsWith(prefix) ||
+         !Number.isSafeInteger(row.number) || row.number<1 || !row.user?.login)continue;
+      const title=row.title.slice(prefix.length).trim();
+      if(!allowed.test(title))continue;
+      const match=/^\[Play this melody\]\((https:[^\s)]+)\)/.exec(row.body||'');
+      if(!match || match[1].length>450)continue;
+      try{
+        const song=melodyLinks.read(new URL(match[1]).hash);
+        if(!song || song.wish || melodyLinks.create(song)!==match[1])continue;
+        entries.push({title,author:row.user.login,number:row.number,
+          hearts:row.reactions?.heart||0,song,url:issues+'/'+row.number});
+      }catch{/* Ignore unrelated or damaged submissions. */}
+    }
+    return entries.sort((a,b)=>b.hearts-a.hearts||b.number-a.number).slice(0,10);
+  }
+  let saved,updated=0;
+  async function load(refresh=false){
+    if(!refresh && saved && Date.now()-updated<60000)return saved;
+    const response=await fetch('https://api.github.com/repos/'+repo+'/issues?state=open&sort=created&direction=desc&per_page=100',
+      {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(9000)});
+    if(!response.ok)throw Error('Board unavailable');
+    saved=rank(await response.json());updated=Date.now();return saved;
+  }
+  return {rank,submission,load};
+})();
+
+function submitMelody(){
+ const song=score();
+ if(!song.notes.length){
+  openBox('Enter a melody','<p>Draw some notes or play a sample. Open the trophy again to enter your tune.</p><button id="tryTune" class="primary">Play a sample</button>');
+  $('tryTune').onclick=()=>{panel.close();toggle()};
+  return;
+ }
+ openBox('Enter a melody',
+  '<p>Your tune and GitHub username will be public. Your wish stays out of the entry.</p>'+
+  '<label for="songTitle">Public title</label><input id="songTitle" maxlength="40" autocomplete="off" placeholder="Name your melody">'+
+  '<p class="fine" id="entryHint">Review the draft on GitHub and select Create to publish. Close the issue to leave the board.</p>'+
+  '<a id="publish" class="primary boardLink" target="_blank" rel="noopener noreferrer">Review on GitHub ↗</a>');
+ const field=$('songTitle'), link=$('publish'), hint=$('entryHint'), help=hint.textContent;
+ field.value=worlds[world].name+' Nocturne';
+ function update(){
+  const href=chart.submission(song,field.value);
+  if(href)link.href=href;else link.removeAttribute('href');
+  hint.textContent=href?help:'Use letters, numbers, spaces or simple punctuation for the title.';
+ }
+ field.oninput=update;update();field.focus();field.select();
+}
+
+function playEntry(song){
+ remember();undoStack.at(-1).fromBoard=true;pause();panel.close();
+ world=song.world;bpm=song.bpm;wish='';notes=song.notes.slice();
+ held=0;cardReady=false;dust=[];lights=[];hover=null;
+ paintScene();begin();shower(3);
+}
+function chartRow(entry,index){
+ const row=document.createElement('div'), button=document.createElement('button');
+ row.className='chartRow';button.className='listen';
+ button.innerHTML='<span class="rank"></span><span class="record">'+icon('play')+'</span><span class="songInfo"><strong></strong><small></small></span>';
+ const w=worlds[entry.song.world];
+ button.querySelector('.rank').textContent=entry.url?String(index+1).padStart(2,'0'):'✦';
+ button.querySelector('.record').style.backgroundImage='linear-gradient(#00102833,#00102888),url("'+w.file+'")';
+ button.querySelector('strong').textContent=entry.title;
+ button.querySelector('small').textContent=(entry.author?'@'+entry.author+' · ':'')+w.name+' · '+entry.song.bpm+' BPM';
+ button.setAttribute('aria-label','Play '+entry.title);
+ button.onclick=()=>playEntry(entry.song);
+ row.append(button);
+ if(entry.url){
+  const vote=document.createElement('a');vote.className='vote';vote.href=entry.url;
+  vote.target='_blank';vote.rel='noopener noreferrer';vote.textContent='♥ '+entry.hearts;
+  vote.setAttribute('aria-label',entry.hearts+' hearts. Vote for '+entry.title+' on GitHub');row.append(vote);
+ }
+ return row;
+}
+async function showBoard(refresh=false){
+ openBox('Leaderboard',
+  '<div class="boardTop"><span>Community top 10</span><button id="reloadBoard" aria-label="Refresh leaderboard">'+icon('reload')+'</button></div>'+
+  '<p class="fine" id="boardMessage" role="status">Listening for new melodies…</p><div id="entries"></div>'+
+  '<button id="enterBoard" class="primary">Enter a melody</button>'+
+  '<p class="fine chartNote">Listen freely. Submit and vote with a GitHub account.</p>');
+ const entries=$('entries'),message=$('boardMessage');
+ $('reloadBoard').onclick=()=>showBoard(true);
+ $('enterBoard').onclick=submitMelody;
+ let rows=[];
+ try{
+  rows=await chart.load(refresh);
+  message.textContent=rows.length?'Ranked by hearts among the latest 100 open posts. Tap ♥ and add a heart reaction on GitHub.':'No entries yet. Be the first to share a tune.';
+ }catch{
+  message.textContent='The board is unavailable right now. Retry in a moment or play a studio pick.';
+ }
+ if(!entries.isConnected)return;
+ if(!rows.length){
+  const heading=document.createElement('h3');heading.textContent='Studio picks';entries.append(heading);
+  rows=['Paper Moon','To the stars','The Garden Gate'].map((title,i)=>({title,song:{world:i,bpm:[76,81,68][i],notes:compose(title),wish:''}}));
+ }
+ rows.forEach((row,i)=>entries.append(chartRow(row,i)));
+}
+
 const icons={
+ trophy:'<path d="M6 3h12v5c0 4-2 7-6 7s-6-3-6-7V3ZM6 5H2c0 5 2 7 6 7m10-7h4q0 7-6 7M12 15v5m-5 1h10"/>',
+ reload:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
  link:'<path d="m10 13 4-4m-4 9-1.2 1.2a4.8 4.8 0 0 1-6.8-6.8L6.4 8a4.8 4.8 0 0 1 6.8 0M14 6l1.2-1.2a4.8 4.8 0 0 1 6.8 6.8L17.6 16a4.8 4.8 0 0 1-6.8 0"/>',
  stars:'<path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3Z"/><path d="M19 1v6m-3-3h6M20 17v4m-2-2h4"/>',
@@ -608,7 +821,7 @@ function refresh(){
  $('bpm').textContent=bpm;
 }
 function remember(){
- undoStack.push({notes:notes.slice(),wish});if(undoStack.length>60)undoStack.shift();
+ undoStack.push({notes:notes.slice(),wish,world,bpm});if(undoStack.length>60)undoStack.shift();
 }
 function audio(){
  if(!engine)engine=studio(new AudioContext());
@@ -660,26 +873,12 @@ function replace(list,title=''){
  if(notes.length)begin();else pause();
  refresh();
 }
-const tune=[ [0,5],[3,7],[6,9],[8,8],[12,6],[14,4],[16,5],[19,2],[22,4],[24,7],[26,6],[29,4] ].map(([s,p])=>({s,p}));
 function toggle(){if(playing)pause();else if(!notes.length)replace(tune.slice());else begin(held)}
 function undo(){
  if(!undoStack.length)return;
  const last=undoStack.pop();notes=last.notes;wish=last.wish;dust=[];cardReady=false;
+ if(last.fromBoard){pause();bpm=last.bpm;world=last.world;paintScene();held=0}
  if(!notes.length){pause();held=0}else if(!playing)begin();refresh();
-}
-function compose(word){
- let hash=2166136261;
- for(const c of word)hash=Math.imul(hash^c.codePointAt(0),16777619);
- function rand(){hash=(Math.imul(1664525,hash)+1013904223)>>>0;return hash/4294967296}
- const result=[],start=3+Math.floor(rand()*4);
- let p=start;
- for(let i=0;i<32;){
-  result.push({s:i,p:i>=29?start:p});
-  let step=[-3,-2,-1,-1,1,1,2,3][Math.floor(rand()*8)];
-  p=clamp(p+step,1,11);if(i===14||i===15)p=start+2;
-  i+=[1,2,2,3,3,4][Math.floor(rand()*6)];
- }
- return result;
 }
 function locate(e){
  return {s:clamp(Math.floor((e.clientX-margin)/(W-2*margin)*32),0,31),p:clamp(Math.round(12*(bottomEdge-e.clientY)/(bottomEdge-topEdge)),0,12)};
@@ -753,6 +952,7 @@ $('wish').onclick=()=>{
   panel.close();replace(compose(text),text);skywriting(text);shower();
  };
 };
+$('board').onclick=()=>showBoard();
 $('share').onclick=()=>{
  if(!notes.length){
   openBox('Share a melody','<p>Draw a few stars first, or try the sample and make it your own.</p><button id="sample" class="primary">Play a sample</button>');
@@ -767,10 +967,12 @@ $('share').onclick=()=>{
   '<input id="melodyURL" aria-label="Melody link" type="text" readonly spellcheck="false">'+
   '<div class="shareButtons"><button id="copyLink" class="primary">'+icon('link')+'<span>Copy link</span></button>'+
   (nativeShare?'<button id="sendLink" class="pill">'+icon('share')+'Share…</button>':'')+'</div>'+
-  '<p id="shareStatus" role="status"></p>');
+  '<p id="shareStatus" role="status"></p>'+
+  '<a class="whatsApp" id="whatsApp" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a>');
  const field=$('melodyURL'), status=$('shareStatus'), copy=$('copyLink');
  function updateLink(){
   field.value=melodyLinks.create({...song,wish:$('includeWish')?.checked?song.wish:''});
+  $('whatsApp').href='https://wa.me/?text='+encodeURIComponent(field.value);
   copy.querySelector('span').textContent='Copy link';
   status.textContent='';
  }
@@ -841,6 +1043,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('hashchange',()=>{
+ if(location.hash==='#board'){showBoard();return}
  const incoming=linkedScore();
  if(!incoming)return;
  if(panel.open)panel.close();
@@ -851,6 +1054,8 @@ window.addEventListener('hashchange',()=>{
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
 paintScene();refresh();setInterval(schedule,25);requestAnimationFrame(frame);
+
+if(location.hash==='#board')showBoard();
 
 </script>
 </body>
