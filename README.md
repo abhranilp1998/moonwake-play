@@ -14,6 +14,12 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 [**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
+## Liquid glass
+
+[![Liquid glass controls reflecting the moonlight in Lunar Bay](docs/showcase/liquid-glass.jpg)](https://abhranilp1998.github.io/moonwake-play/)
+
+Tap **Liquid glass** beside the Moonwake logo or drag the little star across the switch. Watch the controls shift from moonlit blue to rose and sea green as you change worlds. Flip it off for the classic look. Your browser remembers your choice, and shared melodies keep each listener’s own setting.
+
 ## Send someone a melody
 
 Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.
@@ -66,6 +72,8 @@ Choose **Make a wish** and type a name or a short message. The same text produce
 A downloaded postcard includes the message and plays offline. A shared link opens the online player and lets you leave the message out.
 
 ### Keyboard controls
+
+Focus the glass switch with **Tab**. Press **Space** or **Enter** to toggle it, or use **←** for classic and **→** for glass. The following shortcuts apply while playing the instrument.
 
 | Key | Action |
 | --- | --- |

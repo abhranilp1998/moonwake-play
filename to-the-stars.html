@@ -250,6 +250,91 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  .chartRow:has(.removeTune) .record{display:none}
  .entryActions .vote{min-width:90px}
 }
+
+/* The sliding lens has the same travel as the track's width minus its height. */
+#instrument{--gleam:125 213 255;--tint:54 135 199}
+#instrument[data-world="1"]{--gleam:255 187 213;--tint:199 89 148}
+#instrument[data-world="2"]{--gleam:137 248 210;--tint:36 162 137}
+#liquidGlass{height:44px;margin:0 auto 0 clamp(16px,2.1vw,36px);gap:11px;padding:0 7px 0 0;touch-action:none;white-space:nowrap;background:none;transform:none;color:#f2f7ff;font-size:14px;text-shadow:0 1px 6px #000;letter-spacing:.015em}
+.glassTrack{
+ --slide:0;--trackW:62px;--trackH:33px;
+ position:relative;width:var(--trackW);height:var(--trackH);flex:none;
+ border-radius:40px;isolation:isolate;
+ background:linear-gradient(175deg,#0412248c,#49627e54),#11233c80;
+ box-shadow:inset 0 2px 5px #010d238c,inset 0 0 0 1px #d0ecff73,0 1px 1px #ffffff2b,0 4px 12px #0109154d;
+ backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);
+}
+.glassTrack:before,.glassTrack:after,.glassLens:before,.glassLens:after{content:"";position:absolute;pointer-events:none;border-radius:inherit}
+.glassTrack:before{inset:0;background:radial-gradient(ellipse at 28% 106%,rgb(var(--gleam)/.85),transparent 66%),linear-gradient(130deg,rgb(var(--tint)/.96),rgb(var(--gleam)/.45));box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px rgb(var(--gleam)/.8),0 0 17px rgb(var(--gleam)/.2);opacity:var(--slide);transition:opacity .28s}
+.glassTrack:after{inset:1px;background:linear-gradient(165deg,#ffffff40,transparent 41%);border-top:1px solid #ffffff52}
+#liquidGlass[aria-checked=true] .glassTrack{--slide:1}
+.glassLens{
+ position:absolute;z-index:1;top:2px;left:2px;width:calc(var(--trackH) - 4px);height:calc(var(--trackH) - 4px);border-radius:50%;
+ background:radial-gradient(ellipse at 66% 88%,#ffffffcb,transparent 42%),radial-gradient(ellipse at 30% 15%,#fff9,#eefaff38 37%,#b1d8f530 62%,#ffffff96 91%);
+ box-shadow:0 2px 7px #00152b80,inset 0 0 0 1px #ffffffe0,inset 1px 2px 4px #fff9,inset -2px -3px 5px #9edaff80;
+ transform:translateX(calc((var(--trackW) - var(--trackH))*var(--slide))) scaleX(var(--stretch,1)) scaleY(var(--press,1));
+ transition:transform .46s cubic-bezier(.22,1.52,.36,1),box-shadow .25s;
+}
+.glassLens:before{inset:2px 4px 52% 4px;background:linear-gradient(#fffd,transparent);border-radius:100% 100% 70% 70%;transform:rotate(-16deg)}
+.glassLens:after{inset:25%;background:#fff;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);transform:rotate(calc(var(--slide)*90deg));transition:transform .52s ease}
+#liquidGlass:active .glassLens{--stretch:1.22;--press:.94}
+#liquidGlass.dragging .glassLens,#liquidGlass.dragging .glassTrack:before{transition:none}
+#liquidGlass:hover .glassLens{box-shadow:0 2px 8px #00152b7d,inset 0 0 0 1px white,inset 1px 2px 6px #fffe,0 0 12px rgb(var(--gleam)/.48)}
+@media(max-width:850px){
+ #liquidGlass{position:absolute;left:0;top:calc(100% + 4px);margin:0;font-size:13px;gap:8px}
+ .glassTrack{--trackW:51px;--trackH:28px}
+}
+@media(max-height:500px) and (min-width:585px){
+ #liquidGlass{position:relative;top:auto;margin:0 auto 0 14px}
+ #liquidGlass span:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){.glassLens:after,.glassTrack:before{transition:none}}
+@media(forced-colors:active){.glassTrack{outline:1px solid ButtonText}.glassLens{background:ButtonText}}
+
+/* The artwork behind the controls supplies the colour of the glass. */
+.liquid{
+ --edge:#e6f7ff4a;
+ --surface:radial-gradient(ellipse at 16% -28%,#fff4,transparent 57%),
+  linear-gradient(155deg,rgb(var(--gleam)/.19),#ffffff09 50%,rgb(var(--gleam)/.12)),#06172e5e;
+ --rim:inset 0 1px 0 #ffffff8c,inset 0 -1px 1px rgb(var(--gleam)/.45),
+  inset 1px 0 1px #ffffff36,inset -1px 0 1px #fff2,inset 0 0 10px rgb(var(--gleam)/.12),0 7px 22px #000c2038;
+}
+.liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
+ background:var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
+ -webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);
+ text-shadow:0 1px 4px #001328;
+}
+.liquid .place{border-radius:60px;margin-left:0;pointer-events:auto}
+.liquid .dock{box-shadow:var(--rim),inset 0 -6px 12px rgb(var(--gleam)/.08),0 14px 36px #000b2245}
+.liquid .dock>i{background:linear-gradient(transparent,#e5f8ff70,transparent)}
+.liquid #play,.liquid dialog .primary:not(#copyLink){
+ background:linear-gradient(163deg,#fff5da,#ffdfa0 49%,#efc77e 79%,#ffe4a9);color:#112039;
+ box-shadow:inset 0 2px 1px #fffc,inset 0 -2px 2px #d18f4899,0 0 20px #ffde9952,0 3px 7px #0003;
+}
+.liquid dialog{
+ background:radial-gradient(ellipse at 0 0,rgb(var(--gleam)/.16),transparent 70%),linear-gradient(145deg,#10243abb,#041122e0);
+ box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(160%) blur(30px);-webkit-backdrop-filter:saturate(160%) blur(30px);
+}
+.liquid .boardTabs button[aria-pressed=true],.liquid .option.active{background:var(--surface);box-shadow:var(--rim)}
+.liquid .vote[aria-pressed=true]{background:#82254070;color:#ffd8df}
+.liquid dialog input:not([type=checkbox],[type=range]){box-shadow:inset 0 2px 8px #0003,0 1px 0 #ffffff17}
+@media(hover:hover){
+ .liquid :is(nav button,.actions .pill,.dock button,.place button):enabled:hover,.liquid dialog .primary:enabled:hover{filter:brightness(1.18)}
+}
+@media(max-width:730px) and (min-height:501px){
+ .liquid .place{height:42px;gap:0}
+ .liquid .place button{min-width:31px}
+ .liquid #world{min-width:100px}
+}
+@media(max-width:410px){
+ .liquid .place button{min-width:29px}
+ .liquid #world{min-width:93px;font-size:18px}
+}
+@media(max-height:501px) and (max-width:730px){
+ .liquid #world{height:42px;font-size:15px}
+ .liquid .place button{min-width:27px}
+ .liquid #world{min-width:75px}
+}
 </style>
 </head>
 <body>
@@ -260,6 +345,10 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
   <canvas id="sky" aria-label="Musical sky. Drag to draw notes, or use the number keys 1 to 9." tabindex="0"></canvas>
   <header>
     <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M37 26A16 16 0 0 1 14 5.5 17 17 0 0 0 8.3 30M7 32q8-3 17 0t17 0M11 37q5-2 13 0t13 0M18 42q4-1.5 11 0"/><path d="M29 4Q30 14 38 15Q30 16 29 26Q28 16 20 15Q28 14 29 4Z" fill="currentColor" stroke="none"/><path d="M40 6v6m-3-3h6"/></svg>Moonwake</div>
+    <button id="liquidGlass" role="switch" aria-checked="true" aria-label="Liquid glass">
+      <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i></span>
+      <span>Liquid glass</span>
+    </button>
     <nav>
       <button id="wish" class="pill" aria-label="Make a wish" data-icon="stars"><span>Make a wish</span></button>
       <button id="board" aria-label="Leaderboard" data-icon="trophy"></button>
@@ -457,7 +546,9 @@ function resize(){
  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio,2);
  sky.width=W*D;sky.height=H*D;ctx.setTransform(D,0,0,D,0,0);
  const resolution=Math.min(D,1700/W,1100/H);water.width=W*resolution;water.height=H*resolution;
- margin=Math.min(W*.05,78);topEdge=Math.min(H*.165,130);bottomEdge=H*.68;
+ margin=Math.min(W*.05,78);bottomEdge=H*.68;
+ // Keep high notes reachable when the switch wraps under the wordmark.
+ topEdge=Math.max(Math.min(H*.165,130),$('liquidGlass').getBoundingClientRect().bottom+10);
  const tall=W/H<.89;
  if(portrait!==tall){
   portrait=tall;
@@ -981,6 +1072,60 @@ function linkedScore(){
   return null;
  }
 }
+// Visual preferences stay in the player, separate from scores and postcards.
+function setupGlass(){
+ const control=$('liquidGlass'),track=control.querySelector('.glassTrack');
+ const key='moonwake.glass.v1',instrument=$('instrument');
+ let enabled=true,drag=null,ignoreClick=false;
+ function set(on,persist=true){
+  enabled=on;
+  control.setAttribute('aria-checked',String(on));
+  instrument.classList.toggle('liquid',on);
+  if(persist)try{localStorage.setItem(key,on?'on':'off')}catch{}
+ }
+ try{enabled=localStorage.getItem(key)!=='off'}catch{}
+ set(enabled,false);
+ control.onclick=e=>{
+  if(!ignoreClick||e.detail===0)set(!enabled);
+  ignoreClick=false;
+ };
+ control.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();set(e.key==='ArrowRight');
+  }
+ };
+ control.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  ignoreClick=false;
+  if(!track.contains(e.target))return;
+  control.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,x:e.clientX,start:enabled?1:0,travel:track.clientWidth-track.clientHeight};
+ };
+ control.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x;
+  if(!drag.moved&&Math.abs(dx)<3)return;
+  drag.moved=true;
+  drag.position=clamp(drag.start+dx/drag.travel,0,1);
+  control.classList.add('dragging');
+  track.style.setProperty('--slide',drag.position);
+ };
+ function finish(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  if(drag.moved&&e.type==='pointerup'){
+   ignoreClick=true;set(drag.position>=.5);
+  }
+  drag=null;
+  control.classList.remove('dragging');
+  track.style.removeProperty('--slide');
+ }
+ control.onpointerup=control.onpointercancel=control.onlostpointercapture=finish;
+ window.addEventListener('storage',e=>{
+  if(e.key===key||e.key===null)set(e.newValue!=='off',false);
+ });
+}
+setupGlass();
+
 let notice;
 const seed=linkedScore()??embeddedScore;
 let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes??[],wish=seed?.wish??'';
@@ -998,6 +1143,7 @@ function announce(s){
  notice=setTimeout(()=>$('toast').classList.remove('show'),2050);
 }
 function refresh(){
+ $('instrument').dataset.world=world;
  $('intro').classList.toggle('gone',!!notes.length);
  $('caption').textContent=cardReady?(wish||'A melody for you')+' · Press play':wish;
  $('play').innerHTML=icon(playing?'pause':'play');
@@ -1131,7 +1277,7 @@ $('sound').onclick=()=>{
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{announce('Full screen is unavailable in this window')}};
 document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
-$('help').onclick=()=>openBox('How to play','<p><b>Draw a line</b> or tap to place a star. Your melody plays from left to right. Higher stars sound higher.</p><p><b>Tap a star again</b> to erase it. Stack up to three at once for a chord. Undo restores a whole stroke.</p><p><b>Change worlds</b> to hear the same pattern on another instrument. Try Make a wish to turn a name into a tune.</p><p><b>Keyboard</b> &nbsp; 1–9 to add notes, space to play or pause, arrows to switch worlds, Z to undo.</p>');
+$('help').onclick=()=>openBox('How to play','<p><b>Draw a line</b> or tap to place a star. Your melody plays from left to right. Higher stars sound higher.</p><p><b>Tap a star again</b> to erase it. Stack up to three at once for a chord. Undo restores a whole stroke.</p><p><b>Change worlds</b> to hear the same pattern on another instrument. Try Make a wish to turn a name into a tune.</p><p><b>Liquid glass</b> &nbsp; Tap the switch beside the moon or slide its lens to change the controls. This browser remembers your choice.</p><p><b>Keyboard</b> &nbsp; 1–9 to add notes, space to play or pause, arrows to switch worlds, Z to undo.</p>');
 $('wish').onclick=()=>{
  openBox('Make a wish','<p>Write a name or a few words. The sky will turn them into a melody you can send to someone.</p><form id="wishForm"><input id="word" aria-label="Your wish" autocomplete="off" placeholder="A name or a wish…" maxlength="28" required><button type="submit" class="primary">Turn into music</button></form>');
  $('word').value=wish;$('word').focus();
@@ -1227,6 +1373,7 @@ $('save').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{
  if(panel.open||e.altKey)return;
+ if(e.target===$('liquidGlass')&&['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
  const key=e.key.toLowerCase();
  if(key==='z'&&!e.shiftKey){e.preventDefault();undo();return}
  if(e.ctrlKey||e.metaKey||e.repeat)return;
