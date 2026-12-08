@@ -214,6 +214,42 @@ dialog .chartNote{text-align:center;margin:12px 0 0;font-size:12px}
  .songInfo small{font-size:12px}
  .chartRow:has(.removeTune) .rank{display:none}
 }
+
+#artistName{margin:8px 0 14px}
+.optional{color:#b6cbdc;font-size:14px}
+.shareTune{min-width:37px;width:37px;color:var(--gold)}
+.shareTune svg{width:18px}
+.shareTune:hover,.removeTune:hover,#backBoard:hover{background:#ffffff11}
+#retryEntry[hidden]{display:none}
+#entryArt{background-size:cover;background-position:center 48%;min-height:161px;border-radius:18px;display:flex;align-items:flex-end;padding:38px 17px 16px;box-shadow:inset 0 0 0 1px var(--edge)}
+.entryCredit{overflow-wrap:anywhere;min-width:0;text-shadow:0 1px 8px #000}
+.entryCredit strong{display:block;font:28px/1.08 Georgia,serif}
+.entryCredit span{display:block;margin-top:6px;font-size:16px;color:var(--gold)}
+#entryMeta{color:#c0d3e2;font-size:14px;margin:12px 0;text-align:center}
+.entryActions{display:flex;align-items:center;gap:10px}
+.entryActions #entryPlay{flex:1;gap:8px;margin:0}
+#entryPlay svg{width:18px;fill:currentColor;stroke:none}
+.entryActions .vote{min-width:100px;height:48px;font-size:18px}
+.entryActions .vote:before{content:'Vote';font-size:15px;margin-right:7px}
+.entryActions .vote[aria-pressed=true]:before{content:'Voted'}
+#voteStatus:empty{display:none}
+.entryLinks{border-top:1px solid var(--edge);margin-top:18px;padding-top:16px}
+.entryLinks #melodyURL:not(:focus){position:absolute;clip-path:inset(50%);width:1px;height:1px;margin:0;padding:0;border:0}
+.entryLinks #copyLink{background:#ffffff0a;border:1px solid var(--edge);color:var(--paper);font-weight:400}
+.entryLinks #copyLink:hover{background:#ffffff20}
+.entryLinks .whatsApp{margin:9px auto 0}
+.entryLinks #shareStatus{text-align:center}
+dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
+@media(max-width:410px){
+ dialog:has(.entryCard),dialog:has(#entryForm){padding:28px 19px}
+ .shareTune,.removeTune{min-width:32px;width:32px}
+ .chartRow:has(.removeTune) .record{width:33px;height:33px}
+}
+@media(max-width:355px){
+ .chartRow:has(.shareTune) .rank{display:none}
+ .chartRow:has(.removeTune) .record{display:none}
+ .entryActions .vote{min-width:90px}
+}
 </style>
 </head>
 <body>
@@ -693,10 +729,10 @@ const chart=(()=>{
     cache:'no-store',headers:{'Content-Type':'text/plain'},body,signal:AbortSignal.timeout(12000)});
    result=await response.json();
   }catch{throw Error('Couldn’t reach the board. Check your connection and try again.')}
-  if(!response.ok)throw Error(result.error||'Please try again in a moment.');
+  if(!response.ok)throw Object.assign(Error(result.error||'Please try again in a moment.'),{status:response.status});
   return result;
  }
- return {request,get temporary(){identify();return temporary}};
+ return {request,link:code=>new URL('/t/'+code,endpoint).href,get temporary(){identify();return temporary}};
 })();
 
 function submitMelody(){
@@ -707,14 +743,16 @@ function submitMelody(){
   return;
  }
  openBox('Enter a melody',
-  '<p>Your title and melody will be public. Your wish stays private.</p>'+
+  '<p>Your title, artist name and melody will be public. Your wish stays private.</p>'+
   '<form id="entryForm"><label for="songTitle">Public title</label><input id="songTitle" dir="auto" maxlength="40" autocomplete="off" placeholder="Name your melody" required>'+
+  '<label for="artistName">Artist name <span class="optional">(optional)</span></label><input id="artistName" dir="auto" maxlength="32" autocomplete="off" placeholder="Anonymous">'+
   '<p class="fine" id="entryHint"></p><p class="fine" id="entryError" role="alert"></p>'+
   '<button id="publish" class="primary">Publish melody</button></form><button id="backBoard">Back to leaderboard</button>');
- const field=$('songTitle'),form=$('entryForm'),publish=$('publish'),error=$('entryError'),back=$('backBoard');
+ const field=$('songTitle'),credit=$('artistName'),form=$('entryForm'),publish=$('publish'),error=$('entryError'),back=$('backBoard');
  $('entryHint').textContent=chart.temporary?'Storage is blocked. You can only remove your tune while this page is open.':
   'Remove it later from My tunes in this browser. Clearing site data removes that access.';
  field.value=worlds[world].name+' Nocturne';
+ form.oninput=()=>{error.textContent=''};
  back.onclick=()=>showBoard();
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -723,19 +761,24 @@ function submitMelody(){
   if(!/^[\p{L}\p{N}\p{M} .,'’!?&()–-]{1,40}$/u.test(title)||!/[\p{L}\p{N}]/u.test(title)){
    error.textContent='Use letters, numbers, spaces or simple punctuation.';field.focus();return;
   }
-  error.textContent='';publish.disabled=field.disabled=back.disabled=true;publish.textContent='Publishing…';
+  const artist=credit.value.trim();
+  if(artist&&(!/^[\p{L}\p{N}\p{M} .,'’!?&()–_+@-]{1,32}$/u.test(artist)||!/[\p{L}\p{N}]/u.test(artist))){
+   error.textContent='Choose an artist name with letters or numbers and simple punctuation.';credit.focus();return;
+  }
+  error.textContent='';publish.disabled=field.disabled=credit.disabled=back.disabled=true;publish.textContent='Publishing…';
   try{
-   await chart.request('publish',{title,song:{world,bpm,notes:notes.map(({s,p})=>({s,p}))}});
-   if(form.isConnected&&panel.open)showBoard('mine','Your melody is on the board.');
+   const song={world,bpm,notes:notes.map(({s,p})=>({s,p}))};
+   const {id,code}=await chart.request('publish',{title,artist,song});
+   if(form.isConnected&&panel.open)showEntry({title,artist,song,id,code,mine:true,hearts:0,voted:false},'mine','Published');
   }catch(err){
-   error.textContent=err.message;publish.disabled=field.disabled=back.disabled=false;publish.textContent='Publish melody';
+   error.textContent=err.message;publish.disabled=field.disabled=credit.disabled=back.disabled=false;publish.textContent='Publish melody';
   }
  };
  panel.scrollTop=0;field.focus();field.select();
 }
 
-function playEntry(song){
- remember();undoStack.at(-1).fromBoard=true;pause();panel.close();
+function playEntry(song,keepOpen=false){
+ remember();undoStack.at(-1).fromBoard=true;pause();if(!keepOpen)panel.close();
  world=song.world;bpm=song.bpm;wish='';notes=song.notes.slice();
  held=0;cardReady=false;dust=[];lights=[];hover=null;
  paintScene();begin();shower(3);
@@ -749,27 +792,17 @@ function chartRow(entry,index,tab,refresh,message){
  button.querySelector('.rank').textContent=tab==='top'?String(index+1).padStart(2,'0'):'✦';
  button.querySelector('.record').style.backgroundImage='linear-gradient(#00102833,#00102888),url("'+w.file+'")';
  button.querySelector('strong').textContent=entry.title;
- button.querySelector('small').textContent=(entry.studio?'Studio · ':entry.mine&&tab!=='mine'?'You · ':'')+w.name+' · '+entry.song.bpm+' BPM';
- button.setAttribute('aria-label','Play '+entry.title);
+ const subtitle=button.querySelector('small');
+ subtitle.dir='auto';
+ subtitle.textContent=entry.id?artistLabel(entry):w.name+' · '+entry.song.bpm+' BPM';
+ button.setAttribute('aria-label','Play '+entry.title+(entry.id?' by '+artistLabel(entry):''));
  button.onclick=()=>playEntry(entry.song);
  row.append(button);
  if(!entry.id)return row;
- const vote=document.createElement('button');vote.className='vote';
- function paintVote(){
-  vote.textContent=(entry.voted?'♥ ':'♡ ')+entry.hearts;
-  vote.setAttribute('aria-pressed',String(entry.voted));
-  vote.setAttribute('aria-label',(entry.voted?'Undo vote for ':'Vote for ')+entry.title+', '+entry.hearts+' hearts');
- }
- paintVote();row.append(vote);
- vote.onclick=async()=>{
-  vote.disabled=true;
-  try{
-   const result=await chart.request('vote',{id:entry.id,on:!entry.voted});
-   entry=result.entry;paintVote();
-   if(tab==='top'&&row.isConnected)await refresh(entry.id);
-  }catch(err){message.textContent=err.message}
-  finally{vote.disabled=false}
- };
+ row.append(voteButton(entry,message,tab==='top'?refresh:null));
+ const share=document.createElement('button');share.className='shareTune';share.innerHTML=icon('share');
+ share.setAttribute('aria-label','Share '+entry.title);share.title='Share entry';
+ share.onclick=()=>showEntry(entry,tab,'Share entry');row.append(share);
  if(tab==='mine'&&entry.mine){
   const remove=document.createElement('button');remove.className='removeTune';remove.innerHTML=icon('trash');
   remove.setAttribute('aria-label','Remove '+entry.title);row.append(remove);
@@ -782,7 +815,7 @@ function chartRow(entry,index,tab,refresh,message){
    yes.onclick=async()=>{
     yes.disabled=cancel.disabled=true;
     try{
-     await chart.request('remove',{id:entry.id});
+     await chart.request('remove',{id:entry.id,code:entry.code});
      if(row.isConnected&&panel.open)showBoard('mine','Melody removed.');
     }catch(err){yes.disabled=cancel.disabled=false;message.textContent=err.message}
    };
@@ -832,6 +865,89 @@ async function showBoard(tab='top',notice=''){
   }finally{if(current===sequence)reload.disabled=false}
  }
  await refresh();
+}
+
+function artistLabel(entry){return entry.studio?'Moonwake Studio':entry.artist||'Anonymous'}
+
+function voteButton(entry,message,refresh){
+ const vote=document.createElement('button');vote.className='vote';
+ function paintVote(){
+  vote.textContent=(entry.voted?'♥ ':'♡ ')+entry.hearts;
+  vote.setAttribute('aria-pressed',String(entry.voted));
+  vote.setAttribute('aria-label',(entry.voted?'Undo vote for ':'Vote for ')+entry.title+', '+entry.hearts+' hearts');
+ }
+ paintVote();
+ vote.onclick=async()=>{
+  vote.disabled=true;
+  try{
+   const result=await chart.request('vote',{id:entry.id,code:entry.code,on:!entry.voted});
+   Object.assign(entry,result.entry);paintVote();
+   if(refresh&&vote.isConnected)await refresh(entry.id);
+  }catch(err){message.textContent=err.message}
+  finally{vote.disabled=false}
+ };
+ return vote;
+}
+
+function paintEntryPlay(){
+ const play=$('entryPlay'),active=play.dataset.loaded&&playing;
+ play.innerHTML=icon(active?'pause':'play')+(active?'Pause':'Play');
+}
+
+function showEntry(entry,tab='top',heading='Listen & vote'){
+ const w=worlds[entry.song.world],artist=artistLabel(entry),url=chart.link(entry.code);
+ openBox(heading,
+  '<section class="entryCard"><div id="entryArt"><div class="entryCredit"><strong dir="auto"></strong><span dir="auto"></span></div></div>'+
+  '<div id="entryMeta"></div><div class="entryActions"><button id="entryPlay" class="primary"></button></div>'+
+  '<p id="voteStatus" class="fine" role="status"></p><div class="entryLinks">'+shareControls()+'</div></section>'+
+  '<button id="backBoard">'+(tab==='mine'?'My tunes':'View leaderboard')+'</button>');
+ const art=$('entryArt'),play=$('entryPlay');
+ art.style.backgroundImage='linear-gradient(transparent 12%,#01071a40 43%,#020916ed),url("'+w.file+'")';
+ art.querySelector('strong').textContent=entry.title;
+ art.querySelector('span').textContent=artist;
+ $('entryMeta').textContent=w.name+' · '+w.timbre+' · '+entry.song.bpm+' BPM';
+ // Reuse the current loop when the artist opens their just-published song.
+ const same=entry.song.world===world&&entry.song.bpm===bpm&&entry.song.notes.length===notes.length&&
+  entry.song.notes.every(n=>notes.some(m=>m.s===n.s&&m.p===n.p));
+ if(same)play.dataset.loaded='true';
+ else if(playing)pause();
+ play.onclick=()=>{
+  if(play.dataset.loaded)toggle();
+  else{play.dataset.loaded='true';playEntry(entry.song,true)}
+ };
+ paintEntryPlay();
+ const actions=play.parentElement;
+ const vote=voteButton(entry,$('voteStatus'));
+ actions.append(vote);
+ const text=entry.title+' by '+artist+' · Listen and vote on Moonwake';
+ $('melodyURL').value=url;
+ $('melodyURL').setAttribute('aria-label','Leaderboard entry link');
+ $('whatsApp').href='https://wa.me/?text='+encodeURIComponent(text+'\n'+url);
+ bindShare(entry.title+' · Moonwake',text);
+ $('backBoard').onclick=()=>showBoard(tab);
+ panel.scrollTop=0;
+}
+
+async function openEntry(code){
+ openBox('Listen & vote','<p id="entryLoading" role="status">Finding this melody…</p><button id="retryEntry" class="primary" hidden>Try again</button><button id="backBoard">View leaderboard</button>');
+ const loading=$('entryLoading'),retry=$('retryEntry');
+ $('backBoard').onclick=()=>showBoard();
+ retry.onclick=()=>openEntry(code);
+ try{
+  if(!/^[a-f0-9]{16}$/.test(code))throw Error('This link is incomplete.');
+  const {entry}=await chart.request('entry',{code});
+  if(loading.isConnected&&panel.open)showEntry(entry);
+ }catch(error){
+  loading.textContent=error.message;
+  retry.hidden=!/^[a-f0-9]{16}$/.test(code)||error.status===404;
+ }
+}
+
+function openChartLink(){
+ if(location.hash==='#board')showBoard();
+ else if(location.hash.startsWith('#t/'))openEntry(location.hash.slice(3));
+ else return false;
+ return true;
 }
 
 const icons={
@@ -885,6 +1001,7 @@ function refresh(){
  $('intro').classList.toggle('gone',!!notes.length);
  $('caption').textContent=cardReady?(wish||'A melody for you')+' · Press play':wish;
  $('play').innerHTML=icon(playing?'pause':'play');
+ if($('entryPlay')?.dataset.loaded)paintEntryPlay();
  $('play').setAttribute('aria-label',playing?'Pause':notes.length?'Play':'Play a sample');
  $('undo').disabled=!undoStack.length;$('clear').disabled=!notes.length;
  $('worldName').textContent=worlds[world].name;
@@ -1030,16 +1147,12 @@ $('share').onclick=()=>{
   $('sample').onclick=()=>{panel.close();toggle()};
   return;
  }
- const song=score(), nativeShare=typeof navigator.share==='function';
+ const song=score();
  openBox('Share melody',
   '<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+notes.length+(notes.length===1?' note':' notes')+'</p>'+
   (song.wish?'<label class="wishChoice"><input id="includeWish" type="checkbox" checked><span>Include my wish<small id="wishPreview" dir="auto"></small></span></label>':'')+
   '<p class="shareHelp">Anyone with the link can play and remix this version'+(song.wish?' and read any included wish':'')+'.</p>'+
-  '<input id="melodyURL" aria-label="Melody link" type="text" readonly spellcheck="false">'+
-  '<div class="shareButtons"><button id="copyLink" class="primary">'+icon('link')+'<span>Copy link</span></button>'+
-  (nativeShare?'<button id="sendLink" class="pill">'+icon('share')+'Share…</button>':'')+'</div>'+
-  '<p id="shareStatus" role="status"></p>'+
-  '<a class="whatsApp" id="whatsApp" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a>');
+  shareControls());
  const field=$('melodyURL'), status=$('shareStatus'), copy=$('copyLink');
  function updateLink(){
   field.value=melodyLinks.create({...song,wish:$('includeWish')?.checked?song.wish:''});
@@ -1052,6 +1165,18 @@ $('share').onclick=()=>{
   $('includeWish').onchange=updateLink;
  }
  updateLink();
+ bindShare('Moonwake');
+};
+function shareControls(){
+ const nativeShare=typeof navigator.share==='function';
+ return '<input id="melodyURL" aria-label="Melody link" type="text" readonly spellcheck="false">'+
+  '<div class="shareButtons"><button id="copyLink" class="primary">'+icon('link')+'<span>Copy link</span></button>'+
+  (nativeShare?'<button id="sendLink" class="pill">'+icon('share')+'Share…</button>':'')+'</div>'+
+  '<p id="shareStatus" role="status"></p>'+
+  '<a class="whatsApp" id="whatsApp" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a>';
+}
+function bindShare(title,text){
+ const field=$('melodyURL'),status=$('shareStatus'),copy=$('copyLink');
  field.onclick=()=>field.select();
  const manual=()=>{
   field.focus();field.select();field.setSelectionRange(0,field.value.length);
@@ -1066,11 +1191,11 @@ $('share').onclick=()=>{
    status.textContent='Link copied. Paste it into a message.';
   }catch{manual()}
  };
- if(nativeShare)$('sendLink').onclick=async()=>{
-  try{await navigator.share({title:'Moonwake',url:field.value})}
+ if($('sendLink'))$('sendLink').onclick=async()=>{
+  try{await navigator.share({title,text,url:field.value})}
   catch(error){if(error.name!=='AbortError')manual()}
  };
-};
+}
 function download(blob,name){
  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name;
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
@@ -1114,7 +1239,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('hashchange',()=>{
- if(location.hash==='#board'){showBoard();return}
+ if(openChartLink())return;
  const incoming=linkedScore();
  if(!incoming)return;
  if(panel.open)panel.close();
@@ -1126,7 +1251,7 @@ window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
 paintScene();refresh();setInterval(schedule,25);requestAnimationFrame(frame);
 
-if(location.hash==='#board')showBoard();
+openChartLink();
 
 </script>
 </body>

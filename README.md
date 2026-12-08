@@ -20,18 +20,25 @@ Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy 
 
 A link captures the notes, world, and tempo at the moment you share. Anyone who opens it can remix the tune and share a new link. Later edits leave the first version intact. No account or file download is needed.
 
-**Want to keep the words private?** Uncheck **Include my wish** before copying. Anyone with the link can read an included wish. Moonwake stores the melody in the part of the URL after the `#` and never uploads it to a song database.
+**Want to keep the words private?** Uncheck **Include my wish** before copying. Anyone with the link can read an included wish. Ordinary Share links store the melody after the `#` in the URL. Publishing to the leaderboard separately saves the public score online.
 
 ## Community leaderboard
 
 [Open the leaderboard](https://abhranilp1998.github.io/moonwake-play/#board) or tap the trophy. Listen, publish, and vote right in Moonwake. No account needed.
 
-- **Enter a melody** lets you name your loop and publish it. Only the title, notes, world, and tempo are public. The text of your wish stays out of the entry.
+- **Enter a melody** lets you choose a title and an optional artist name. Leave it blank to appear as **Anonymous**. The title, artist credit, notes, world, and tempo are public. The text of your wish stays private.
+- **Share your entry** from the Published screen or the share icon beside any track. Use **Copy link**, your device’s share menu when available, or **Share on WhatsApp**. Friends can play and vote right on the card, even when the track is outside the Top 10.
 - **Top 10** ranks melodies by hearts, with newer entries winning ties. **New** shows the ten latest arrivals. Tap a title to play it, then use **Undo** to return to your own loop.
 - **Tap ♡** to vote. Tap **♥** again to take your vote back. Each browser can give a tune one heart.
 - **My tunes** lets you remove your entries and their votes. You can have up to ten tunes on the board at once.
 
 Moonwake saves a random key in this browser to recognize your votes and entries. Clearing site data or leaving a private session loses that access. Your published tunes stay on the board until removed.
+
+[**Listen and vote on Paper Moon by Moonwake Studio**](https://moonwake-community.blushpause8.chatgpt.site/t/08ed31af2eb8e61a)
+
+<a href="https://moonwake-community.blushpause8.chatgpt.site/t/08ed31af2eb8e61a"><img src="docs/showcase/listen-and-vote.jpg" width="240" alt="Paper Moon with play, vote and share controls on a phone"></a>
+
+An entry link stops working when its creator removes the tune. Publishing the same notes again creates a fresh link. Artist names are display credits that anyone can choose.
 
 ## One melody, three worlds
 
