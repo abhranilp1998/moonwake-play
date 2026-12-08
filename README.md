@@ -24,11 +24,14 @@ A link captures the notes, world, and tempo at the moment you share. Anyone who 
 
 ## Community leaderboard
 
-[Open the leaderboard](https://abhranilp1998.github.io/moonwake-play/#board) or select the trophy. Tap a song to hear it and choose **Undo** to return to your own loop. Until the first submission, you can listen to three studio picks.
+[Open the leaderboard](https://abhranilp1998.github.io/moonwake-play/#board) or tap the trophy. Listen, publish, and vote right in Moonwake. No account needed.
 
-**Enter a melody** opens a draft on GitHub. Give it a public title, review it, then create the issue to publish your tune under your GitHub username. Your wish is omitted. Close the issue to take your entry off the board.
+- **Enter a melody** lets you name your loop and publish it. Only the title, notes, world, and tempo are public. The text of your wish stays out of the entry.
+- **Top 10** ranks melodies by hearts, with newer entries winning ties. **New** shows the ten latest arrivals. Tap a title to play it, then use **Undo** to return to your own loop.
+- **Tap ♡** to vote. Tap **♥** again to take your vote back. Each browser can give a tune one heart.
+- **My tunes** lets you remove your entries and their votes. You can have up to ten tunes on the board at once.
 
-**Vote** by selecting the heart beside a track and adding a ❤️ reaction to its GitHub post. The board shows the ten most loved songs among the latest 100 open posts. Newer entries win ties. Anyone can listen. Posting and voting require a GitHub account.
+Moonwake saves a random key in this browser to recognize your votes and entries. Clearing site data or leaving a private session loses that access. Your published tunes stay on the board until removed.
 
 ## One melody, three worlds
 

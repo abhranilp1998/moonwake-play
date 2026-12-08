@@ -170,27 +170,50 @@ h1{font-size:clamp(29px,8.5vw,44px);margin:6px 0 9px}
  .brand{font-size:20px;gap:4px}nav{gap:3px}nav button,#wish{min-width:32px;width:32px;height:32px;padding:0;margin:0}
 }
 #board{color:var(--gold)}
-.whatsApp,.boardLink,.vote{display:flex;align-items:center;justify-content:center;color:var(--gold);text-decoration:none;cursor:pointer;border-radius:24px}
+.whatsApp,.vote{display:flex;align-items:center;justify-content:center;color:var(--gold);text-decoration:none;cursor:pointer;border-radius:24px}
 .whatsApp{font-size:14px;margin:15px auto -6px;min-height:32px}
 .whatsApp:hover{text-decoration:underline}
-.boardLink:not([href]){opacity:.5;cursor:default}
 .boardTop,.chartRow,.listen,.record{display:flex;align-items:center}
-.boardTop{justify-content:space-between;color:var(--gold);border-top:1px solid var(--edge);padding-top:6px}
+.boardTop{justify-content:space-between;color:var(--gold);gap:8px;margin:0 0 12px}
 #reloadBoard{width:34px;height:34px;min-width:34px}
 #reloadBoard svg{width:17px}
 dialog .fine{font-size:13px;line-height:1.45;color:#c0d3e2;margin:6px 0 14px}
 dialog .chartNote{text-align:center;margin:12px 0 0;font-size:12px}
 #entries h3{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--gold);margin:24px 0 6px}
-.chartRow{border-bottom:1px solid #ffffff1c;padding:5px 0}
+.chartRow{flex-wrap:wrap;border-bottom:1px solid #ffffff1c;padding:5px 0}
 .listen{height:60px;flex:1;min-width:0;border-radius:12px;gap:10px;text-align:left;justify-content:flex-start}
 .rank{color:var(--gold);font:15px Georgia;min-width:19px;text-align:center}
 .record{width:42px;height:42px;flex:none;justify-content:center;border-radius:50%;background-size:cover;background-position:center;border:1px solid #ffdf9e88}
 .record svg{fill:white;stroke:none;width:16px;height:16px}
 .songInfo{min-width:0}.songInfo strong,.songInfo small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .songInfo strong{font:19px Georgia,serif}.songInfo small{font-size:12px;color:#c0d3e2;margin-top:5px}
-.vote{border:1px solid var(--edge);padding:8px 11px;font-size:14px;white-space:nowrap}
+.vote{border:1px solid var(--edge);padding:0 10px;font-size:16px;white-space:pre;min-width:54px;height:40px;font-variant-numeric:tabular-nums}
 .vote:hover{background:#ffffff1c}
 @media(max-width:380px){nav{gap:3px}nav button,#wish{min-width:32px;width:32px;height:32px;padding:0;margin:0}.brand{font-size:20px}.brand svg{width:26px}.listen{gap:6px}.record{width:35px;height:35px}}
+
+.boardTabs{display:flex;flex:1;border:1px solid var(--edge);background:#0002;border-radius:25px;padding:3px}
+.boardTabs button{flex:1;white-space:nowrap;color:#d5e0ed;height:36px;font-size:14px}
+.boardTabs button[aria-pressed=true]{background:#ffde9924;color:var(--gold);box-shadow:inset 0 0 0 1px #ffde9940}
+#entries{max-height:43dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b2c7df55 transparent}
+#entries:empty,#entryError:empty{display:none}
+#boardMessage,#entryHint,#entryError{font-size:14px}
+.vote[aria-pressed=true]{color:#ffc4c5;border-color:#ffacb480;background:#fb839329}
+.removeTune{min-width:34px;width:34px;color:#b8ccdd}
+.removeTune svg{width:17px}
+.removePrompt{width:100%;display:flex;align-items:center;gap:8px;font-size:14px;padding:10px 0}
+.removePrompt button{padding:0 6px}
+.removePrompt button:last-child,#entryError{color:#ffb9bb}
+#songTitle{margin:8px 0 12px}
+#publish{margin-top:6px}
+#backBoard{display:block;margin:8px auto -10px;font-size:14px;color:var(--gold);padding:0 14px}
+@media(max-width:410px){
+ dialog:has(.boardTop){padding:28px 18px}
+ .boardTabs button:last-child{flex:1.25}
+ .listen{gap:6px}
+ .vote{min-width:46px;padding:0 7px}
+ .songInfo small{font-size:12px}
+ .chartRow:has(.removeTune) .rank{display:none}
+}
 </style>
 </head>
 <body>
@@ -647,71 +670,68 @@ const melodyLinks = (() => {
   return {create,read,base};
 })();
 
-// Only explicit, public GitHub submissions enter the chart. The player never
-// stores a token or writes to GitHub. Publishing and voting happen on GitHub.
-const chart = (() => {
-  const repo='abhranilp1998/moonwake-play';
-  const issues='https://github.com/'+repo+'/issues';
-  const prefix='[Moonwake] ';
-  const allowed=/^[\p{L}\p{N}\p{M} .,'’!?&()–-]{1,40}$/u;
-  function submission(song,title){
-    title=title.trim();
-    if(!allowed.test(title))return null;
-    const url=new URL(issues+'/new');
-    url.searchParams.set('title',prefix+title);
-    const melody=melodyLinks.create({...song,wish:''});
-    url.searchParams.set('body','[Play this melody]('+melody+')\n\nVote with a ❤️ reaction on this post. Close the issue to remove it from the Moonwake leaderboard.');
-    return url.href;
-  }
-  function rank(rows){
-    const entries=[];
-    for(const row of rows){
-      if(row.pull_request || row.state!=='open' || !row.title?.startsWith(prefix) ||
-         !Number.isSafeInteger(row.number) || row.number<1 || !row.user?.login)continue;
-      const title=row.title.slice(prefix.length).trim();
-      if(!allowed.test(title))continue;
-      const match=/^\[Play this melody\]\((https:[^\s)]+)\)/.exec(row.body||'');
-      if(!match || match[1].length>450)continue;
-      try{
-        const song=melodyLinks.read(new URL(match[1]).hash);
-        if(!song || song.wish || melodyLinks.create(song)!==match[1])continue;
-        entries.push({title,author:row.user.login,number:row.number,
-          hearts:row.reactions?.heart||0,song,url:issues+'/'+row.number});
-      }catch{/* Ignore unrelated or damaged submissions. */}
-    }
-    return entries.sort((a,b)=>b.hearts-a.hearts||b.number-a.number).slice(0,10);
-  }
-  let saved,updated=0;
-  async function load(refresh=false){
-    if(!refresh && saved && Date.now()-updated<60000)return saved;
-    const response=await fetch('https://api.github.com/repos/'+repo+'/issues?state=open&sort=created&direction=desc&per_page=100',
-      {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(9000)});
-    if(!response.ok)throw Error('Board unavailable');
-    saved=rank(await response.json());updated=Date.now();return saved;
-  }
-  return {rank,submission,load};
+// The key proves ownership to the board. Never put it in links or exported scores.
+const chart=(()=>{
+ const endpoint='https://moonwake-community.blushpause8.chatgpt.site/api/board';
+ const storageKey='moonwake.board.v1';
+ let key,temporary=false;
+ function identify(){
+  if(key)return key;
+  try{
+   const stored=localStorage.getItem(storageKey);
+   if(/^[a-f0-9]{64}$/.test(stored))return key=stored;
+  }catch{}
+  key=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem(storageKey,key)}catch{temporary=true}
+  return key;
+ }
+ async function request(action,data={}){
+  const body=JSON.stringify({action,key:identify(),...data});
+  let response,result;
+  try{
+   response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+    cache:'no-store',headers:{'Content-Type':'text/plain'},body,signal:AbortSignal.timeout(12000)});
+   result=await response.json();
+  }catch{throw Error('Couldn’t reach the board. Check your connection and try again.')}
+  if(!response.ok)throw Error(result.error||'Please try again in a moment.');
+  return result;
+ }
+ return {request,get temporary(){identify();return temporary}};
 })();
 
 function submitMelody(){
- const song=score();
- if(!song.notes.length){
-  openBox('Enter a melody','<p>Draw some notes or play a sample. Open the trophy again to enter your tune.</p><button id="tryTune" class="primary">Play a sample</button>');
+ const {world,bpm,notes}=score();
+ if(!notes.length){
+  openBox('Enter a melody','<p>Draw some stars or play a sample. Open the trophy again when your tune is ready.</p><button id="tryTune" class="primary">Play a sample</button>');
   $('tryTune').onclick=()=>{panel.close();toggle()};
   return;
  }
  openBox('Enter a melody',
-  '<p>Your tune and GitHub username will be public. Your wish stays out of the entry.</p>'+
-  '<label for="songTitle">Public title</label><input id="songTitle" maxlength="40" autocomplete="off" placeholder="Name your melody">'+
-  '<p class="fine" id="entryHint">Review the draft on GitHub and select Create to publish. Close the issue to leave the board.</p>'+
-  '<a id="publish" class="primary boardLink" target="_blank" rel="noopener noreferrer">Review on GitHub ↗</a>');
- const field=$('songTitle'), link=$('publish'), hint=$('entryHint'), help=hint.textContent;
+  '<p>Your title and melody will be public. Your wish stays private.</p>'+
+  '<form id="entryForm"><label for="songTitle">Public title</label><input id="songTitle" dir="auto" maxlength="40" autocomplete="off" placeholder="Name your melody" required>'+
+  '<p class="fine" id="entryHint"></p><p class="fine" id="entryError" role="alert"></p>'+
+  '<button id="publish" class="primary">Publish melody</button></form><button id="backBoard">Back to leaderboard</button>');
+ const field=$('songTitle'),form=$('entryForm'),publish=$('publish'),error=$('entryError'),back=$('backBoard');
+ $('entryHint').textContent=chart.temporary?'Storage is blocked. You can only remove your tune while this page is open.':
+  'Remove it later from My tunes in this browser. Clearing site data removes that access.';
  field.value=worlds[world].name+' Nocturne';
- function update(){
-  const href=chart.submission(song,field.value);
-  if(href)link.href=href;else link.removeAttribute('href');
-  hint.textContent=href?help:'Use letters, numbers, spaces or simple punctuation for the title.';
- }
- field.oninput=update;update();field.focus();field.select();
+ back.onclick=()=>showBoard();
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(publish.disabled)return;
+  const title=field.value.trim();
+  if(!/^[\p{L}\p{N}\p{M} .,'’!?&()–-]{1,40}$/u.test(title)||!/[\p{L}\p{N}]/u.test(title)){
+   error.textContent='Use letters, numbers, spaces or simple punctuation.';field.focus();return;
+  }
+  error.textContent='';publish.disabled=field.disabled=back.disabled=true;publish.textContent='Publishing…';
+  try{
+   await chart.request('publish',{title,song:{world,bpm,notes:notes.map(({s,p})=>({s,p}))}});
+   if(form.isConnected&&panel.open)showBoard('mine','Your melody is on the board.');
+  }catch(err){
+   error.textContent=err.message;publish.disabled=field.disabled=back.disabled=false;publish.textContent='Publish melody';
+  }
+ };
+ panel.scrollTop=0;field.focus();field.select();
 }
 
 function playEntry(song){
@@ -720,47 +740,98 @@ function playEntry(song){
  held=0;cardReady=false;dust=[];lights=[];hover=null;
  paintScene();begin();shower(3);
 }
-function chartRow(entry,index){
- const row=document.createElement('div'), button=document.createElement('button');
+
+function chartRow(entry,index,tab,refresh,message){
+ const row=document.createElement('div'),button=document.createElement('button');
  row.className='chartRow';button.className='listen';
- button.innerHTML='<span class="rank"></span><span class="record">'+icon('play')+'</span><span class="songInfo"><strong></strong><small></small></span>';
+ button.innerHTML='<span class="rank"></span><span class="record">'+icon('play')+'</span><span class="songInfo"><strong dir="auto"></strong><small></small></span>';
  const w=worlds[entry.song.world];
- button.querySelector('.rank').textContent=entry.url?String(index+1).padStart(2,'0'):'✦';
+ button.querySelector('.rank').textContent=tab==='top'?String(index+1).padStart(2,'0'):'✦';
  button.querySelector('.record').style.backgroundImage='linear-gradient(#00102833,#00102888),url("'+w.file+'")';
  button.querySelector('strong').textContent=entry.title;
- button.querySelector('small').textContent=(entry.author?'@'+entry.author+' · ':'')+w.name+' · '+entry.song.bpm+' BPM';
+ button.querySelector('small').textContent=(entry.studio?'Studio · ':entry.mine&&tab!=='mine'?'You · ':'')+w.name+' · '+entry.song.bpm+' BPM';
  button.setAttribute('aria-label','Play '+entry.title);
  button.onclick=()=>playEntry(entry.song);
  row.append(button);
- if(entry.url){
-  const vote=document.createElement('a');vote.className='vote';vote.href=entry.url;
-  vote.target='_blank';vote.rel='noopener noreferrer';vote.textContent='♥ '+entry.hearts;
-  vote.setAttribute('aria-label',entry.hearts+' hearts. Vote for '+entry.title+' on GitHub');row.append(vote);
+ if(!entry.id)return row;
+ const vote=document.createElement('button');vote.className='vote';
+ function paintVote(){
+  vote.textContent=(entry.voted?'♥ ':'♡ ')+entry.hearts;
+  vote.setAttribute('aria-pressed',String(entry.voted));
+  vote.setAttribute('aria-label',(entry.voted?'Undo vote for ':'Vote for ')+entry.title+', '+entry.hearts+' hearts');
+ }
+ paintVote();row.append(vote);
+ vote.onclick=async()=>{
+  vote.disabled=true;
+  try{
+   const result=await chart.request('vote',{id:entry.id,on:!entry.voted});
+   entry=result.entry;paintVote();
+   if(tab==='top'&&row.isConnected)await refresh(entry.id);
+  }catch(err){message.textContent=err.message}
+  finally{vote.disabled=false}
+ };
+ if(tab==='mine'&&entry.mine){
+  const remove=document.createElement('button');remove.className='removeTune';remove.innerHTML=icon('trash');
+  remove.setAttribute('aria-label','Remove '+entry.title);row.append(remove);
+  remove.onclick=()=>{
+   const confirm=document.createElement('div');confirm.className='removePrompt';
+   confirm.innerHTML='<span>Remove this tune and its votes?</span><button>Cancel</button><button>Remove</button>';
+   const [cancel,yes]=confirm.querySelectorAll('button');
+   remove.disabled=true;row.append(confirm);cancel.focus();
+   cancel.onclick=()=>{confirm.remove();remove.disabled=false;remove.focus()};
+   yes.onclick=async()=>{
+    yes.disabled=cancel.disabled=true;
+    try{
+     await chart.request('remove',{id:entry.id});
+     if(row.isConnected&&panel.open)showBoard('mine','Melody removed.');
+    }catch(err){yes.disabled=cancel.disabled=false;message.textContent=err.message}
+   };
+  };
  }
  return row;
 }
-async function showBoard(refresh=false){
+
+async function showBoard(tab='top',notice=''){
  openBox('Leaderboard',
-  '<div class="boardTop"><span>Community top 10</span><button id="reloadBoard" aria-label="Refresh leaderboard">'+icon('reload')+'</button></div>'+
-  '<p class="fine" id="boardMessage" role="status">Listening for new melodies…</p><div id="entries"></div>'+
-  '<button id="enterBoard" class="primary">Enter a melody</button>'+
-  '<p class="fine chartNote">Listen freely. Submit and vote with a GitHub account.</p>');
- const entries=$('entries'),message=$('boardMessage');
- $('reloadBoard').onclick=()=>showBoard(true);
+  '<div class="boardTop"><div class="boardTabs" role="group" aria-label="Leaderboard views"><button data-tab="top">Top 10</button><button data-tab="new">New</button><button data-tab="mine">My tunes</button></div><button id="reloadBoard" aria-label="Refresh leaderboard">'+icon('reload')+'</button></div>'+
+  '<p class="fine" id="boardMessage" role="status">Listening for melodies…</p><div id="entries"></div>'+
+  '<button id="enterBoard" class="primary">Enter a melody</button><p class="fine chartNote" id="chartNote"></p>');
+ const entries=$('entries'),message=$('boardMessage'),reload=$('reloadBoard');
+ panel.scrollTop=0;
+ for(const button of document.querySelectorAll('.boardTabs button')){
+  button.setAttribute('aria-pressed',String(button.dataset.tab===tab));
+  button.onclick=()=>showBoard(button.dataset.tab);
+ }
+ $('chartNote').textContent=chart.temporary?'Storage is blocked. Your votes and ownership are tied to this tab.':'One heart per tune in this browser. No sign-in needed.';
  $('enterBoard').onclick=submitMelody;
- let rows=[];
- try{
-  rows=await chart.load(refresh);
-  message.textContent=rows.length?'Ranked by hearts among the latest 100 open posts. Tap ♥ and add a heart reaction on GitHub.':'No entries yet. Be the first to share a tune.';
- }catch{
-  message.textContent='The board is unavailable right now. Retry in a moment or play a studio pick.';
+ reload.onclick=()=>showBoard(tab);
+ let sequence=0;
+ async function refresh(focusId){
+  const current=++sequence;
+  reload.disabled=true;
+  try{
+   const {rows}=await chart.request('list',{tab});
+   if(!entries.isConnected||current!==sequence)return;
+   const empty='No tunes here yet. Enter a melody to share it.';
+   message.textContent=notice||(tab==='mine'?(rows.length?'Melodies you’ve published from this browser.':empty):
+    tab==='new'?'Latest arrivals. Tap a heart to vote.':'Ranked by hearts. Tap a title to listen.');
+   notice='';
+   const selected=entries.contains(document.activeElement);
+   const list=rows.map((entry,i)=>chartRow(entry,i,tab,refresh,message));
+   entries.replaceChildren(...list);
+   if(focusId&&selected)list[rows.findIndex(e=>e.id===focusId)]?.querySelector('.vote').focus({preventScroll:true});
+  }catch(err){
+   if(!entries.isConnected||current!==sequence)return;
+   message.textContent=[notice,err.message].filter(Boolean).join(' ');
+   if(tab!=='mine'&&!entries.childElementCount){
+    const heading=document.createElement('h3');heading.textContent='Offline studio picks';entries.append(heading);
+    ['Paper Moon','To the stars','The Garden Gate'].forEach((title,i)=>{
+     entries.append(chartRow({title,song:{world:i,bpm:[76,81,68][i],notes:compose(title)}},i,'offline'));
+    });
+   }
+  }finally{if(current===sequence)reload.disabled=false}
  }
- if(!entries.isConnected)return;
- if(!rows.length){
-  const heading=document.createElement('h3');heading.textContent='Studio picks';entries.append(heading);
-  rows=['Paper Moon','To the stars','The Garden Gate'].map((title,i)=>({title,song:{world:i,bpm:[76,81,68][i],notes:compose(title),wish:''}}));
- }
- rows.forEach((row,i)=>entries.append(chartRow(row,i)));
+ await refresh();
 }
 
 const icons={
