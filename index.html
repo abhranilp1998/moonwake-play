@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#061428">
-<meta name="description" content="Draw stars to make a looping melody, hear it on three instruments, and save a musical postcard. Moonwake runs offline in your browser.">
+<meta name="description" content="Draw stars to make a looping melody, hear it on three instruments, and share your melody with a link. Moonwake runs offline in your browser.">
 <title>Moonwake · A musical sky</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23082037'/%3E%3Cpath fill='%23ffde99' d='M16 3Q17 15 27 16Q17 17 16 29Q15 17 5 16Q15 15 16 3'/%3E%3C/svg%3E">
 <style>:root{--gold:#ffdfa0;--paper:#fff7e8;--glass:rgba(6,17,31,.63);--edge:rgba(255,248,224,.23);--pad:clamp(22px,3.5vw,72px);--foot:clamp(24px,5.2vh,65px);color-scheme:dark}
@@ -125,6 +125,35 @@ h1{font-size:clamp(29px,8.5vw,44px);margin:6px 0 9px}
 @media(max-width:730px) and (min-height:501px) and (max-height:690px){
  #intro{bottom:157px}#intro .ornament{display:none}#intro h1{font-size:29px}
 }
+.actions,.shareButtons,.wishChoice{display:flex;align-items:center;gap:10px}
+.actions #save{padding:0;width:46px;height:46px;min-width:0}
+#share{height:46px;color:var(--gold);border-color:#ffdf9e77}
+#share svg,.shareButtons svg{width:18px;height:18px}
+.wishChoice{align-items:flex-start;cursor:pointer;border-block:1px solid var(--edge);padding:14px 0;margin-top:18px}
+.wishChoice input{width:17px;height:17px;margin:0;flex:none}
+#wishPreview{display:block;overflow-wrap:anywhere;font-size:16px;color:var(--gold);margin-top:6px}
+.shareHelp,#shareStatus{font-size:14px;line-height:1.45}
+#melodyURL{margin:17px 0 12px;font:14px monospace;color:#c8d9eb;user-select:text;-webkit-user-select:text;cursor:text}
+.shareButtons button{gap:8px;height:46px;flex:1;margin:0;white-space:nowrap}
+#shareStatus{color:var(--gold);margin:12px 0 0}
+#shareStatus:empty{margin:0}
+@media(max-width:890px),(max-height:570px){
+ .actions{gap:7px}.actions #save{width:40px;height:40px}
+ #share{padding:0 14px;height:40px;gap:7px;font-size:14px}
+}
+@media(max-width:365px),(max-height:501px) and (max-width:730px){
+ #share span{display:none}#share{padding:0;width:40px;min-width:40px}
+ dialog{padding:26px 20px}.shareButtons .pill{padding:0 10px}
+}
+@media(max-width:730px) and (min-height:501px) and (max-height:570px),
+       (max-width:540px) and (max-height:500px){
+ footer{height:120px;align-items:flex-start}
+ .dock{bottom:0}
+ #intro,#caption,#toast{bottom:calc(var(--foot) + 132px + env(safe-area-inset-bottom))}
+}
+@media(max-width:540px) and (max-height:500px){
+ .brand{font-size:20px;gap:4px}nav{gap:3px}nav button,#wish{min-width:32px;width:32px;height:32px;padding:0;margin:0}
+}
 </style>
 </head>
 <body>
@@ -164,7 +193,10 @@ h1{font-size:clamp(29px,8.5vw,44px);margin:6px 0 9px}
       <button id="random" aria-label="Random melody" data-icon="shuffle"></button>
       <button id="tempo" aria-label="Change tempo"><span id="bpm">80</span><small>BPM</small></button>
     </div>
-    <button id="save" class="pill" aria-label="Save loop" data-icon="download"><span>Save loop</span></button>
+    <div class="actions">
+      <button id="save" class="pill" aria-label="Save loop" data-icon="download"></button>
+      <button id="share" class="pill" aria-label="Share melody" data-icon="share"><span>Share</span></button>
+    </div>
   </footer>
   <dialog id="panel">
     <div id="panelBody"></div>
@@ -471,7 +503,58 @@ function frame(ms){
  ctx.globalAlpha=1;
 }
 
+// Version 1 stores world, tempo, note count, step/pitch pairs and a UTF-8 wish.
+// The checksum catches truncated links. It does not make the contents private.
+const melodyLinks = (() => {
+  const base = 'https://abhranilp1998.github.io/moonwake-play/#m=';
+  const version = 1;
+  const pack = bytes => btoa(String.fromCharCode(...bytes))
+    .replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
+
+  function checksum(bytes) {
+    let crc = 0xffff;
+    for (const byte of bytes) {
+      crc ^= byte << 8;
+      for (let i=0; i<8; i++) crc = ((crc << 1) ^ (crc & 0x8000 ? 0x1021 : 0)) & 0xffff;
+    }
+    return crc;
+  }
+
+  function create({world, bpm, notes, wish}) {
+    const bytes = [version, world, bpm, notes.length];
+    for (const {s,p} of notes) bytes.push(s,p);
+    bytes.push(...new TextEncoder().encode(wish));
+    const crc = checksum(bytes);
+    return base + pack([...bytes, crc >> 8, crc & 255]);
+  }
+
+  function read(hash) {
+    if (!hash.startsWith('#m=')) return null;
+    const token = hash.slice(3);
+    const invalid = () => { throw new Error('Invalid melody link'); };
+    if (!/^[A-Za-z0-9_-]{11,376}$/.test(token)) invalid();
+    const bytes = Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')), ch => ch.charCodeAt(0));
+    const data = bytes.subarray(0,-2);
+    if (pack(bytes) !== token || checksum(data) !== (bytes.at(-2) << 8 | bytes.at(-1))) invalid();
+    const [v, world, bpm, count] = data;
+    if (v !== version || world > 2 || bpm < 48 || bpm > 144 ||
+        count < 1 || count > 96 || data.length < 4 + 2*count) invalid();
+    const notes = [], columns = new Uint8Array(32);
+    for (let i=0; i<count; i++) {
+      const s = data[4+2*i], p = data[5+2*i];
+      if (s > 31 || p > 12 || ++columns[s] > 3 || notes.some(n => n.s===s && n.p===p)) invalid();
+      notes.push({s,p});
+    }
+    const wish = new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(4+2*count));
+    if (wish.length > 28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
+    return {world,bpm,notes,wish};
+  }
+  return {create,read};
+})();
+
 const icons={
+ share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
+ link:'<path d="m10 13 4-4m-4 9-1.2 1.2a4.8 4.8 0 0 1-6.8-6.8L6.4 8a4.8 4.8 0 0 1 6.8 0M14 6l1.2-1.2a4.8 4.8 0 0 1 6.8 6.8L17.6 16a4.8 4.8 0 0 1-6.8 0"/>',
  stars:'<path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3Z"/><path d="M19 1v6m-3-3h6M20 17v4m-2-2h4"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.2Q12 12 12 13.6M12 17h.01"/>',
  sound:'<path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 6q6 6 0 12"/>',
@@ -490,9 +573,18 @@ const icons={
  card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
-const seed=JSON.parse($('score').textContent);
+const embeddedScore=JSON.parse($('score').textContent);
+function linkedScore(){
+ try{return melodyLinks.read(location.hash)}
+ catch{
+  announce('This melody link is incomplete or invalid.');
+  return null;
+ }
+}
+let notice;
+const seed=linkedScore()??embeddedScore;
 let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes??[],wish=seed?.wish??'';
-let playing=false,engine=null,muted=false,origin=0,stepNo=0,held=0,queue=[],undoStack=[],hover=null,gesture=null,notice,cardReady=!!seed;
+let playing=false,engine=null,muted=false,origin=0,stepNo=0,held=0,queue=[],undoStack=[],hover=null,gesture=null,cardReady=!!seed;
 const panel=$('panel'),score=()=>({world,bpm,notes:notes.map(n=>({...n})),wish});
 for(const button of document.querySelectorAll('[data-icon]')){
  button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
@@ -661,6 +753,51 @@ $('wish').onclick=()=>{
   panel.close();replace(compose(text),text);skywriting(text);shower();
  };
 };
+$('share').onclick=()=>{
+ if(!notes.length){
+  openBox('Share a melody','<p>Draw a few stars first, or try the sample and make it your own.</p><button id="sample" class="primary">Play a sample</button>');
+  $('sample').onclick=()=>{panel.close();toggle()};
+  return;
+ }
+ const song=score(), nativeShare=typeof navigator.share==='function';
+ openBox('Share melody',
+  '<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+notes.length+(notes.length===1?' note':' notes')+'</p>'+
+  (song.wish?'<label class="wishChoice"><input id="includeWish" type="checkbox" checked><span>Include my wish<small id="wishPreview" dir="auto"></small></span></label>':'')+
+  '<p class="shareHelp">Anyone with the link can play and remix this version'+(song.wish?' and read any included wish':'')+'.</p>'+
+  '<input id="melodyURL" aria-label="Melody link" type="text" readonly spellcheck="false">'+
+  '<div class="shareButtons"><button id="copyLink" class="primary">'+icon('link')+'<span>Copy link</span></button>'+
+  (nativeShare?'<button id="sendLink" class="pill">'+icon('share')+'Share…</button>':'')+'</div>'+
+  '<p id="shareStatus" role="status"></p>');
+ const field=$('melodyURL'), status=$('shareStatus'), copy=$('copyLink');
+ function updateLink(){
+  field.value=melodyLinks.create({...song,wish:$('includeWish')?.checked?song.wish:''});
+  copy.querySelector('span').textContent='Copy link';
+  status.textContent='';
+ }
+ if(song.wish){
+  $('wishPreview').textContent=song.wish;
+  $('includeWish').onchange=updateLink;
+ }
+ updateLink();
+ field.onclick=()=>field.select();
+ const manual=()=>{
+  field.focus();field.select();field.setSelectionRange(0,field.value.length);
+  status.textContent='Select Copy on your device, or press Ctrl+C or ⌘C.';
+ };
+ copy.onclick=async()=>{
+  const url=field.value;
+  try{
+   await navigator.clipboard.writeText(url);
+   if(field.value!==url)return;
+   copy.querySelector('span').textContent='Copied!';
+   status.textContent='Link copied. Paste it into a message.';
+  }catch{manual()}
+ };
+ if(nativeShare)$('sendLink').onclick=async()=>{
+  try{await navigator.share({title:'Moonwake',url:field.value})}
+  catch(error){if(error.name!=='AbortError')manual()}
+ };
+};
 function download(blob,name){
  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name;
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
@@ -702,6 +839,14 @@ document.addEventListener('keydown',e=>{
   if(!playing)begin(s+.05);
   const n={p:+key+1,s};put(n);refresh();
  }
+});
+window.addEventListener('hashchange',()=>{
+ const incoming=linkedScore();
+ if(!incoming)return;
+ if(panel.open)panel.close();
+ pause();gesture=null;undoStack=[];held=0;dust=[];lights=[];hover=null;
+ ({world,bpm,notes,wish}=incoming);
+ cardReady=true;paintScene();refresh();
 });
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
