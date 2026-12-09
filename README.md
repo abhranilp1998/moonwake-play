@@ -20,6 +20,10 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 Tap **Liquid glass** beside the Moonwake logo or drag the little star across the switch. Watch the controls shift from moonlit blue to rose and sea green as you change worlds. Flip it off for the classic look. Your browser remembers your choice, and shared melodies keep each listener’s own setting.
 
+Press **Play** and watch the edge of the dock. It glows on each beat in the current world’s color. The play button and glass switch catch individual notes, with a brighter accent for chords. Change the tempo while playing to see the glow follow. Pause, mute, switch to classic, or enable reduced motion to stop the pulse.
+
+[Hear it with *To the stars*](https://abhranilp1998.github.io/moonwake-play/to-the-stars.html)
+
 ## Send someone a melody
 
 Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.

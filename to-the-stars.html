@@ -335,6 +335,23 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  .liquid .place button{min-width:27px}
  .liquid #world{min-width:75px}
 }
+
+/* Only the light changes opacity. Outlines, labels and hit targets stay still. */
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ .liquid .place{position:relative}
+ .liquid :where(.dock,.place,nav button,.actions .pill,#play,#entryPlay)::before,.liquid .glassBeatRim{
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  opacity:var(--beat,0);
+  box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.82),inset 0 -2px 7px rgb(var(--gleam)/.28),0 0 9px rgb(var(--gleam)/.49),0 0 22px rgb(var(--gleam)/.25);
+ }
+ .liquid .dock::before{box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.95),inset 0 -3px 12px rgb(var(--gleam)/.35),0 0 14px rgb(var(--gleam)/.56),0 1px 30px rgb(var(--gleam)/.32)}
+ .liquid nav button::before,.liquid .actions .pill::before{opacity:calc(var(--beat,0)*.65)}
+ .liquid #play::before,.liquid #entryPlay::before{
+  opacity:max(calc(var(--beat,0)*.55),var(--accent,0),var(--card-light,0));
+  box-shadow:inset 0 1px 2px #fff,0 0 0 2px #ffeec49c,0 0 11px 3px #ffdc988a,0 0 24px 5px rgb(var(--gleam)/.42);
+ }
+ .liquid .glassBeatRim{opacity:max(var(--beat,0),var(--accent,0))}
+}
 </style>
 </head>
 <body>
@@ -346,7 +363,7 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
   <header>
     <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M37 26A16 16 0 0 1 14 5.5 17 17 0 0 0 8.3 30M7 32q8-3 17 0t17 0M11 37q5-2 13 0t13 0M18 42q4-1.5 11 0"/><path d="M29 4Q30 14 38 15Q30 16 29 26Q28 16 20 15Q28 14 29 4Z" fill="currentColor" stroke="none"/><path d="M40 6v6m-3-3h6"/></svg>Moonwake</div>
     <button id="liquidGlass" role="switch" aria-checked="true" aria-label="Liquid glass">
-      <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i></span>
+      <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i><i class="glassBeatRim"></i></span>
       <span>Liquid glass</span>
     </button>
     <nav>
@@ -1041,6 +1058,24 @@ function openChartLink(){
  return true;
 }
 
+// Both envelopes run in audio-context seconds, including across loop boundaries.
+// A short attack softens the edge. The decay reaches zero before the next beat.
+function glassEnvelope(age,duration){
+ if(age<0||age>=duration)return 0;
+ const attack=Math.min(.055,duration*.15);
+ if(age<attack){const x=age/attack;return x*x*(3-2*x)}
+ return (1-(age-attack)/(duration-attack))**2;
+}
+
+function glassLevels(now,origin,bpm,start,lastStrike,voices){
+ if(now<start)return [0,0];
+ const beat=60/bpm;
+ const boundary=origin+Math.floor((now-origin)/beat+1e-9)*beat;
+ const rim=boundary<start-1e-6?0:glassEnvelope(now-boundary,Math.min(.7,beat*.88));
+ const accent=glassEnvelope(now-lastStrike,Math.min(.48,beat*.7))*(.55+.15*Math.min(3,voices));
+ return [rim,accent];
+}
+
 const icons={
  trophy:'<path d="M6 3h12v5c0 4-2 7-6 7s-6-3-6-7V3ZM6 5H2c0 5 2 7 6 7m10-7h4q0 7-6 7M12 15v5m-5 1h10"/>',
  reload:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
@@ -1164,6 +1199,28 @@ function audio(){
 }
 const stepTime=()=>15/bpm;
 function position(){return playing?((engine.c.currentTime-origin)/stepTime()%32+32)%32:held}
+const glassMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const glassSurfaces=[document.querySelector('header'),document.querySelector('footer')];
+let glowStart=0,lastStrike=-Infinity,strikeVoices=0,shownRim=0,shownAccent=0;
+function paintGlass(rim,accent){
+ // Limit style changes to the controls. Canvas and artwork need no updates.
+ rim=Math.round(rim*48)/48;accent=Math.round(accent*48)/48;
+ if(rim===shownRim&&accent===shownAccent)return;
+ for(const el of glassSurfaces){
+  if(rim!==shownRim)el.style.setProperty('--beat',rim);
+  if(accent!==shownAccent)el.style.setProperty('--accent',accent);
+ }
+ const card=$('entryPlay');
+ if(card)card.style.setProperty('--card-light',Math.max(rim,accent));
+ shownRim=rim;shownAccent=accent;
+}
+function syncGlass(now){
+ if(!playing||muted||glassMotion.matches||!notes.length||!$('instrument').classList.contains('liquid')||engine.c.state!=='running'){
+  paintGlass(0,0);return;
+ }
+ paintGlass(...glassLevels(now,origin,bpm,glowStart,lastStrike,strikeVoices));
+}
+glassMotion.addEventListener('change',()=>paintGlass(0,0));
 function schedule(){
  if(!playing)return;
  const now=engine.c.currentTime,dt=stepTime();
@@ -1171,26 +1228,33 @@ function schedule(){
  while(origin+stepNo*dt<now+.085){
   const t=Math.max(now,origin+stepNo*dt),s=stepNo%32;
   if(s%8===0)harmony(engine,world,s/8,t,8*dt);
-  for(const n of notes)if(n.s===s){strike(engine,world,n.p,t);queue.push({n,t})}
+  const chord=notes.filter(n=>n.s===s);
+  for(const n of chord)strike(engine,world,n.p,t);
+  if(chord.length)queue.push({chord,t});
   stepNo++;
  }
 }
 function syncLights(){
  if(!playing)return;
- while(queue.length&&queue[0].t<=engine.c.currentTime){
-  const q=queue.shift();if(engine.c.currentTime-q.t<.16)trigger(q.n,performance.now()/1000);
+ const now=engine.c.currentTime;
+ while(queue.length&&queue[0].t<=now){
+  const {chord,t}=queue.shift();
+  if(t>=lastStrike){lastStrike=t;strikeVoices=chord.length}
+  if(now-t<.16)for(const n of chord)trigger(n,performance.now()/1000);
  }
+ syncGlass(now);
 }
 function begin(s=0){
  audio();engine.bus.gain.cancelScheduledValues(engine.c.currentTime);
  engine.bus.gain.setTargetAtTime(.57,engine.c.currentTime,.013);
- origin=engine.c.currentTime+.025-s*stepTime();stepNo=Math.ceil(s);playing=true;queue=[];
+ glowStart=engine.c.currentTime+.025;lastStrike=-Infinity;strikeVoices=0;paintGlass(0,0);
+ origin=glowStart-s*stepTime();stepNo=Math.ceil(s);playing=true;queue=[];
  if(cardReady){cardReady=false;skywriting(wish);shower()}
  schedule();refresh();
 }
 function pause(){
  if(playing){
-  held=position();playing=false;queue=[];
+  held=position();playing=false;queue=[];paintGlass(0,0);
   engine.bus.gain.setTargetAtTime(0,engine.c.currentTime,.04);
  }
  refresh();
@@ -1219,6 +1283,7 @@ function locate(e){
 }
 function preview(n){
  const eng=audio();eng.bus.gain.setTargetAtTime(.57,eng.c.currentTime,.01);
+ lastStrike=eng.c.currentTime;strikeVoices=1;
  strike(eng,world,n.p,eng.c.currentTime,.82);trigger(n,performance.now()/1000);
 }
 function put(n,hear=true){
@@ -1272,12 +1337,12 @@ $('tempo').onclick=()=>{
  $('done').onclick=()=>panel.close();
 };
 $('sound').onclick=()=>{
- const eng=audio();muted=!muted;eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
+ const eng=audio();muted=!muted;if(muted)paintGlass(0,0);eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
  $('sound').innerHTML=icon(muted?'mute':'sound');$('sound').setAttribute('aria-label',muted?'Unmute':'Mute');
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{announce('Full screen is unavailable in this window')}};
 document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
-$('help').onclick=()=>openBox('How to play','<p><b>Draw a line</b> or tap to place a star. Your melody plays from left to right. Higher stars sound higher.</p><p><b>Tap a star again</b> to erase it. Stack up to three at once for a chord. Undo restores a whole stroke.</p><p><b>Change worlds</b> to hear the same pattern on another instrument. Try Make a wish to turn a name into a tune.</p><p><b>Liquid glass</b> &nbsp; Tap the switch beside the moon or slide its lens to change the controls. This browser remembers your choice.</p><p><b>Keyboard</b> &nbsp; 1–9 to add notes, space to play or pause, arrows to switch worlds, Z to undo.</p>');
+$('help').onclick=()=>openBox('How to play','<p><b>Draw a line</b> or tap to place a star. Your melody plays from left to right. Higher stars sound higher.</p><p><b>Tap a star again</b> to erase it. Stack up to three at once for a chord. Undo restores a whole stroke.</p><p><b>Change worlds</b> to hear the same pattern on another instrument. Try Make a wish to turn a name into a tune.</p><p><b>Liquid glass</b> &nbsp; Tap the switch beside the moon or slide its lens to change the controls. The rims follow the beat and the play button catches individual notes. Reduced motion keeps the glass still.</p><p><b>Keyboard</b> &nbsp; 1–9 to add notes, space to play or pause, arrows to switch worlds, Z to undo.</p>');
 $('wish').onclick=()=>{
  openBox('Make a wish','<p>Write a name or a few words. The sky will turn them into a melody you can send to someone.</p><form id="wishForm"><input id="word" aria-label="Your wish" autocomplete="off" placeholder="A name or a wish…" maxlength="28" required><button type="submit" class="primary">Turn into music</button></form>');
  $('word').value=wish;$('word').focus();
