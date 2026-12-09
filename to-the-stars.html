@@ -606,19 +606,44 @@ function studio(c){
  room.buffer=impulse;bus.connect(room);room.connect(gain(c,.38,limiter));
  return {c,bus,out};
 }
-function partial(c,dest,hz,t,level,attack,length,ratio=1,type='sine'){
+// Offline rendering owns a fixed graph. Live playback also needs to retire
+// sounding and future voices when the listener pauses or changes the score.
+function liveStudio(c){
+ const mixer=studio(c);
+ const engine={...mixer,bus:gain(c,1,mixer.bus),voices:new Set()};
+ engine.releaseVoices=()=>{
+  const oldBus=engine.bus, voices=engine.voices, now=c.currentTime;
+  oldBus.gain.setValueAtTime(1,now);
+  oldBus.gain.linearRampToValueAtTime(0,now+.015);
+  engine.bus=gain(c,1,mixer.bus);
+  engine.voices=new Set();
+  if(!voices.size)oldBus.disconnect();
+  for(const source of voices)source.stop(now+.016);
+ };
+ return engine;
+}
+function partial(engine,dest,hz,t,level,attack,length,ratio=1,type='sine'){
+ const {c,voices,bus}=engine;
  const s=c.createOscillator(),v=c.createGain();
  s.type=type;s.frequency.value=hz*ratio;
  const a=v.gain;a.setValueAtTime(0,t);a.linearRampToValueAtTime(level,t+attack);
  a.exponentialRampToValueAtTime(.00002,t+length);a.linearRampToValueAtTime(0,t+length+.02);
- s.connect(v);v.connect(dest);s.start(t);s.stop(t+length+.03);
+ s.connect(v);v.connect(dest);
+ if(voices){
+  voices.add(s);
+  s.onended=()=>{
+   s.disconnect();v.disconnect();voices.delete(s);
+   if(!voices.size && bus!==engine.bus)bus.disconnect();
+  };
+ }
+ s.start(t);s.stop(t+length+.03);
 }
 function strike(engine,w,pitch,t,volume=1){
  const {c,bus}=engine, world=worlds[w];
  const f=freq(world.base+12*Math.floor(pitch/5)+world.scale[pitch%5]);
  const pan=c.createStereoPanner();pan.pan.value=(pitch-6)*.065;pan.connect(bus);
  const amp=volume*.27*(1-pitch*.024);
- const play=(r,v,a,d,type)=>partial(c,pan,f,t,v*amp,a,d,r,type);
+ const play=(r,v,a,d,type)=>partial(engine,pan,f,t,v*amp,a,d,r,type);
  if(w===0){
   play(1,1,.009,3.7);play(1.002,.23,.028,2.9);play(2.001,.23,.005,1.38);
   play(3.007,.095,.004,.64);play(5.03,.04,.003,.25);
@@ -629,14 +654,15 @@ function strike(engine,w,pitch,t,volume=1){
   play(1,.86,.013,4.6);play(2.002,.38,.009,3.2);play(2.997,.14,.007,1.84);
   play(4.18,.08,.002,1);play(5.43,.05,.002,.42);play(.5,.16,.04,3.8);
  }
+ return pan;
 }
 function harmony(engine,w,beat,t,len){
- const {c,bus}=engine,world=worlds[w],root=freq(world.base-24+world.bass[beat]);
+ const {bus}=engine,world=worlds[w],root=freq(world.base-24+world.bass[beat]);
  // An open bass and two slowly beating voices, staggered to leave room for the attack.
- partial(c,bus,root,t,.19,.065,len*2.3);
- partial(c,bus,root*2,t,.092,.13,len*2.15);
- partial(c,bus,root*2.0015,t,.075,.22,len*2.35);
- partial(c,bus,root*3,t,.044,.29,len*2.05);
+ partial(engine,bus,root,t,.19,.065,len*2.3);
+ partial(engine,bus,root*2,t,.092,.13,len*2.15);
+ partial(engine,bus,root*2.0015,t,.075,.22,len*2.35);
+ partial(engine,bus,root*3,t,.044,.29,len*2.05);
 }
 function waveFile(buffer,frames){
  const data=new ArrayBuffer(44+frames*4),dv=new DataView(data);
@@ -759,12 +785,12 @@ function refraction(){
 }
 let lake;try{lake=refraction()}catch{lake=null}
 function resize(){
- W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio,2);
+ W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);D=Math.min(devicePixelRatio,2);
  sky.width=W*D;sky.height=H*D;ctx.setTransform(D,0,0,D,0,0);
  const resolution=Math.min(D,1700/W,1100/H);water.width=W*resolution;water.height=H*resolution;
  margin=Math.min(W*.05,78);bottomEdge=H*.68;
  // Keep high notes reachable when the switch wraps under the wordmark.
- topEdge=Math.max(Math.min(H*.165,130),$('liquidGlass').getBoundingClientRect().bottom+10,$('exchangeTools').getBoundingClientRect().bottom+6);
+ topEdge=Math.min(bottomEdge-1,Math.max(Math.min(H*.165,130),$('liquidGlass').getBoundingClientRect().bottom+10,$('exchangeTools').getBoundingClientRect().bottom+6));
  const tall=W/H<.89;
  if(portrait!==tall){
   portrait=tall;
@@ -844,7 +870,7 @@ function skywriting(text){
 // Lay out the dedication in screen pixels so long words also fit on a phone.
 function dedicationSkywriting(text){
  const mask=document.createElement('canvas');
- mask.width=Math.min(720,Math.floor(W*.89));
+ mask.width=clamp(Math.floor(W*.89),9,720);
  const pen=mask.getContext('2d');
  const size=clamp(Math.floor(Math.min(W*.08,H*.085)),18,52);
  const font='italic '+size+'px Georgia, serif', lineHeight=Math.ceil(size*1.24);
@@ -890,12 +916,13 @@ function dedicationSkywriting(text){
   dust.push([px,py,star[0]-px/W,star[1]-py/H,Math.random()]);
  }
 }
+const noteBrightness=new Float32Array(32*13);
 function frame(ms){
  requestAnimationFrame(frame);
  if(ms-lastFrame<(reduced?55:15))return;lastFrame=ms;
  if(palmFlight && (ms-palmFlight.start>=950 || beatMotion.matches))palmFlight=null;
  const t=ms/1000,clock=reduced?0:t;
- const starPulse=syncLights()*starPulseStrength;
+ const starPulse=syncLights(t)*starPulseStrength;
  ripples=ripples.filter(r=>t-r.t<2.5);lights=lights.filter(n=>t-n.t<1.3);
  lake?.frame(t);ctx.clearRect(0,0,W,H);
  ctx.globalCompositeOperation='lighter';
@@ -924,7 +951,8 @@ function frame(ms){
   ctx.strokeStyle=g;ctx.globalAlpha=Math.sin(f*Math.PI);ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();gleam(x,y,4,ctx.globalAlpha);
  }
  for(const r of ripples){
-  let age=t-r.t;
+  const age=t-r.t;
+  if(age<0)continue;
   for(let i=0;i<3;i++){
    let u=age-i*.145;if(u<0||u>1.9)continue;
    ctx.globalAlpha=(1-u/1.9)**2*.7;ctx.strokeStyle='#ffedbd';ctx.lineWidth=1.2;
@@ -934,7 +962,8 @@ function frame(ms){
  }
  sparks=sparks.filter(s=>t-s.t<s.l);
  for(const s of sparks){
-  const f=(t-s.t)/s.l;gleam(s.x+f*s.vx,s.y+f*s.vy+f*f*24,3-2*f,1-f);
+  const f=(t-s.t)/s.l;if(f<0)continue;
+  gleam(s.x+f*s.vx,s.y+f*s.vy+f*f*24,3-2*f,1-f);
  }
  ctx.globalCompositeOperation='source-over';
  const answering=!!replyingTo || !!pair && partIndex===1;
@@ -954,9 +983,13 @@ function frame(ms){
  ctx.beginPath();
  ordered.forEach((n,i)=>{const [x,y]=pos(n);if(!i||n.s-ordered[i-1].s>8)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();
  ctx.shadowBlur=0;
+ noteBrightness.fill(0);
+ for(const light of lights){
+  const key=light.s*13+light.p;
+  noteBrightness[key]=Math.max(noteBrightness[key],clamp(1-(t-light.t)*1.32,0,1));
+ }
  for(const n of ordered){
-  const [x,y]=pos(n);let a=0;
-  for(const l of lights)if(l.p===n.p&&l.s===n.s)a=Math.max(a,Math.max(0,1-(t-l.t)*1.32));
+  const [x,y]=pos(n),a=noteBrightness[n.s*13+n.p];
   ctx.globalAlpha=1;ctx.fillStyle='#162139a8';ctx.beginPath();ctx.arc(x,y,5.6+3*a,0,tau);ctx.fill();
   glow(x,y,20+28*a,.73,noteLight);gleam(x,y,10+a*9,.99,noteCore);
   if(a){ctx.strokeStyle=noteLine;ctx.globalAlpha=a;ctx.beginPath();ctx.arc(x,y,8+24*(1-a),0,tau);ctx.stroke()}
@@ -1017,9 +1050,9 @@ const melodyLinks = (() => {
   }
 
   const invalid = () => { throw new Error('Invalid melody link'); };
-  function validate({world,bpm,notes,wish,dedication=''}) {
+  function validate({world,bpm,notes,wish='',dedication=''}) {
     if (!Number.isInteger(world) || world<0 || world>2 || !Number.isInteger(bpm) || bpm<48 || bpm>144 ||
-        !notes.length || notes.length>96 || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
+        !Array.isArray(notes) || !notes.length || notes.length>96 || typeof wish!=='string' || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
     if(typeof dedication!=='string' || dedication.length>64 || /[\x00-\x1f\x7f]/.test(dedication)) invalid();
     const seen = new Set(), columns = new Uint8Array(32);
     for(const {s,p} of notes){
@@ -1105,7 +1138,7 @@ const melodyLinks = (() => {
     const wish=new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(4+2*count));
     return validate({world,bpm,notes,wish});
   }
-  return {create,createPair,read,base};
+  return {create,createPair,read,base,validate};
 })();
 
 // The key proves ownership to the board. Never put it in links or exported scores.
@@ -1132,6 +1165,15 @@ const chart=(()=>{
    result=await response.json();
   }catch{throw Error('Couldn’t reach the board. Check your connection and try again.')}
   if(!response.ok)throw Object.assign(Error(result.error||'Please try again in a moment.'),{status:response.status});
+  // Older entries and server responses pass through the same score boundary
+  // as postcards before they can reach the canvas or audio graph.
+  if(action==='entry'||action==='list'){
+   const valid=entry=>{
+    try{melodyLinks.validate(entry.song);return true}catch{return false}
+   };
+   if(action==='list')result.rows=result.rows.filter(valid);
+   else if(!valid(result.entry))throw Error('This melody could not be read.');
+  }
   return result;
  }
  return {request,link:code=>new URL('/t/'+code,endpoint).href,get temporary(){identify();return temporary}};
@@ -1940,7 +1982,15 @@ const icons={
  card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
-const embeddedScore=JSON.parse($('score').textContent);
+function embeddedScore(){
+ try{
+  const card=JSON.parse($('score').textContent);
+  if(card===null)return null;
+  if(!card.parts)return melodyLinks.validate(card);
+  if(!Array.isArray(card.parts)||card.parts.length!==2)throw Error('Invalid postcard');
+  return {parts:card.parts.map(melodyLinks.validate)};
+ }catch{announce('This postcard could not be read. You can still draw a melody.');return null}
+}
 function linkedScore(){
  try{return melodyLinks.read(location.hash)}
  catch{
@@ -2005,7 +2055,7 @@ setupGlass();
 let notice;
 // A return link carries two standalone scores. Keep the incoming score immutable
 // while the recipient draws, including when they edit the incoming melody first.
-const incomingCard=linkedScore()??embeddedScore;
+const incomingCard=linkedScore()??embeddedScore();
 let pair=incomingCard?.parts??null, partIndex=0, pairStart=0, pairFinished=false;
 let received=pair?null:incomingCard, replyingTo=null;
 const seed=pair?.[0]??received;
@@ -2074,12 +2124,17 @@ function remember(){
  undoStack.push({notes:notes.slice(),wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
 }
 function audio(){
- if(!engine)engine=studio(new AudioContext());
- if(engine.c.state!=='running')engine.c.resume();
+ if(!engine)engine=liveStudio(new AudioContext());
+ if(engine.c.state!=='running' && !engine.resuming){
+  const current=engine;
+  current.resuming=current.c.resume().catch(()=>{
+   pause();announce('Audio could not start. Press Play to try again.');
+  }).finally(()=>{current.resuming=null});
+ }
  return engine;
 }
 const stepTime=()=>15/bpm;
-function position(){return playing?((engine.c.currentTime-origin)/stepTime()%32+32)%32:held}
+function position(){return playing?Math.max(0,(Math.max(glowStart,engine.c.currentTime)-origin)/stepTime())%32:held}
 const beatMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const glassSurfaces=[document.querySelector('header'),document.querySelector('footer')];
 let glowStart=0,lastStrike=-Infinity,strikeVoices=0,shownRim=0,shownAccent=0;
@@ -2109,28 +2164,31 @@ beatMotion.addEventListener('change',()=>paintGlass(0,0));
 function queueStep(songWorld,songNotes,s,t,dt,part){
  if(s%8===0)harmony(engine,songWorld,s/8,t,8*dt);
  const chord=songNotes.filter(n=>n.s===s);
- for(const n of chord)strike(engine,songWorld,n.p,t);
- if(chord.length)queue.push({chord,t,part});
+ const voices=new Map(chord.map(n=>[n.p,strike(engine,songWorld,n.p,t)]));
+ queue.push({column:s,chord,voices,t,part});
 }
 const partDuration=song=>480/song.bpm;
+// Advance one cursor for both continuous loops and finite two-part scores.
+// If the event loop stalls past the audio horizon, keep the next unsounded
+// column and move its deadline forward. Replaying overdue chords together
+// would lose the spacing of the phrase.
 function schedule(){
  if(!playing)return;
  const now=engine.c.currentTime;
- if(pair){
-  // Schedule through the join before it is audible, even if the two tempi differ.
-  while(stepNo<64){
-   const part=Math.floor(stepNo/32),s=stepNo%32,song=pair[part],dt=15/song.bpm;
-   const t=pairStart+(part?partDuration(pair[0]):0)+s*dt;
-   if(t>=now+.085)break;
-   if(t>=now-.08)queueStep(song.world,song.notes,s,Math.max(now,t),dt,part);
-   stepNo++;
+ const horizon=now+(document.hidden?2:.85);
+ while(!pair || stepNo<64){
+  const part=pair && stepNo>=32?1:0;
+  const song=pair?.[part],dt=song?15/song.bpm:stepTime();
+  const column=stepNo%32;
+  let t=song?pairStart+(part?partDuration(pair[0]):0)+column*dt:origin+stepNo*dt;
+  if(t>=horizon)break;
+  if(t<now-.015){
+   const delay=now+.015-t;
+   origin+=delay;
+   if(pair)pairStart+=delay;
+   t+=delay;
   }
-  return;
- }
- const dt=stepTime();
- if(origin+stepNo*dt<now-.08)stepNo=Math.ceil((now-origin)/dt);
- while(origin+stepNo*dt<now+.085){
-  queueStep(world,notes,stepNo%32,Math.max(now,origin+stepNo*dt),dt,0);
+  queueStep(song?.world??world,song?.notes??notes,column,Math.max(now,t),dt,part);
   stepNo++;
  }
 }
@@ -2145,19 +2203,21 @@ function enterSecondPart(){
  origin=pairStart+partDuration(pair[0]);glowStart=origin;
  lastStrike=-Infinity;strikeVoices=0;
 }
-function syncLights(){
+function syncLights(frameTime){
  if(!playing)return 0;
+ schedule();
  const now=engine.c.currentTime;
  while(queue.length&&queue[0].t<=now){
   const {chord,t,part}=queue.shift();
   if(pair && part!==partIndex)enterSecondPart();
+  if(!chord.length)continue;
   if(dedication.sealed && chord[0].s===Math.max(...notes.map(n=>n.s))){
    dedication={text:dedication.text,sealed:false};
    $('dedicationReveal').textContent=dedication.text;
-   if(!beatMotion.matches)dedicationSkywriting(dedication.text);
+   if(!document.hidden && !beatMotion.matches)dedicationSkywriting(dedication.text);
   }
   if(t>=lastStrike){lastStrike=t;strikeVoices=chord.length}
-  if(now-t<.16)for(const n of chord)trigger(n,performance.now()/1000);
+  if(!document.hidden && now-t<.16)for(const n of chord)trigger(n,frameTime);
  }
  if(pair){
   const join=pairStart+partDuration(pair[0]);
@@ -2170,8 +2230,7 @@ function syncLights(){
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
- audio();engine.bus.gain.cancelScheduledValues(engine.c.currentTime);
- engine.bus.gain.setTargetAtTime(.57,engine.c.currentTime,.013);
+ audio();if(playing)engine.releaseVoices();
  glowStart=engine.c.currentTime+.025;lastStrike=-Infinity;strikeVoices=0;paintGlass(0,0);
  origin=glowStart-s*stepTime();stepNo=Math.ceil(s);playing=true;queue=[];
  if(pair){
@@ -2184,13 +2243,13 @@ function begin(s=0){
 function pause(){
  if(playing){
   if(pair){
-   const elapsed=Math.max(0,engine.c.currentTime-pairStart),join=partDuration(pair[0]);
+   const elapsed=Math.max(0,Math.max(glowStart,engine.c.currentTime)-pairStart),join=partDuration(pair[0]);
    if(!partIndex && elapsed>=join)enterSecondPart();
    pairFinished=elapsed>=join+partDuration(pair[1]);
    held=pairFinished?0:(elapsed-(partIndex?join:0))/stepTime();
   }else held=position();
   playing=false;queue=[];paintGlass(0,0);
-  engine.bus.gain.setTargetAtTime(0,engine.c.currentTime,.04);
+  engine.releaseVoices();
  }
  refresh();
 }
@@ -2203,7 +2262,7 @@ function changeWorld(i){
 }
 function replace(list,title=''){
  remember();setDedication();notes=list;wish=title;held=0;cardReady=false;dust=[];lights=[];
- if(notes.length)begin();else pause();
+ if(notes.length)begin();else {pause();held=0}
  refresh();
 }
 function toggle(){
@@ -2216,23 +2275,40 @@ function undo(){
  if(!undoStack.length)return;
  const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wish=last.wish;dust=[];cardReady=false;
  if(last.fromBoard){pause();bpm=last.bpm;world=last.world;paintScene();held=0}
- if(!notes.length){pause();held=0}else if(!playing)begin();refresh();
+ if(!notes.length){pause();held=0}else begin(playing?position():0);refresh();
 }
 function locate(e){
  return {s:clamp(Math.floor((e.clientX-margin)/(W-2*margin)*32),0,31),p:clamp(Math.round(12*(bottomEdge-e.clientY)/(bottomEdge-topEdge)),0,12)};
 }
 function preview(n){
- const eng=audio();eng.bus.gain.setTargetAtTime(.57,eng.c.currentTime,.01);
+ const eng=audio();
  lastStrike=eng.c.currentTime;strikeVoices=1;
  strike(eng,world,n.p,eng.c.currentTime,.82);trigger(n,performance.now()/1000);
 }
+// A drawn or erased note may already be inside the audio lookahead. Update
+// only that future chord so the edit is audible on this pass through the sky.
+function updatePendingColumn(column){
+ for(const event of queue){
+  if(event.column!==column || event.t<=engine.c.currentTime)continue;
+  event.chord=notes.filter(n=>n.s===column);
+  for(const [pitch,voice] of event.voices){
+   if(!event.chord.some(n=>n.p===pitch)){voice.disconnect();event.voices.delete(pitch)}
+  }
+  for(const n of event.chord){
+   if(!event.voices.has(n.p))event.voices.set(n.p,strike(engine,world,n.p,event.t));
+  }
+ }
+}
 function put(n,hear=true){
  let i=notes.findIndex(q=>q.s===n.s&&q.p===n.p);
- if(gesture?.erase){if(i!==-1)notes.splice(i,1);return}
+ if(gesture?.erase){
+  if(i!==-1){notes.splice(i,1);updatePendingColumn(n.s)}
+  return;
+ }
  if(i!==-1)return;
  const column=notes.filter(q=>q.s===n.s);
  if(column.length>=3)notes.splice(notes.indexOf(column[0]),1);
- notes.push(n);if(hear)preview(n);
+ notes.push(n);updatePendingColumn(n.s);if(hear)preview(n);
 }
 sky.onpointerdown=e=>{
  if(pair||gesture||e.button!==0)return;
@@ -2460,8 +2536,18 @@ window.addEventListener('hashchange',()=>{
  cardReady=true;paintScene();refresh();
 });
 window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
-refresh();paintScene();setupGlassFinish();setInterval(schedule,25);requestAnimationFrame(frame);
+// Browsers may throttle timers while hidden. Give the audio thread more of
+// the score before yielding. Camera capture has its own visibility cleanup.
+function tickPlayback(){
+ if(document.hidden)syncLights(performance.now()/1000);
+ else schedule();
+}
+document.addEventListener('visibilitychange',()=>{
+ if(playing && !document.hidden && engine.c.state!=='running')audio();
+ tickPlayback();
+});
+window.addEventListener('pagehide',pause);
+refresh();paintScene();setupGlassFinish();setInterval(tickPlayback,25);requestAnimationFrame(frame);
 
 openChartLink();
 
