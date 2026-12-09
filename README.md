@@ -14,7 +14,7 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 [**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
-Select **Adjust → Star density** to change how full the sky feels. At 0% you see the painted sky, 50% gives the usual star field, and 100% doubles the added stars. Your browser remembers the setting across worlds. During playback the fine stars brighten on the beat and larger stars flare on melody accents. The sky follows the music in both glass and classic mode. Mute, pause, or enable reduced motion to stop the star pulse.
+Select **Adjust → Stars → Star density** to change how full the sky feels. At 0% you see the painted sky, 50% gives the usual star field, and 100% doubles the added stars. During playback the fine stars brighten on the beat and larger stars flare on melody accents. In the same submenu, **Pulse intensity** sets the strength of that glow from Off (0%) to Full (100%, the default). Your browser remembers both settings. The sky follows the music in both glass and classic mode. Mute, pause, or enable reduced motion to stop the star pulse.
 
 ## Liquid glass
 

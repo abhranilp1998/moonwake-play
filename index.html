@@ -386,7 +386,7 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  background:radial-gradient(ellipse at 33% 20%,#fff9,transparent 45%),linear-gradient(140deg,rgb(var(--gleam)),rgb(var(--tint)) 65%,#061326)}
 #instrument:not(.liquid) #tintMenu .glassOnly{display:none}
 #instrument:not(.liquid) #tintMenu{background:#0e1b2d;box-shadow:0 8px 24px #0006}
-#instrument:not(.liquid) .intensityControl:has(#starDensity){margin:0;padding:0;border:0}
+#starSettings .intensityControl:last-child{margin:0;padding:0;border:0}
 .glassTools:has(#tintMenu:not([hidden])){z-index:3}
 header:has(#tintMenu:not([hidden])){z-index:3}
 #tintMenu{position:absolute;left:0;top:calc(100% + 6px);width:230px;max-width:calc(100vw - 32px);padding:16px;
@@ -394,7 +394,11 @@ header:has(#tintMenu:not([hidden])){z-index:3}
  pointer-events:auto;border:1px solid #e5f7ff62;border-radius:20px;text-align:left;
  background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(145deg,rgb(var(--tint)/.25),transparent 70%),#09162bbd;
  box-shadow:var(--rim),0 12px 30px #06101870;-webkit-backdrop-filter:blur(var(--panel-blur));backdrop-filter:blur(var(--panel-blur))}
-#tintTitle{font:22px Georgia,serif;margin:0 0 10px}
+#openStars,#backAppearance{width:100%;padding:0 4px;justify-content:space-between}
+#openStars{margin-bottom:6px;border-bottom:1px solid #ffffff2e;border-radius:0}
+#openStars span{font-size:20px}
+#backAppearance{justify-content:flex-start;gap:6px;height:34px;font-size:13px}
+#tintTitle,#starsTitle{font:22px Georgia,serif;margin:0 0 10px}
 #worldTint{width:100%;height:36px;padding:0 10px;justify-content:space-between;border:1px solid #ffffff3d;border-radius:10px}
 #worldTint span{visibility:hidden}#worldTint[aria-pressed=true] span{visibility:visible;color:rgb(var(--gleam))}
 #tintPresets{display:flex;justify-content:space-between;margin:8px 0}
@@ -446,20 +450,32 @@ header:has(#tintMenu:not([hidden])){z-index:3}
     </button>
     <button id="openTint" aria-label="Adjust appearance" aria-expanded="false" aria-controls="tintMenu" title="Adjust appearance"><i aria-hidden="true"></i><span>Adjust</span></button>
     <section id="tintMenu" aria-labelledby="tintTitle" hidden>
-      <h2 id="tintTitle">Appearance</h2>
-      <div class="intensityControl glassOnly">
-        <label for="glassIntensity">Intensity <span id="intensityValue" aria-hidden="true">50%</span></label>
-        <input id="glassIntensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
-        <div class="intensityEnds" aria-hidden="true"><span>Low</span><span>High</span></div>
+      <div id="appearanceSettings">
+        <h2 id="tintTitle">Appearance</h2>
+        <div class="intensityControl glassOnly">
+          <label for="glassIntensity">Intensity <span id="intensityValue" aria-hidden="true">50%</span></label>
+          <input id="glassIntensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
+          <div class="intensityEnds" aria-hidden="true"><span>Low</span><span>High</span></div>
+        </div>
+        <button id="openStars" aria-controls="starSettings" aria-expanded="false">Stars <span aria-hidden="true">›</span></button>
+        <button class="glassOnly" id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
+        <div class="glassOnly" id="tintPresets" role="group" aria-label="Tint colors"></div>
+        <label class="customTint glassOnly">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
       </div>
-      <div class="intensityControl">
-        <label for="starDensity">Star density <span id="densityValue" aria-hidden="true">50%</span></label>
-        <input id="starDensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
-        <div class="intensityEnds" aria-hidden="true"><span>Sparse</span><span>Packed</span></div>
+      <div id="starSettings" hidden>
+        <button id="backAppearance" aria-label="Back to Appearance"><span aria-hidden="true">‹</span> Appearance</button>
+        <h2 id="starsTitle">Stars</h2>
+        <div class="intensityControl">
+          <label for="starDensity">Star density <span id="densityValue" aria-hidden="true">50%</span></label>
+          <input id="starDensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
+          <div class="intensityEnds" aria-hidden="true"><span>Sparse</span><span>Packed</span></div>
+        </div>
+        <div class="intensityControl">
+          <label for="pulseIntensity">Pulse intensity <span id="pulseValue" aria-hidden="true">100%</span></label>
+          <input id="pulseIntensity" type="range" min="0" max="100" step="1" value="100" aria-valuetext="Full">
+          <div class="intensityEnds" aria-hidden="true"><span>Off</span><span>Full</span></div>
+        </div>
       </div>
-      <button class="glassOnly" id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
-      <div class="glassOnly" id="tintPresets" role="group" aria-label="Tint colors"></div>
-      <label class="customTint glassOnly">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
     </section>
     </div>
     <nav>
@@ -595,7 +611,7 @@ const paintings=worlds.map(()=>{const pic=new Image();$('scene').append(pic);ret
 let portrait;
 let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop;
 let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,sceneAlpha=0,lastFrame=0;
-let starDensity = 50;
+let starDensity = 50, starPulseStrength = 1;
 const stars=Array.from({length:440},()=>[Math.random(),Math.random()*.53,Math.random(),Math.random()*tau]);
 // Keep a stable sky as the viewport changes. The low-discrepancy sequence
 // fills gaps between the larger, randomly placed twinkling stars.
@@ -757,7 +773,7 @@ function frame(ms){
  requestAnimationFrame(frame);
  if(ms-lastFrame<(reduced?55:15))return;lastFrame=ms;
  const t=ms/1000,clock=reduced?0:t;
- const starPulse=syncLights();
+ const starPulse=syncLights()*starPulseStrength;
  ripples=ripples.filter(r=>t-r.t<2.5);lights=lights.filter(n=>t-n.t<1.3);
  lake?.frame(t);ctx.clearRect(0,0,W,H);
  ctx.globalCompositeOperation='lighter';
@@ -1319,21 +1335,39 @@ function setupGlassFinish() {
   if (event.key === storageKey || event.key === null) setTint(event.newValue, false);
  });
 
+ const starsButton = $('openStars');
+ function showStarSettings(open) {
+  $('appearanceSettings').hidden = open;
+  $('starSettings').hidden = !open;
+  menu.setAttribute('aria-labelledby', open ? 'starsTitle' : 'tintTitle');
+  starsButton.setAttribute('aria-expanded', String(open));
+  menu.scrollTop = 0;
+ }
+ starsButton.onclick = () => { showStarSettings(true); $('starDensity').focus() };
+ function backToAppearance() {
+  showStarSettings(false);
+  starsButton.focus();
+ }
+ $('backAppearance').onclick = backToAppearance;
  function closeMenu() {
   menu.hidden = true;
+  showStarSettings(false);
   button.setAttribute('aria-expanded', 'false');
  }
  button.onclick = () => {
   if (!menu.hidden) { closeMenu(); return }
   menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');
-  (instrument.classList.contains('liquid') ? slider : densitySlider).focus();
+  (instrument.classList.contains('liquid') ? slider : starsButton).focus();
  };
  document.addEventListener('pointerdown', event => {
   if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
  }, true);
  menu.addEventListener('keydown', event => {
-  if (event.key === 'Escape') { event.preventDefault(); closeMenu(); button.focus() }
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  if (!$('starSettings').hidden) backToAppearance();
+  else { closeMenu(); button.focus() }
  });
  menu.addEventListener('focusout', event => {
   if (event.relatedTarget && !menu.contains(event.relatedTarget) && event.relatedTarget !== button) closeMenu();
@@ -1347,31 +1381,41 @@ function setupGlassFinish() {
  let intensity = 50;
  let edgeTimer = 0;
 
- function percentage(value) {
+ function percentage(value, fallback = 50) {
   const parsed = Number(value);
   return value == null || String(value).trim() === '' || !Number.isFinite(parsed)
-   ? 50 : clamp(Math.round(parsed), 0, 100);
+   ? fallback : clamp(Math.round(parsed), 0, 100);
  }
- const densitySlider = $('starDensity');
- const densityKey = 'moonwake.sky.density.v1';
- function setDensity(value) {
-  const density = percentage(value);
-  densitySlider.value = String(density);
-  densitySlider.setAttribute('aria-valuetext', density + '%');
-  $('densityValue').textContent = density + '%';
-  if (starDensity !== density) {
-   starDensity = density;
+ function bindStarSlider(control, readout, key, apply) {
+  function set(value) {
+   const level = percentage(value, Number(control.defaultValue));
+   const percent = level + '%';
+   control.value = String(level);
+   control.setAttribute('aria-valuetext', percent);
+   readout.textContent = percent;
+   apply(level);
+  }
+  let saved;
+  try { saved = localStorage.getItem(key) } catch {}
+  set(saved);
+  control.oninput = () => set(control.value);
+  control.onchange = () => {
+   set(control.value);
+   try { localStorage.setItem(key, control.value) } catch {}
+  };
+  window.addEventListener('storage', event => {
+   if (event.key === key || event.key === null) set(event.newValue);
+  });
+ }
+ bindStarSlider($('starDensity'), $('densityValue'), 'moonwake.sky.density.v1', level => {
+  if (starDensity !== level) {
+   starDensity = level;
    layOutStarDust();
   }
- }
- let savedDensity;
- try { savedDensity = localStorage.getItem(densityKey) } catch {}
- setDensity(savedDensity);
- densitySlider.oninput = () => setDensity(densitySlider.value);
- densitySlider.onchange = () => {
-  setDensity(densitySlider.value);
-  try { localStorage.setItem(densityKey, String(starDensity)) } catch {}
- };
+ });
+ bindStarSlider($('pulseIntensity'), $('pulseValue'), 'moonwake.sky.pulse.v1', level => {
+  starPulseStrength = level / 100;
+ });
  function setIntensity(value) {
   intensity = percentage(value);
   slider.value = String(intensity);
@@ -1396,7 +1440,6 @@ function setupGlassFinish() {
  };
  window.addEventListener('storage', event => {
   if (event.key === intensityKey || event.key === null) setIntensity(event.newValue);
-  if (event.key === densityKey || event.key === null) setDensity(event.newValue);
  });
  function updateEdges() {
   frame = 0;
