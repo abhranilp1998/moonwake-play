@@ -604,7 +604,7 @@ function studio(c){
   a[k]=(2*rand/2147483647-1)*Math.pow(1-k/a.length,3.6)*Math.min(1,k/500);
  }}
  room.buffer=impulse;bus.connect(room);room.connect(gain(c,.38,limiter));
- return {c,bus,out};
+ return {c,bus,out,samples:new Map()};
 }
 // Offline rendering owns a fixed graph. Live playback also needs to retire
 // sounding and future voices when the listener pauses or changes the score.
@@ -622,39 +622,71 @@ function liveStudio(c){
  };
  return engine;
 }
-function partial(engine,dest,hz,t,level,attack,length,ratio=1,type='sine'){
- const {c,voices,bus}=engine;
- const s=c.createOscillator(),v=c.createGain();
- s.type=type;s.frequency.value=hz*ratio;
- const a=v.gain;a.setValueAtTime(0,t);a.linearRampToValueAtTime(level,t+attack);
- a.exponentialRampToValueAtTime(.00002,t+length);a.linearRampToValueAtTime(0,t+length+.02);
- s.connect(v);v.connect(dest);
+// Track each live source until its actual end, including voices stopped by
+// pause or a live edit. The offline graph is released with its context.
+function startVoice(engine,source,t,cleanup){
+ const {voices,bus}=engine;
  if(voices){
-  voices.add(s);
-  s.onended=()=>{
-   s.disconnect();v.disconnect();voices.delete(s);
+  voices.add(source);
+  source.onended=()=>{
+   source.disconnect();cleanup();voices.delete(source);
    if(!voices.size && bus!==engine.bus)bus.disconnect();
   };
  }
- s.start(t);s.stop(t+length+.03);
+ try{source.start(t)}
+ catch(error){
+  if(voices)voices.delete(source);
+  source.disconnect();cleanup();throw error;
+ }
+ return source;
+}
+function partial(engine,dest,hz,t,level,attack,length){
+ const {c}=engine,s=c.createOscillator(),v=c.createGain();
+ s.frequency.value=hz;
+ const a=v.gain;a.setValueAtTime(0,t);a.linearRampToValueAtTime(level,t+attack);
+ a.exponentialRampToValueAtTime(.00002,t+length);a.linearRampToValueAtTime(0,t+length+.02);
+ s.connect(v);v.connect(dest);startVoice(engine,s,t,()=>v.disconnect());s.stop(t+length+.03);return s;
+}
+// Frequency multiplier, level, attack and decay for each instrument partial.
+const timbres=[
+ [[1,1,.009,3.7],[1.002,.23,.028,2.9],[2.001,.23,.005,1.38],[3.007,.095,.004,.64],[5.03,.04,.003,.25]],
+ [[1,.87,.008,2.8,'triangle'],[1.004,.32,.025,2.5],[2,.31,.005,1.05],[3,.13,.004,.56],[4.01,.075,.003,.27],[.5,.18,.02,1.5]],
+ [[1,.86,.013,4.6],[2.002,.38,.009,3.2],[2.997,.14,.007,1.84],[4.18,.08,.002,1],[5.43,.05,.002,.42],[.5,.16,.04,3.8]]
+];
+function noteSample(engine,w,pitch){
+ const key=w*13+pitch;
+ if(engine.samples.has(key))return engine.samples.get(key);
+ const world=worlds[w],partials=timbres[w];
+ const frequency=freq(world.base+12*Math.floor(pitch/5)+world.scale[pitch%5]);
+ // The highest partial in these three instruments is below 6 kHz.
+ const rate=24000,end=Math.max(...partials.map(part=>part[3]))+.02;
+ const buffer=engine.c.createBuffer(1,Math.ceil(end*rate)+1,rate),samples=buffer.getChannelData(0);
+ for(const [ratio,level,attack,length,shape] of partials){
+  const peak=.27*(1-pitch*.024)*level,attackEnd=Math.round(attack*rate),decayEnd=Math.round(length*rate);
+  const decay=(.00002/peak)**(1/(decayEnd-attackEnd)),tail=Math.round(.02*rate);
+  const increment=frequency*ratio/rate;
+  let phase=0,envelope=peak;
+  for(let i=0;i<decayEnd+tail;i++){
+   const wave=shape==='triangle'?1-4*Math.abs((phase+.25)%1-.5):Math.sin(2*Math.PI*phase);
+   const amp=i<attackEnd?peak*i/attackEnd:i<decayEnd?envelope:.00002*(1-(i-decayEnd)/tail);
+   samples[i]+=wave*amp;
+   if(i>=attackEnd && i<decayEnd)envelope*=decay;
+   phase+=increment;if(phase>=1)phase-=1;
+  }
+ }
+ engine.samples.set(key,buffer);
+ return buffer;
 }
 function strike(engine,w,pitch,t,volume=1){
- const {c,bus}=engine, world=worlds[w];
- const f=freq(world.base+12*Math.floor(pitch/5)+world.scale[pitch%5]);
- const pan=c.createStereoPanner();pan.pan.value=(pitch-6)*.065;pan.connect(bus);
- const amp=volume*.27*(1-pitch*.024);
- const play=(r,v,a,d,type)=>partial(engine,pan,f,t,v*amp,a,d,r,type);
- if(w===0){
-  play(1,1,.009,3.7);play(1.002,.23,.028,2.9);play(2.001,.23,.005,1.38);
-  play(3.007,.095,.004,.64);play(5.03,.04,.003,.25);
- }else if(w===1){
-  play(1,.87,.008,2.8,'triangle');play(1.004,.32,.025,2.5);play(2,.31,.005,1.05);
-  play(3,.13,.004,.56);play(4.01,.075,.003,.27);play(.5,.18,.02,1.5);
- }else{
-  play(1,.86,.013,4.6);play(2.002,.38,.009,3.2);play(2.997,.14,.007,1.84);
-  play(4.18,.08,.002,1);play(5.43,.05,.002,.42);play(.5,.16,.04,3.8);
- }
- return pan;
+ const {c,bus}=engine,source=c.createBufferSource();
+ source.buffer=noteSample(engine,w,pitch);
+ const pan=c.createStereoPanner?c.createStereoPanner():c.createGain();
+ if(pan.pan)pan.pan.value=(pitch-6)*.065;
+ pan.connect(bus);
+ const output=volume===1?pan:gain(c,volume,pan);
+ source.connect(output);
+ startVoice(engine,source,t,()=>{output.disconnect();if(output!==pan)pan.disconnect()});
+ return source;
 }
 function harmony(engine,w,beat,t,len){
  const {bus}=engine,world=worlds[w],root=freq(world.base-24+world.bass[beat]);
@@ -986,6 +1018,7 @@ function frame(ms){
  ctx.shadowBlur=0;
  noteBrightness.fill(0);
  for(const light of lights){
+  if(t<light.t)continue;
   const key=light.s*13+light.p;
   noteBrightness[key]=Math.max(noteBrightness[key],clamp(1-(t-light.t)*1.32,0,1));
  }
@@ -2162,10 +2195,29 @@ function syncPlaybackPulse(now){
  return .76*beat+.24*accent;
 }
 beatMotion.addEventListener('change',()=>paintGlass(0,0));
+// A failed voice must never make the timer retry an entire chord. Use a
+// simple pitched oscillator if the browser cannot start the sampled voice.
+function playNote(w,n,t,volume=1){
+ if(!validCell(n))return null;
+ try{return strike(engine,w,n.p,t,volume)}
+ catch(error){
+  if(!engine.reportedVoiceError){console.warn('Melody voice unavailable',error);engine.reportedVoiceError=true}
+  const instrument=worlds[w];
+  const hz=freq(instrument.base+12*Math.floor(n.p/5)+instrument.scale[n.p%5]);
+  try{return partial(engine,engine.bus,hz,t,.2*volume,.01,.9)}
+  catch{
+   if(!engine.reportedSilentNote){announce('A note could not sound on this device.');engine.reportedSilentNote=true}
+   return null;
+  }
+ }
+}
 function queueStep(songWorld,songNotes,s,t,dt,part){
  if(s%8===0)harmony(engine,songWorld,s/8,t,8*dt);
  const chord=songNotes.filter(n=>n.s===s);
- const voices=new Map(chord.map(n=>[n.p,strike(engine,songWorld,n.p,t)]));
+ const voices=new Map();
+ for(const n of chord){
+  const voice=playNote(songWorld,n,t);if(voice)voices.set(n.p,voice);
+ }
  queue.push({column:s,chord,voices,t,part});
 }
 const partDuration=song=>480/song.bpm;
@@ -2189,8 +2241,8 @@ function schedule(){
    if(pair)pairStart+=delay;
    t+=delay;
   }
-  queueStep(song?.world??world,song?.notes??notes,column,Math.max(now,t),dt,part);
   stepNo++;
+  queueStep(song?.world??world,song?.notes??notes,column,Math.max(now,t),dt,part);
  }
 }
 function showPart(index){
@@ -2231,7 +2283,7 @@ function syncLights(frameTime){
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
- audio();if(playing)engine.releaseVoices();
+ audio();if(engine.voices.size)engine.releaseVoices();
  glowStart=engine.c.currentTime+.025;lastStrike=-Infinity;strikeVoices=0;paintGlass(0,0);
  origin=glowStart-s*stepTime();stepNo=Math.ceil(s);playing=true;queue=[];
  if(pair){
@@ -2250,8 +2302,8 @@ function pause(){
    held=pairFinished?0:(elapsed-(partIndex?join:0))/stepTime();
   }else held=position();
   playing=false;queue=[];paintGlass(0,0);
-  engine.releaseVoices();
  }
+ if(engine?.voices.size)engine.releaseVoices();
  refresh();
 }
 function changeTempo(value){
@@ -2282,9 +2334,15 @@ function locate(e){
  return {s:clamp(Math.floor((e.clientX-margin)/(W-2*margin)*32),0,31),p:clamp(Math.round(12*(bottomEdge-e.clientY)/(bottomEdge-topEdge)),0,12)};
 }
 function preview(n){
- const eng=audio();
- lastStrike=eng.c.currentTime;strikeVoices=1;
- strike(eng,world,n.p,eng.c.currentTime,.82);trigger(n,performance.now()/1000);
+ const eng=audio(),now=eng.c.currentTime;
+ // Coalesced pointer events can cross several cells in one callback. Keep
+ // their attacks distinct, and reuse a loop attack when it is already due.
+ const t=Math.max(now,gesture?.nextPreview??now);
+ if(gesture)gesture.nextPreview=t+.04;
+ if(queue.some(event=>event.column===n.s && event.voices.has(n.p) && event.t>=now && Math.abs(event.t-t)<.06))return;
+ if(!playNote(world,n,t,.82))return;
+ if(t===now){lastStrike=t;strikeVoices=1}
+ trigger(n,performance.now()/1000+t-now);
 }
 // A drawn or erased note may already be inside the audio lookahead. Update
 // only that future chord so the edit is audible on this pass through the sky.
@@ -2293,48 +2351,73 @@ function updatePendingColumn(column){
   if(event.column!==column || event.t<=engine.c.currentTime)continue;
   event.chord=notes.filter(n=>n.s===column);
   for(const [pitch,voice] of event.voices){
-   if(!event.chord.some(n=>n.p===pitch)){voice.disconnect();event.voices.delete(pitch)}
+   if(!event.chord.some(n=>n.p===pitch)){voice.stop(engine.c.currentTime);event.voices.delete(pitch)}
   }
   for(const n of event.chord){
-   if(!event.voices.has(n.p))event.voices.set(n.p,strike(engine,world,n.p,event.t));
+   if(event.voices.has(n.p))continue;
+   const voice=playNote(world,n,event.t);if(voice)event.voices.set(n.p,voice);
   }
  }
 }
+function validCell(n){
+ return Number.isInteger(n.s)&&n.s>=0&&n.s<32&&Number.isInteger(n.p)&&n.p>=0&&n.p<13;
+}
+function eraseCell(n){
+ const i=notes.findIndex(q=>q.s===n.s&&q.p===n.p);
+ if(i!==-1){notes.splice(i,1);updatePendingColumn(n.s)}
+}
 function put(n,hear=true){
- let i=notes.findIndex(q=>q.s===n.s&&q.p===n.p);
- if(gesture?.erase){
-  if(i!==-1){notes.splice(i,1);updatePendingColumn(n.s)}
+ if(!validCell(n))return;
+ if(gesture?.erase){eraseCell(n);return}
+ const column=notes.filter(q=>q.s===n.s);
+ if(column.some(q=>q.p===n.p))return;
+ if(column.length>=3){
+  if(!gesture?.full)announce('This chord has three stars. Try the next column.');
+  if(gesture)gesture.full=true;
   return;
  }
- if(i!==-1)return;
- const column=notes.filter(q=>q.s===n.s);
- if(column.length>=3)notes.splice(notes.indexOf(column[0]),1);
  notes.push(n);updatePendingColumn(n.s);if(hear)preview(n);
 }
 sky.onpointerdown=e=>{
  if(pair||gesture||e.button!==0)return;
- e.preventDefault();sky.setPointerCapture(e.pointerId);audio();
- const n=locate(e);remember();cardReady=false;
- const erase=notes.some(q=>q.p===n.p&&q.s===n.s);
- gesture={id:e.pointerId,last:n,erase,lastHeard:performance.now()};hover=null;
- const empty=notes.length===0;
- if(empty)begin(n.s+.04);
- put(n);refresh();
+ const n=locate(e);if(!validCell(n))return;
+ e.preventDefault();sky.setPointerCapture(e.pointerId);
+ remember();cardReady=false;
+ const existing=notes.some(q=>q.p===n.p&&q.s===n.s);
+ const [x,y]=pos(n),onStar=existing&&Math.hypot(e.clientX-x,e.clientY-y)<=(e.pointerType==='touch'?16:10);
+ gesture={id:e.pointerId,last:n,x:e.clientX,y:e.clientY,tapToErase:onStar,erase:e.shiftKey&&onStar};hover=null;
+ if(!notes.length)begin(n.s+.04);
+ if(!existing||gesture.erase)put(n);
+ refresh();
 };
-sky.onpointermove=e=>{
- const n=locate(e);
- if(pair)return;
- if(!gesture){hover=e.pointerType==='mouse'?n:null;return}
- if(gesture.id!==e.pointerId)return;
- const prev=gesture.last;
- if(prev.s===n.s&&prev.p===n.p)return;
+function drawTo(e){
+ const n=locate(e),prev=gesture.last;
+ if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.tapToErase=false;
+ if(!validCell(n)||prev.s===n.s&&prev.p===n.p)return false;
+ gesture.tapToErase=false;
  const steps=Math.abs(n.s-prev.s);
- for(let k=1;k<steps;k++)put({s:prev.s+Math.sign(n.s-prev.s)*k,p:Math.round(prev.p+(n.p-prev.p)*k/steps)},false);
- const hear=performance.now()-gesture.lastHeard> 60;
- put(n,hear);if(hear)gesture.lastHeard=performance.now();
- gesture.last=n;refresh();
+ for(let k=1;k<steps;k++)put({s:prev.s+Math.sign(n.s-prev.s)*k,p:Math.round(prev.p+(n.p-prev.p)*k/steps)});
+ put(n);gesture.last=n;return true;
+}
+sky.onpointermove=e=>{
+ if(pair)return;
+ if(!gesture){hover=e.pointerType==='mouse'?locate(e):null;return}
+ if(gesture.id!==e.pointerId)return;
+ let changed=false;
+ for(const sample of e.getCoalescedEvents?.()??[])if(drawTo(sample))changed=true;
+ if(drawTo(e)||changed)refresh();
 };
-sky.onlostpointercapture=()=>{gesture=null;if(!notes.length){pause();held=0;wish='';setDedication();dust=[];refresh()}};
+function finishStroke(e){
+ if(gesture?.id!==e.pointerId)return;
+ if(e.type==='pointerup'){
+  drawTo(e);
+  if(gesture.tapToErase&&!gesture.erase)eraseCell(gesture.last);
+ }
+ gesture=null;
+ if(!notes.length){pause();held=0;wish='';setDedication();dust=[]}
+ refresh();
+}
+sky.onpointerup=sky.onpointercancel=sky.onlostpointercapture=finishStroke;
 sky.onpointerleave=()=>hover=null;
 function openBox(title,content){
  if(disposePalm)disposePalm();
@@ -2364,7 +2447,7 @@ $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exi
 document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
 function walkthrough(step=0,fromShare=false){
  const steps=[
-  ['Draw a melody','Tap the sky or draw a line. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Undo takes back a stroke.'],
+  ['Draw a melody','Tap the sky or draw a line. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Drag from a star to extend the melody. Shift-drag from a star to erase a run. Undo takes back a stroke.'],
   ['Listen to your sky','Press Play to hear the loop from left to right. Use the world arrows to try another instrument and BPM to change the tempo. Open Make a wish to turn words into music, or choose Play your palm to play the lines on your hand.'],
   ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds. A friend can also choose Reply with a melody to draw an answer and send both parts back.'],
   ['Make it yours','Open Adjust for glass tint, or choose Stars for density, glow color and pulse intensity. On a keyboard, use 1–9 to add notes, Space to play or pause, the arrow keys to switch worlds and Z to undo.']
