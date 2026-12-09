@@ -16,6 +16,10 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 Select **Adjust → Stars → Star density** to change how full the sky feels. At 0% you see the painted sky, 50% gives the usual star field, and 100% doubles the added stars. During playback the fine stars brighten on the beat and larger stars flare on melody accents. In the same submenu, **Pulse intensity** sets the strength of that glow from Off (0%) to Full (100%, the default). Under **Glow color**, choose a preset or **Custom color**, or leave **Match world** on for blue in Lunar Bay, pink in Rosewater, and mint in Evergreen. Your browser remembers these settings. The sky follows the music in both glass and classic mode. Mute, pause, or enable reduced motion to stop the star pulse.
 
+## Play your palm
+
+Open **Make a wish → Play your palm**. Choose a photo or allow the camera, then fill the square with the creases in the center of your open palm. Moonwake traces up to three lines. Press **Play palm melody** to watch the notes light up on your photo, then **Open in sky** to edit and share. You can also draw the lines yourself with **Trace by hand**. Higher points make higher notes, and longer lines receive more of the phrase. The photo stays on your device.
+
 ## Liquid glass
 
 [![Liquid glass controls reflecting the moonlight in Lunar Bay](docs/showcase/liquid-glass.jpg)](https://abhranilp1998.github.io/moonwake-play/)

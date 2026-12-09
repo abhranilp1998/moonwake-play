@@ -463,6 +463,24 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 @media(max-height:500px){
  #exchangeTools{top:calc(env(safe-area-inset-top) + 60px)}
 }
+
+.palmEntry{margin:14px auto 0;color:var(--gold);gap:8px;height:36px;font-size:14px}
+.palmChoices,.palmExtras{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.palmChoices .pill{flex:1;white-space:nowrap;padding:0 12px}
+#palmFrame{position:relative;isolation:isolate;overflow:hidden;width:min(100%,46dvh);aspect-ratio:1;margin:14px auto 16px;border-radius:18px;border:1px solid #ffedc24a;background:#0c1929}
+#palmVideo,#palmPhoto,#palmLines{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#palmPhoto{filter:brightness(.78) saturate(.8)}
+#palmLines{fill:none;pointer-events:none}
+#palmLines.tracing{pointer-events:auto;touch-action:none;cursor:crosshair}
+#palmLines path{stroke-width:.85;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 .6px #37201b)}
+.palmStar{fill:#fff7cf;stroke:#49372d;stroke-width:.23}
+.palmStar.sounding{fill:white;stroke:var(--gold);stroke-width:1.3;filter:drop-shadow(0 0 1.3px #ffe095)}
+.palmExtras button{font-size:13px;height:36px;padding:0 8px;text-decoration:underline;text-underline-offset:3px}
+#palmTool .palmPrivacy{margin:12px 0 0;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+ .palmCrease{stroke-dasharray:1;animation:palm-trace 1.15s ease-out both}
+ @keyframes palm-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
 </style>
 </head>
 <body>
@@ -778,7 +796,14 @@ function loadWater(){
   if(n===world&&lake){water.style.opacity=1;lake.load(paintings[n]);sceneAlpha=performance.now()/1000}
  },650);
 }
-const pos=n=>[margin+(W-2*margin)*(n.s+.5)/32,bottomEdge-(bottomEdge-topEdge)*n.p/12];
+let palmFlight=null;
+function pos(n){
+ const x=margin+(W-2*margin)*(n.s+.5)/32,y=bottomEdge-(bottomEdge-topEdge)*n.p/12;
+ const from=palmFlight?.origins.get(n);
+ if(!from)return [x,y];
+ const f=clamp((performance.now()-palmFlight.start)/950,0,1),ease=f*f*(3-2*f);
+ return [from[0]+(x-from[0])*ease,from[1]+(y-from[1])*ease-Math.sin(Math.PI*f)*H*.045];
+}
 function trigger(n,t){
  lights.push({...n,t});
  const [x,y]=pos(n);
@@ -868,6 +893,7 @@ function dedicationSkywriting(text){
 function frame(ms){
  requestAnimationFrame(frame);
  if(ms-lastFrame<(reduced?55:15))return;lastFrame=ms;
+ if(palmFlight && (ms-palmFlight.start>=950 || beatMotion.matches))palmFlight=null;
  const t=ms/1000,clock=reduced?0:t;
  const starPulse=syncLights()*starPulseStrength;
  ripples=ripples.filter(r=>t-r.t<2.5);lights=lights.filter(n=>t-n.t<1.3);
@@ -1626,6 +1652,271 @@ function setupGlassFinish() {
  scheduleEdges();
 }
 
+// Follow dark ridges with lighter pixels on both sides. Work on a small square
+// centered on the palm so neither camera resolution nor skin tone sets pitch.
+function findPalmLines(pixels, size) {
+ const gray=new Float32Array(size*size), light=new Float32Array(gray.length);
+ for(let i=0;i<gray.length;i++) gray[i]=.299*pixels[i*4]+.587*pixels[i*4+1]+.114*pixels[i*4+2];
+ for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
+  const i=y*size+x;
+  light[i]=(4*gray[i]+gray[i-1]+gray[i+1]+gray[i-size]+gray[i+size])/8;
+ }
+ const margin=Math.max(9,Math.round(size*.08));
+ // Estimate the local surface from the middle of this photo. Exclude ridges
+ // next to a differently colored background or a deep cast shadow.
+ const red=[],blue=[],exposure=[];
+ for(let y=.45;y<=.7;y+=.05)for(let x=.4;x<=.65;x+=.05){
+  const i=Math.floor(y*size)*size+Math.floor(x*size),k=4*i;
+  const sum=pixels[k]+pixels[k+1]+pixels[k+2]||1;
+  red.push(pixels[k]/sum);blue.push(pixels[k+2]/sum);exposure.push(gray[i]);
+ }
+ const median=list=>list.sort((a,b)=>a-b)[Math.floor(list.length/2)];
+ const refR=median(red),refB=median(blue),shade=median(exposure)*.40;
+ const surface=new Uint8Array(gray.length),used=new Uint8Array(gray.length);
+ for(let i=0;i<gray.length;i++){
+  const k=4*i,sum=pixels[k]+pixels[k+1]+pixels[k+2]||1;
+  const difference=Math.abs(pixels[k]/sum-refR)+Math.abs(pixels[k+2]/sum-refB);
+  surface[i]=gray[i]>=shade && difference<.10;
+ }
+ for(let y=margin;y<size-margin;y++)for(let x=margin;x<size-margin;x++){
+  const i=y*size+x;
+  if(!surface[i] || !surface[i-6] || !surface[i+6] || !surface[i-6*size] || !surface[i+6*size])used[i]=1;
+ }
+ function bestRidge(vertical){
+  const scores=new Float32Array(gray.length), parent=new Int8Array(gray.length), gap=new Uint8Array(gray.length);
+  let best=0,end=0;
+  for(let u=margin;u<size-margin;u++)for(let v=margin;v<size-margin;v++){
+   const i=u*size+v, pixel=vertical?i:v*size+u;
+   // The instruction centers the palm. Favor its interior over wrist, fingers
+   // and the high-contrast silhouette against the background.
+   const x=vertical?v:u,y=vertical?u:v;
+   if(used[pixel] || ((x/size-.5)/.37)**2+((y/size-.54)/.35)**2>1)continue;
+   const axis=vertical?1:size, mid=light[pixel];
+   let relief=0;
+   for(const offset of [2,4,7]){
+    const a=light[pixel-axis*offset],b=light[pixel+axis*offset];
+    relief=Math.max(relief,Math.min(a,b)-mid-.48*Math.abs(a-b));
+   }
+   let prev=0,shift=0;
+   for(const d of [0,-1,1]){
+    const j=i-size+d;
+    if(relief<4 && gap[j]>=4)continue;
+    const value=scores[j]-.55*Math.abs(d)-.85*Math.abs(d-parent[j]);
+    if(value>prev){prev=value;shift=d}
+   }
+   scores[i]=Math.max(0,prev+Math.min(22,relief)-5);
+   parent[i]=shift;gap[i]=relief<4?1+gap[i-size+shift]:0;
+   if(scores[i]>best){best=scores[i];end=i}
+  }
+  const points=[];
+  while(scores[end]>0){
+   const u=Math.floor(end/size),v=end%size;
+   points.push(vertical?[v,u]:[u,v]);
+   end+=parent[end]-size;
+  }
+  return {score:best,points:points.reverse()};
+ }
+ const lines=[];
+ for(let attempt=0;attempt<8 && lines.length<3;attempt++){
+  const h=bestRidge(false),v=bestRidge(true);
+  const {score,points}=h.score>=v.score?h:v;
+  if(score<64)break;
+  for(const [x,y] of points)for(let dy=-5;dy<=5;dy++){
+   used.fill(1,(y+dy)*size+x-5,(y+dy)*size+x+6);
+  }
+  if(points.length<size*.18 || score/points.length<2)continue;
+  const curve=[];
+  for(let i=0;i<points.length;i++){
+   if(i%3 && i!==points.length-1)continue;
+   const [x,y]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+   curve.push([(a[0]+2*x+b[0])/(4*size),(a[1]+2*y+b[1])/(4*size)]);
+  }
+  lines.push(curve);
+ }
+ return lines;
+}
+
+// Walk each crease by distance. Longer curves get a longer phrase; height
+// selects pitch. The exact same sampled points light up during playback.
+function palmScore(lines) {
+ const curves=lines.filter(line=>line.length>=2).map(line=>{
+  const distances=[0];
+  for(let i=1;i<line.length;i++) distances.push(distances[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
+  return {line,distances,length:distances.at(-1)};
+ }).filter(curve=>curve.length>.04);
+ const total=curves.reduce((sum,curve)=>sum+curve.length,0);
+ const notes=[],points=[];
+ let traveled=0;
+ for(const {line,distances,length} of curves){
+  const start=Math.round(32*traveled/total);
+  traveled+=length;
+  const span=Math.round(32*traveled/total)-start;
+  const count=Math.min(span,Math.max(3,Math.min(9,Math.round(length*11))));
+  let j=1;
+  for(let i=0;i<count;i++){
+   const at=length*i/Math.max(1,count-1);
+   while(j<line.length-1 && distances[j]<at)j++;
+   const mix=(at-distances[j-1])/(distances[j]-distances[j-1] || 1);
+   const x=line[j-1][0]+mix*(line[j][0]-line[j-1][0]);
+   const y=line[j-1][1]+mix*(line[j][1]-line[j-1][1]);
+   notes.push({s:start+Math.floor(i*span/count),p:Math.max(0,Math.min(12,Math.round(12*(1-y))))});
+   points.push([x,y]);
+  }
+ }
+ return {notes,points};
+}
+
+let disposePalm=null;
+function openPalm(){
+ openBox('Palm melody','<div id="palmTool"><p id="palmHint" role="status">Hold an open palm in soft light. Fill the frame with the center of your palm so its creases are clear.</p>'+
+  '<div id="palmFrame" hidden><video id="palmVideo" autoplay muted playsinline hidden></video><canvas id="palmPhoto" hidden></canvas><svg id="palmLines" viewBox="0 0 100 100" aria-label="Palm line tracing"></svg></div>'+
+  '<div class="palmChoices"><button type="button" id="palmChoose" class="pill">Choose photo</button><button type="button" id="palmCamera" class="pill">Use camera</button></div>'+
+  '<input type="file" id="palmFile" accept="image/*" hidden><button id="palmCapture" class="primary" hidden>Capture palm</button>'+
+  '<button id="palmPlay" class="primary" hidden>Play palm melody</button><div class="palmExtras"><button id="palmTrace" hidden>Trace by hand</button><button id="palmSky" hidden>Open in sky ↗</button></div>'+
+  '<p class="fine palmPrivacy">Your photo stays on this device. Shared links carry only the music.</p></div>');
+ const tool=$('palmTool'),frame=$('palmFrame'),video=$('palmVideo'),photo=$('palmPhoto'),overlay=$('palmLines');
+ const hint=$('palmHint'),capture=$('palmCapture'),play=$('palmPlay'),trace=$('palmTrace'),exit=$('palmSky');
+ let stream=null,revision=0,active=true,loadingCamera=false,handTrace=false,stroke=null,lines=[],song=palmScore([]),started=false,raf=0,lastLit=-1;
+ const dots=[], colors=['#ffda91','#93e5ff','#f7b1dc'];
+ const valid=token=>active && panel.open && tool.isConnected && revision===token;
+ function stopCamera(){
+  if(stream)for(const track of stream.getTracks())track.stop();
+  stream=null;video.srcObject=null;video.hidden=true;capture.hidden=true;loadingCamera=false;
+ }
+ function cancelCamera(){
+  if(!stream&&!loadingCamera)return;
+  revision++;stopCamera();frame.hidden=photo.hidden;
+  hint.textContent='Camera closed. Choose a photo or open the camera again.';
+ }
+ function visibility(){if(document.hidden)cancelCamera()}
+ function pageHide(){dispose();if(panel.open)panel.close()}
+ function dispose(){
+  active=false;revision++;stopCamera();cancelAnimationFrame(raf);
+  document.removeEventListener('visibilitychange',visibility);
+  window.removeEventListener('pagehide',pageHide);
+  photo.width=photo.height=0;overlay.replaceChildren();lines=[];song=palmScore([]);disposePalm=null;
+ }
+ disposePalm=dispose;
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',pageHide);
+ function finishPreview(){
+  if(started && playing)pause();
+  started=false;exit.hidden=true;cancelAnimationFrame(raf);raf=0;lastLit=-1;
+  play.textContent='Play palm melody';
+ }
+ function svg(tag,attrs){
+  const element=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))element.setAttribute(key,value);
+  overlay.append(element);return element;
+ }
+ const pathData=line=>line.map(([x,y],i)=>(i?'L':'M')+(x*100).toFixed(2)+' '+(y*100).toFixed(2)).join(' ');
+ function drawLines(){
+  overlay.replaceChildren();dots.length=0;lastLit=-1;song=palmScore(lines);
+  lines.forEach((line,i)=>svg('path',{d:pathData(line),stroke:colors[i],pathLength:1,class:'palmCrease'}));
+  for(const [x,y] of song.points)dots.push(svg('circle',{cx:x*100,cy:y*100,r:.8,class:'palmStar'}));
+  play.hidden=!song.notes.length;
+ }
+ function showPhoto(source,width,height){
+  const edge=Math.min(width,height);
+  if(!edge)throw Error('Empty photo');
+  finishPreview();handTrace=false;stroke=null;overlay.classList.remove('tracing');
+  photo.width=photo.height=640;
+  const ctx=photo.getContext('2d');
+  ctx.drawImage(source,(width-edge)/2,(height-edge)/2,edge,edge,0,0,640,640);
+  stopCamera();photo.hidden=false;frame.hidden=false;
+  const sample=document.createElement('canvas');sample.width=sample.height=144;
+  const scan=sample.getContext('2d',{willReadFrequently:true});
+  scan.drawImage(photo,0,0,144,144);
+  lines=findPalmLines(scan.getImageData(0,0,144,144).data,144);
+  drawLines();trace.hidden=false;trace.textContent='Trace by hand';
+  hint.textContent=lines.length?'Follow the lights to hear how your palm becomes a melody.':'No clear creases found. Try a closer photo, or trace a crease by hand.';
+ }
+ $('palmChoose').onclick=()=>{cancelCamera();$('palmFile').click()};
+ $('palmFile').onchange=async event=>{
+  const input=event.target,file=input.files[0];if(!file)return;
+  const token=++revision;stopCamera();frame.hidden=photo.hidden;
+  const url=URL.createObjectURL(file),image=new Image();
+  try{
+   image.src=url;await image.decode();
+   if(valid(token))showPhoto(image,image.naturalWidth,image.naturalHeight);
+  }catch{if(valid(token))hint.textContent='This photo could not be opened. Try a JPEG, PNG or WebP image.'}
+  finally{URL.revokeObjectURL(url);input.value=''}
+ };
+ $('palmCamera').onclick=async()=>{
+  const token=++revision;stopCamera();finishPreview();loadingCamera=true;
+  hint.textContent='Allow camera access to frame your open palm.';
+  try{
+   const camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+   if(!valid(token)){camera.getTracks().forEach(track=>track.stop());return}
+   stream=camera;video.srcObject=camera;await video.play();
+   if(!valid(token))return;
+   loadingCamera=false;photo.hidden=true;frame.hidden=false;video.hidden=false;capture.hidden=false;
+   handTrace=false;stroke=null;overlay.replaceChildren();trace.hidden=play.hidden=true;
+   hint.textContent='Center your palm creases in the square, then capture.';
+  }catch{if(valid(token)){stopCamera();frame.hidden=photo.hidden;hint.textContent='Camera unavailable. Choose a palm photo, or allow camera access and try again.'}}
+ };
+ capture.onclick=()=>{
+  try{showPhoto(video,video.videoWidth,video.videoHeight)}
+  catch{stopCamera();frame.hidden=photo.hidden;hint.textContent='Could not capture that frame. Try again or choose a photo.'}
+ };
+ trace.onclick=()=>{
+  finishPreview();lines=[];drawLines();handTrace=true;stroke=null;overlay.classList.add('tracing');
+  trace.textContent='Start tracing again';hint.textContent='Drag along up to three creases. Higher points become higher notes.';
+ };
+ const point=e=>{
+  const box=overlay.getBoundingClientRect();
+  return [clamp((e.clientX-box.left)/box.width,0,1),clamp((e.clientY-box.top)/box.height,0,1)];
+ };
+ overlay.onpointerdown=e=>{
+  if(!handTrace||stroke||lines.length>=3||!e.isPrimary||e.button!==0)return;
+  const line=[point(e)];
+  stroke={id:e.pointerId,line,path:svg('path',{stroke:colors[lines.length],d:pathData(line)})};
+  overlay.setPointerCapture(e.pointerId);
+ };
+ overlay.onpointermove=e=>{
+  if(stroke?.id!==e.pointerId)return;
+  const p=point(e),prev=stroke.line.at(-1);
+  if(Math.hypot(p[0]-prev[0],p[1]-prev[1])<.008)return;
+  stroke.line.push(p);stroke.path.setAttribute('d',pathData(stroke.line));
+ };
+ overlay.onpointerup=overlay.onpointercancel=overlay.onlostpointercapture=e=>{
+  if(stroke?.id!==e.pointerId)return;
+  if(e.type==='pointerup' && palmScore([stroke.line]).notes.length)lines.push(stroke.line);
+  stroke=null;drawLines();
+  if(lines.length===3){handTrace=false;overlay.classList.remove('tracing')}
+ };
+ function lightNotes(){
+  if(!active||!started)return;
+  const step=playing?position():-1;
+  let index=-1;
+  if(playing&&!muted&&engine.c.currentTime>=glowStart)for(let i=0;i<song.notes.length;i++){
+   if(song.notes[i].s<=step)index=i;
+  }
+  if(index!==lastLit){
+   dots[lastLit]?.classList.remove('sounding');
+   dots[index]?.classList.add('sounding');lastLit=index;
+  }
+  const label=playing?'Pause':'Play palm melody';
+  if(play.textContent!==label)play.textContent=label;
+  if(playing)raf=requestAnimationFrame(lightNotes);
+ }
+ play.onclick=()=>{
+  if(!song.notes.length)return;
+  if(started && playing){pause();cancelAnimationFrame(raf);lightNotes();return}
+  if(started)begin(held);else{replace(song.notes.slice());started=true}
+  handTrace=false;overlay.classList.remove('tracing');exit.hidden=false;
+  lightNotes();
+ };
+ exit.onclick=()=>{
+  if(!beatMotion.matches){
+   const box=overlay.getBoundingClientRect();
+   palmFlight={start:performance.now(),origins:new Map(song.notes.map((n,i)=>
+    [n,[box.left+song.points[i][0]*box.width,box.top+song.points[i][1]*box.height]]))};
+  }
+  dispose();panel.close();
+ };
+}
+
 const icons={
  trophy:'<path d="M6 3h12v5c0 4-2 7-6 7s-6-3-6-7V3ZM6 5H2c0 5 2 7 6 7m10-7h4q0 7-6 7M12 15v5m-5 1h10"/>',
  reload:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
@@ -1969,9 +2260,11 @@ sky.onpointermove=e=>{
 sky.onlostpointercapture=()=>{gesture=null;if(!notes.length){pause();held=0;wish='';setDedication();dust=[];refresh()}};
 sky.onpointerleave=()=>hover=null;
 function openBox(title,content){
+ if(disposePalm)disposePalm();
  hover=null;$('panelBody').innerHTML='<h2>'+title+'</h2>'+content;
  if(!panel.open)panel.showModal();
 }
+panel.addEventListener('close',()=>{if(!panel.open && disposePalm)disposePalm()});
 panel.onclick=e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}};
 $('close').onclick=()=>panel.close();
 $('play').onclick=toggle;$('clear').onclick=()=>replace([]);$('undo').onclick=undo;
@@ -1995,7 +2288,7 @@ document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenEle
 function walkthrough(step=0,fromShare=false){
  const steps=[
   ['Draw a melody','Tap the sky or draw a line. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Undo takes back a stroke.'],
-  ['Listen to your sky','Press Play to hear the loop from left to right. Use the world arrows to try another instrument and BPM to change the tempo. Make a wish turns a few words into music.'],
+  ['Listen to your sky','Press Play to hear the loop from left to right. Use the world arrows to try another instrument and BPM to change the tempo. Open Make a wish to turn words into music, or choose Play your palm to play the lines on your hand.'],
   ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds. A friend can also choose Reply with a melody to draw an answer and send both parts back.'],
   ['Make it yours','Open Adjust for glass tint, or choose Stars for density, glow color and pulse intensity. On a keyboard, use 1–9 to add notes, Space to play or pause, the arrow keys to switch worlds and Z to undo.']
  ];
@@ -2013,7 +2306,8 @@ function walkthrough(step=0,fromShare=false){
 }
 $('help').onclick=()=>walkthrough();
 $('wish').onclick=()=>{
- openBox('Make a wish','<p>Write a name or a few words. The sky will turn them into a melody you can send to someone.</p><form id="wishForm"><input id="word" aria-label="Your wish" autocomplete="off" placeholder="A name or a wish…" maxlength="28" required><button type="submit" class="primary">Turn into music</button></form>');
+ openBox('Make a wish','<p>Write a name or a few words. The sky will turn them into a melody you can send to someone.</p><form id="wishForm"><input id="word" aria-label="Your wish" autocomplete="off" placeholder="A name or a wish…" maxlength="28" required><button type="submit" class="primary">Turn into music</button></form><button id="makePalm" class="palmEntry">Play your palm <span aria-hidden="true">↗</span></button>');
+ $('makePalm').onclick=openPalm;
  $('word').value=wish;$('word').focus();
  $('wishForm').onsubmit=e=>{
   e.preventDefault();let text=$('word').value.trim();if(!text)return;
