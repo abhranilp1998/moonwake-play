@@ -1220,7 +1220,7 @@ function submitMelody(){
  const {world,bpm,notes}=score();
  if(!notes.length){
   openBox('Enter a melody','<p>Draw some stars or play a sample. Open the trophy again when your tune is ready.</p><button id="tryTune" class="primary">Play a sample</button>');
-  $('tryTune').onclick=()=>{panel.close();toggle()};
+  $('tryTune').onclick=()=>{panel.close();replace(tune.slice())};
   return;
  }
  openBox('Enter a melody',
@@ -2152,7 +2152,9 @@ function refresh(){
  $('caption').textContent=pairFinished?'Play both again':pair&&cardReady?'Original + reply · Press play':cardReady?(wish||'A melody for you')+' · Press play':wish;
  $('play').innerHTML=icon(playing?'pause':'play');
  if($('entryPlay')?.dataset.loaded)paintEntryPlay();
- $('play').setAttribute('aria-label',playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length?'Play':'Play a sample');
+ const emptyReply=!!replyingTo&&!notes.length;
+ $('play').disabled=$('save').disabled=emptyReply;
+ $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length?'Play':'Play a sample');
  $('undo').disabled=!undoStack.length;$('clear').disabled=!notes.length;
  $('worldName').textContent=worlds[world].name;
  Array.from($('worldDots').children).forEach((dot,i)=>dot.classList.toggle('on',i===world));
@@ -2612,8 +2614,9 @@ $('save').onclick=async()=>{
 document.addEventListener('keydown',e=>{
  if(panel.open||e.altKey||!$('tintMenu').hidden||e.target===$('openTint'))return;
  if(e.target===$('liquidGlass')&&['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
+ if(e.code==='Space' && e.target.closest('button'))return;
  if(pair){
-  if(e.code==='Space' && e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+  if(e.code==='Space' && !e.repeat){e.preventDefault();toggle()}
   return;
  }
  if(e.target===$('replyAction'))return;
