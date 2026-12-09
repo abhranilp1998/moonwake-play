@@ -255,14 +255,15 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 #instrument{--gleam:125 213 255;--tint:54 135 199}
 #instrument[data-world="1"]{--gleam:255 187 213;--tint:199 89 148}
 #instrument[data-world="2"]{--gleam:137 248 210;--tint:36 162 137}
-#liquidGlass{height:44px;margin:0 auto 0 clamp(16px,2.1vw,36px);gap:11px;padding:0 7px 0 0;touch-action:none;white-space:nowrap;background:none;transform:none;color:#f2f7ff;font-size:14px;text-shadow:0 1px 6px #000;letter-spacing:.015em}
+.glassTools{position:relative;display:flex;align-items:center;margin:0 auto 0 clamp(16px,2.1vw,36px);gap:4px}
+#liquidGlass{height:44px;margin:0;gap:11px;padding:0 7px 0 0;touch-action:none;white-space:nowrap;background:none;transform:none;color:#f2f7ff;font-size:14px;text-shadow:0 1px 6px #000;letter-spacing:.015em}
 .glassTrack{
  --slide:0;--trackW:62px;--trackH:33px;
  position:relative;width:var(--trackW);height:var(--trackH);flex:none;
  border-radius:40px;isolation:isolate;
  background:linear-gradient(175deg,#04122430,#49627e1f),#11233c24;
  box-shadow:inset 0 2px 5px #010d238c,inset 0 0 0 1px #d0ecff73,0 1px 1px #ffffff2b,0 4px 12px #0109154d;
- backdrop-filter:blur(2px) saturate(122%);-webkit-backdrop-filter:blur(2px) saturate(122%);
+ backdrop-filter:blur(5px) saturate(130%);-webkit-backdrop-filter:blur(5px) saturate(130%);
 }
 .glassTrack:before,.glassTrack:after,.glassLens:before,.glassLens:after{content:"";position:absolute;pointer-events:none;border-radius:inherit}
 .glassTrack:before{inset:0;background:radial-gradient(ellipse at 28% 106%,rgb(var(--gleam)/.44),transparent 58%),linear-gradient(130deg,rgb(var(--tint)/.29),rgb(var(--gleam)/.12));box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px rgb(var(--gleam)/.8),0 0 17px rgb(var(--gleam)/.2);opacity:var(--slide);transition:opacity .28s}
@@ -281,11 +282,12 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 #liquidGlass.dragging .glassLens,#liquidGlass.dragging .glassTrack:before{transition:none}
 #liquidGlass:hover .glassLens{box-shadow:0 2px 8px #00152b7d,inset 0 0 0 1px white,inset 1px 2px 6px #fffe,0 0 12px rgb(var(--gleam)/.48)}
 @media(max-width:850px){
- #liquidGlass{position:absolute;left:0;top:calc(100% + 4px);margin:0;font-size:13px;gap:8px}
+ .glassTools{position:absolute;left:0;top:calc(100% + 4px);margin:0}
+ #liquidGlass{font-size:13px;gap:8px}
  .glassTrack{--trackW:51px;--trackH:28px}
 }
 @media(max-height:500px) and (min-width:585px){
- #liquidGlass{position:relative;top:auto;margin:0 auto 0 14px}
+ .glassTools{position:relative;top:auto;margin:0 auto 0 14px}
  #liquidGlass span:last-child{display:none}
 }
 @media(prefers-reduced-motion:reduce){.glassLens:after,.glassTrack:before{transition:none}}
@@ -294,28 +296,30 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 /* The artwork behind the controls supplies the colour of the glass. */
 .liquid{
  --edge:#e6f7ff4a;
- --surface:linear-gradient(162deg,#ffffff21,transparent 28%,transparent 78%,rgb(var(--gleam)/.09)),#06172e16;
+ --surface:linear-gradient(158deg,rgb(var(--gleam)/.23),transparent 30% 64%,rgb(var(--tint)/.26)),rgb(var(--tint)/.12);
  --rim:inset 0 1px 0 #ffffff8c,inset 0 -1px 1px rgb(var(--gleam)/.45),
   inset 1px 0 1px #ffffff36,inset -1px 0 1px #fff2,inset 0 0 10px rgb(var(--gleam)/.12),0 7px 22px #000c2038;
 }
+.liquid .glassTrack{background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(165deg,#04122435,rgb(var(--tint)/.20))}
 .liquid #shade{opacity:.48}
 .liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
- background:var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
- -webkit-backdrop-filter:saturate(125%) blur(2px);backdrop-filter:saturate(125%) blur(2px);
+ background:var(--lens-edge,none) center / 100% 100% no-repeat,var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
+ -webkit-backdrop-filter:saturate(138%) blur(7px);backdrop-filter:saturate(138%) blur(7px);
  text-shadow:0 1px 3px #001328,0 0 5px #001328a8;
 }
 .liquid .place{border-radius:60px;margin-left:0;pointer-events:auto}
 .liquid .dock{box-shadow:var(--rim),inset 0 -6px 12px rgb(var(--gleam)/.08),0 14px 36px #000b2245}
 .liquid .dock>i{background:linear-gradient(transparent,#e5f8ff70,transparent)}
 .liquid #play,.liquid dialog :is(.primary,#copyLink){
- background:linear-gradient(155deg,#ffedad38,transparent 36%,#f8d18b12 80%,#ffe3ab30),#30231124;
+ background:linear-gradient(155deg,rgb(var(--gleam)/.28),transparent 36%,rgb(var(--tint)/.14) 80%,#ffe3ab30),#30231124;
  color:#fff5da;border:1px solid #ffe3acbb;text-shadow:0 1px 4px #170e02;
  box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px #ffcd805e,0 0 12px #ffde9930,0 2px 5px #0003;
 }
+.liquid #play{background:var(--lens-edge,none) center / 100% 100% no-repeat,var(--surface)}
 .liquid dialog{
- background:linear-gradient(150deg,rgb(var(--gleam)/.08),transparent 40%),linear-gradient(145deg,#0a1a2f6b,#0511249c);
+ background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(150deg,rgb(var(--gleam)/.15),transparent 40%),linear-gradient(145deg,#0a1a2f6b,#0511249c);
  text-shadow:0 1px 3px #010a19;
- box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(115%) blur(8px);-webkit-backdrop-filter:saturate(115%) blur(8px);
+ box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(123%) blur(12px);-webkit-backdrop-filter:saturate(123%) blur(12px);
 }
 .liquid dialog::backdrop{background:#01091842;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .liquid:has(dialog[open]) :is(#intro,#caption){visibility:hidden}
@@ -357,6 +361,36 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  }
  .liquid .glassBeatRim{opacity:max(var(--beat,0),var(--accent,0))}
 }
+
+/* The reflection is confined to a two-pixel bevel, above the blurred center. */
+.liquid .place{position:relative}
+.liquid :is(.dock,.place)::after{
+ content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
+ background:radial-gradient(ellipse 78px 52px at var(--light-x,24%) var(--light-y,0%),#fff,rgb(var(--gleam)/.45) 48%,transparent);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;
+}
+#openTint{width:38px;min-width:38px;height:42px}
+#openTint i{width:22px;height:22px;border-radius:50%;border:1px solid #fff9;box-shadow:inset 1px 2px 3px #fffb,0 1px 6px #001327;
+ background:radial-gradient(ellipse at 33% 20%,#fff9,transparent 45%),linear-gradient(140deg,rgb(var(--gleam)),rgb(var(--tint)) 65%,#061326)}
+#instrument:not(.liquid) #openTint{display:none}
+.glassTools:has(#tintMenu:not([hidden])){z-index:3}
+header:has(#tintMenu:not([hidden])){z-index:3}
+#tintMenu{position:absolute;left:0;top:calc(100% + 6px);width:230px;max-width:calc(100vw - 32px);padding:16px;
+ pointer-events:auto;border:1px solid #e5f7ff62;border-radius:20px;text-align:left;
+ background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(145deg,rgb(var(--tint)/.25),transparent 70%),#09162bbd;
+ box-shadow:var(--rim),0 12px 30px #06101870;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#tintTitle{font:22px Georgia,serif;margin:0 0 10px}
+#worldTint{width:100%;height:36px;padding:0 10px;justify-content:space-between;border:1px solid #ffffff3d;border-radius:10px}
+#worldTint span{visibility:hidden}#worldTint[aria-pressed=true] span{visibility:visible;color:rgb(var(--gleam))}
+#tintPresets{display:flex;justify-content:space-between;margin:8px 0}
+#tintPresets button{width:36px;min-width:0;height:36px;color:#102036}
+#tintPresets button::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 1px 3px #fff9}
+#tintPresets [aria-pressed=true]::after{content:"✓";position:relative;font-weight:bold}
+.customTint{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+#customTint{width:45px;height:33px;border:1px solid #ffffff50;border-radius:9px;padding:2px;background:transparent;cursor:pointer}
+#customTint:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -367,10 +401,19 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
   <canvas id="sky" aria-label="Musical sky. Drag to draw notes, or use the number keys 1 to 9." tabindex="0"></canvas>
   <header>
     <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M37 26A16 16 0 0 1 14 5.5 17 17 0 0 0 8.3 30M7 32q8-3 17 0t17 0M11 37q5-2 13 0t13 0M18 42q4-1.5 11 0"/><path d="M29 4Q30 14 38 15Q30 16 29 26Q28 16 20 15Q28 14 29 4Z" fill="currentColor" stroke="none"/><path d="M40 6v6m-3-3h6"/></svg>Moonwake</div>
+    <div class="glassTools">
     <button id="liquidGlass" role="switch" aria-checked="true" aria-label="Liquid glass">
       <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i><i class="glassBeatRim"></i></span>
       <span>Liquid glass</span>
     </button>
+    <button id="openTint" aria-label="Glass tint" aria-expanded="false" aria-controls="tintMenu" title="Glass tint"><i aria-hidden="true"></i></button>
+    <section id="tintMenu" aria-labelledby="tintTitle" hidden>
+      <h2 id="tintTitle">Glass tint</h2>
+      <button id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
+      <div id="tintPresets" role="group" aria-label="Tint colors"></div>
+      <label class="customTint">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
+    </section>
+    </div>
     <nav>
       <button id="wish" class="pill" aria-label="Make a wish" data-icon="stars"><span>Make a wish</span></button>
       <button id="board" aria-label="Leaderboard" data-icon="trophy"></button>
@@ -1081,6 +1124,162 @@ function glassLevels(now,origin,bpm,start,lastStrike,voices){
  return [rim,accent];
 }
 
+// Sample the rounded bevel from the painting at its actual screen position.
+// The transparent center lets the native backdrop filter show the live scene.
+function renderGlassEdge(element, painting, sceneRect, bounds) {
+ const width = Math.round(bounds.width), height = Math.round(bounds.height);
+ if (width < 2 || height < 2) return;
+ const radius = Math.min(width / 2, height / 2, parseFloat(getComputedStyle(element).borderTopLeftRadius));
+ const bevel = Math.min(13, radius * .38);
+ const padding = 20;
+ const canvas = document.createElement('canvas');
+ canvas.width = width + 2 * padding;
+ canvas.height = height + 2 * padding;
+ const context = canvas.getContext('2d', {willReadFrequently:true});
+ if (!context) return;
+ context.drawImage(painting, sceneRect.left - bounds.left + padding, sceneRect.top - bounds.top + padding, sceneRect.width, sceneRect.height);
+ const source = context.getImageData(0, 0, canvas.width, canvas.height);
+ const rim = context.createImageData(width, height);
+ for (let y = 0; y < height; y++) {
+  for (let x = 0; x < width; x++) {
+   // Normal and signed depth of a rounded rectangle in CSS pixels.
+   const px = x + .5 - width / 2, py = y + .5 - height / 2;
+   const qx = Math.abs(px) - width / 2 + radius, qy = Math.abs(py) - height / 2 + radius;
+   const corner = Math.hypot(Math.max(0,qx), Math.max(0,qy));
+   const depth = radius - corner - Math.min(Math.max(qx,qy), 0);
+   if (depth <= 0 || depth >= bevel) continue;
+   const nx = Math.sign(px) * (corner ? Math.max(0,qx) / corner : Number(qx >= qy));
+   const ny = Math.sign(py) * (corner ? Math.max(0,qy) / corner : Number(qy > qx));
+   const slope = 1 - depth / bevel;
+   const bend = bevel * 1.35 * slope * slope;
+   const sx = Math.round(x + padding + nx * bend), sy = Math.round(y + padding + ny * bend);
+   const from = (sy * source.width + sx) * 4, to = (y * width + x) * 4;
+   const glint = Math.pow(Math.abs(.48 * nx + .87 * ny), 6) * Math.exp(-((depth - 1.5) ** 2) / 1.6) * 75;
+   for (let channel = 0; channel < 3; channel++) rim.data[to+channel] = source.data[from+channel] + glint;
+   rim.data[to+3] = Math.round(235 * slope * Math.min(1,depth));
+  }
+ }
+ canvas.width = width;
+ canvas.height = height;
+ context.putImageData(rim, 0, 0);
+ element.style.setProperty('--lens-edge', 'url("' + canvas.toDataURL() + '")');
+}
+
+function setupGlassFinish() {
+ const instrument = $('instrument'), button = $('openTint'), menu = $('tintMenu');
+ const custom = $('customTint'), automatic = $('worldTint');
+ const storageKey = 'moonwake.glass.tint.v1';
+ const colors = {Lagoon:'#5ed8ed', Jade:'#67dfae', Amber:'#ffc266', Rose:'#f28eb8', Iris:'#ad9bff'};
+ const swatches = Object.entries(colors).map(([name, value]) => {
+  const swatch = document.createElement('button');
+  swatch.type = 'button';
+  swatch.setAttribute('aria-label', name);
+  swatch.title = name;
+  swatch.style.setProperty('--swatch', value);
+  swatch.onclick = () => setTint(value, true);
+  $('tintPresets').append(swatch);
+  return {swatch,value};
+ });
+ function setTint(value, save) {
+  const color = /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+  if (color) {
+   const channels = color.slice(1).match(/../g).map(pair => parseInt(pair,16));
+   instrument.style.setProperty('--tint', channels.join(' '));
+   instrument.style.setProperty('--gleam', channels.map(n => Math.round(n*.72 + 255*.28)).join(' '));
+   custom.value = color;
+  } else {
+   instrument.style.removeProperty('--tint');
+   instrument.style.removeProperty('--gleam');
+  }
+  automatic.setAttribute('aria-pressed', String(!color));
+  for (const {swatch,value} of swatches) swatch.setAttribute('aria-pressed', String(value === color));
+  if (save) {
+   try {
+    if (color) localStorage.setItem(storageKey, color);
+    else localStorage.removeItem(storageKey);
+   } catch {}
+  }
+ }
+ automatic.onclick = () => setTint(null, true);
+ custom.oninput = () => setTint(custom.value, false);
+ custom.onchange = () => setTint(custom.value, true);
+ let saved;
+ try { saved = localStorage.getItem(storageKey) } catch {}
+ setTint(saved, false);
+ window.addEventListener('storage', event => {
+  if (event.key === storageKey || event.key === null) setTint(event.newValue, false);
+ });
+
+ function closeMenu() {
+  menu.hidden = true;
+  button.setAttribute('aria-expanded', 'false');
+ }
+ button.onclick = () => {
+  if (!menu.hidden) { closeMenu(); return }
+  menu.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  (menu.querySelector('[aria-pressed=true]') || custom).focus();
+ };
+ document.addEventListener('pointerdown', event => {
+  if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
+ }, true);
+ menu.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { event.preventDefault(); closeMenu(); button.focus() }
+ });
+ menu.addEventListener('focusout', event => {
+  if (event.relatedTarget && !menu.contains(event.relatedTarget) && event.relatedTarget !== button) closeMenu();
+ });
+
+ const surfaces = [...document.querySelectorAll('.dock,.place,.glassTrack,nav button,.actions .pill,#play,#panel,#tintMenu')];
+ const lastLayout = new WeakMap();
+ let frame = 0;
+ function updateEdges() {
+  frame = 0;
+  if (!instrument.classList.contains('liquid')) { closeMenu(); return }
+  const painting = paintings[world];
+  if (!painting.complete || !painting.naturalWidth) return;
+  const sceneRect = painting.getBoundingClientRect();
+  try {
+   for (const surface of surfaces) {
+    const bounds = surface.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) continue;
+    const geometry = [sceneRect.x, sceneRect.y, sceneRect.width, sceneRect.height, bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',');
+    const previous = lastLayout.get(surface);
+    if (previous?.painting === painting && previous.portrait === portrait && previous.geometry === geometry) continue;
+    renderGlassEdge(surface, painting, sceneRect, bounds);
+    lastLayout.set(surface, {painting,portrait,geometry});
+   }
+  } catch (error) {
+   // Local multi-file previews can prohibit canvas pixel reads.
+   if (error.name !== 'SecurityError') throw error;
+  }
+ }
+ function scheduleEdges() {
+  if (!frame) frame = requestAnimationFrame(updateEdges);
+ }
+ const motion = matchMedia('(prefers-reduced-motion: reduce)');
+ for (const surface of document.querySelectorAll('.dock,.place')) {
+  surface.addEventListener('pointermove', event => {
+   if (motion.matches || !instrument.classList.contains('liquid')) return;
+   const bounds = surface.getBoundingClientRect();
+   surface.style.setProperty('--light-x', (event.clientX - bounds.left) + 'px');
+   surface.style.setProperty('--light-y', (event.clientY - bounds.top) + 'px');
+  });
+  surface.addEventListener('pointerleave', () => {
+   surface.style.removeProperty('--light-x');
+   surface.style.removeProperty('--light-y');
+  });
+ }
+ const observer = new ResizeObserver(scheduleEdges);
+ for (const surface of surfaces) observer.observe(surface);
+ new MutationObserver(records => {
+  if (records.some(record => record.oldValue !== instrument.getAttribute(record.attributeName))) scheduleEdges();
+ }).observe(instrument, {attributes:true, attributeFilter:['data-world','class'], attributeOldValue:true});
+ for (const img of paintings) img.addEventListener('load', scheduleEdges);
+ window.addEventListener('resize', scheduleEdges);
+ scheduleEdges();
+}
+
 const icons={
  trophy:'<path d="M6 3h12v5c0 4-2 7-6 7s-6-3-6-7V3ZM6 5H2c0 5 2 7 6 7m10-7h4q0 7-6 7M12 15v5m-5 1h10"/>',
  reload:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
@@ -1442,7 +1641,7 @@ $('save').onclick=()=>{
  };
 };
 document.addEventListener('keydown',e=>{
- if(panel.open||e.altKey)return;
+ if(panel.open||e.altKey||!$('tintMenu').hidden||e.target===$('openTint'))return;
  if(e.target===$('liquidGlass')&&['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
  const key=e.key.toLowerCase();
  if(key==='z'&&!e.shiftKey){e.preventDefault();undo();return}
@@ -1466,7 +1665,7 @@ window.addEventListener('hashchange',()=>{
 });
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
-paintScene();refresh();setInterval(schedule,25);requestAnimationFrame(frame);
+paintScene();refresh();setupGlassFinish();setInterval(schedule,25);requestAnimationFrame(frame);
 
 openChartLink();
 
