@@ -77,7 +77,7 @@ The phrase **To the stars** became a melody through **Make a wish**, played here
 ## Write your first loop
 
 1. **Draw a hill.** Start low on the left, rise toward the middle, and come back down. Time moves left to right. Height sets pitch.
-2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. Add up to three stars at the same horizontal position to play a chord.
+2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. New melodies hold up to 22 notes. Each star in a chord counts as one note, and up to three can share the same horizontal position.
 3. **Find a tempo.** Select the BPM number and move the slider between 48 and 144. At 80 BPM, the eight-beat loop lasts six seconds.
 4. **Keep a copy.** Copy a link or select the **download icon** before closing the tab. A stereo WAV captures the sound. A musical postcard keeps the message, world, notes, and tempo in an editable HTML file.
 
