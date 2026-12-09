@@ -30,6 +30,8 @@ Press **Play** and watch the edge of the dock. It glows on each beat in the curr
 
 ## Send someone a melody
 
+For a surprise at the end, add up to 64 characters under **Share → Hidden dedication**. When your listener plays the last note, stars gather into the message. With reduced motion, it appears as readable text. The **?** in Share explains the reveal, and the toolbar **?** opens the full walkthrough.
+
 Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.
 
 A link captures the notes, world, and tempo at the moment you share. Anyone who opens it can remix the tune and share a new link. Later edits leave the first version intact. No account or file download is needed.

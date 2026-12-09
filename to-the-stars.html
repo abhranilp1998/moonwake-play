@@ -434,6 +434,20 @@ header:has(#tintMenu:not([hidden])){z-index:3}
  }
  .liquid :is(.dock,.place)::after{display:none}
 }
+
+.dedicationLabel,.tourNav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dedicationLabel small{font-weight:400;color:#ccd7df}
+#dedicationInput{margin:4px 0 0}
+#dedicationHelp{width:38px;height:38px;min-width:38px}
+.tourNav{margin-top:20px}
+.tourNav .primary{margin:0}
+#dedicationReveal{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);bottom:calc(var(--foot) + 156px);width:max-content;max-width:88%;text-align:center;font:italic clamp(20px,3vw,38px) Georgia,serif;color:#fff5da;text-shadow:0 1px 6px #020d20,0 1px 15px #020d20;overflow-wrap:anywhere}
+#instrument:has(#dedicationReveal:not(:empty)) #caption{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ #dedicationReveal:not(:empty){animation:dedication-caption 6.5s both}
+ @keyframes dedication-caption{0%,75%{opacity:0}100%{opacity:1}}
+}
+@media(max-height:501px){#dedicationReveal{bottom:80px}}
 </style>
 </head>
 <body>
@@ -488,7 +502,7 @@ header:has(#tintMenu:not([hidden])){z-index:3}
     <nav>
       <button id="wish" class="pill" aria-label="Make a wish" data-icon="stars"><span>Make a wish</span></button>
       <button id="board" aria-label="Leaderboard" data-icon="trophy"></button>
-      <button id="help" aria-label="How to play" data-icon="help"></button>
+      <button id="help" aria-label="How to play · Walkthrough" data-icon="help"></button>
       <button id="sound" aria-label="Mute" data-icon="sound"></button>
       <button id="full" aria-label="Full screen" data-icon="full"></button>
     </nav>
@@ -499,6 +513,7 @@ header:has(#tintMenu:not([hidden])){z-index:3}
     <p>Click or drag to start a melody</p>
   </div>
   <div id="caption"></div>
+  <div id="dedicationReveal" dir="auto" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="toast" role="status"></div>
   <footer>
     <div class="place">
@@ -782,6 +797,55 @@ function skywriting(text){
   dust.push([W/2+(x-550)*scale,H*.36+(y-100)*scale,Math.random()-.5,Math.random()-.5,Math.random()]);
  }
 }
+// Lay out the dedication in screen pixels so long words also fit on a phone.
+function dedicationSkywriting(text){
+ const mask=document.createElement('canvas');
+ mask.width=Math.min(720,Math.floor(W*.89));
+ const pen=mask.getContext('2d');
+ const size=clamp(Math.floor(Math.min(W*.08,H*.085)),18,52);
+ const font='italic '+size+'px Georgia, serif', lineHeight=Math.ceil(size*1.24);
+ pen.font=font;
+ const lines=[];
+ let line='';
+ for(const word of text.split(/\s+/)){
+  const next=line?line+' '+word:word;
+  if(pen.measureText(next).width<=mask.width-8){line=next;continue}
+  if(line)lines.push(line);
+  line='';
+  const glyphs=typeof Intl.Segmenter==='function'
+   ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(word),part=>part.segment)
+   : Array.from(word);
+  for(const glyph of glyphs){
+   if(line && pen.measureText(line+glyph).width>mask.width-8){lines.push(line);line=''}
+   line+=glyph;
+  }
+ }
+ if(line)lines.push(line);
+ // Balance the final pair so a short closing word can share a line.
+ if(lines.length>1){
+  const last=lines.length-1, words=lines[last-1].split(' ');
+  while(words.length>1){
+   const candidate=words.at(-1)+' '+lines[last];
+   const shorter=words.slice(0,-1).join(' ');
+   const before=Math.abs(pen.measureText(lines[last-1]).width-pen.measureText(lines[last]).width);
+   const after=Math.abs(pen.measureText(shorter).width-pen.measureText(candidate).width);
+   if(after>=before || pen.measureText(candidate).width>mask.width-8)break;
+   words.pop();lines[last-1]=shorter;lines[last]=candidate;
+  }
+ }
+ mask.height=lineHeight*lines.length+6;
+ pen.font=font;pen.textAlign='center';pen.textBaseline='middle';pen.direction='inherit';
+ lines.forEach((part,i)=>pen.fillText(part,mask.width/2,(i+.5)*lineHeight+3,mask.width-8));
+ const pixels=pen.getImageData(0,0,mask.width,mask.height).data;
+ dust=[];letterTime=performance.now()/1000;
+ const gap=size>=36?3:2;
+ for(let y=0;y<mask.height;y+=gap)for(let x=0;x<mask.width;x+=gap){
+  if(pixels[(y*mask.width+x)*4+3]<65)continue;
+  const px=(W-mask.width)/2+x,py=H*.36-mask.height/2+y;
+  const star=stars[Math.floor(Math.random()*stars.length)];
+  dust.push([px,py,star[0]-px/W,star[1]-py/H,Math.random()]);
+ }
+}
 function frame(ms){
  requestAnimationFrame(frame);
  if(ms-lastFrame<(reduced?55:15))return;lastFrame=ms;
@@ -904,23 +968,24 @@ const melodyLinks = (() => {
   }
 
   const invalid = () => { throw new Error('Invalid melody link'); };
-  function validate({world,bpm,notes,wish}) {
+  function validate({world,bpm,notes,wish,dedication=''}) {
     if (!Number.isInteger(world) || world<0 || world>2 || !Number.isInteger(bpm) || bpm<48 || bpm>144 ||
         !notes.length || notes.length>96 || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
+    if(typeof dedication!=='string' || dedication.length>64 || /[\x00-\x1f\x7f]/.test(dedication)) invalid();
     const seen = new Set(), columns = new Uint8Array(32);
     for(const {s,p} of notes){
       if(!Number.isInteger(s) || !Number.isInteger(p) || s<0 || s>31 || p<0 || p>12 ||
          ++columns[s]>3 || seen.has(s*16+p)) invalid();
       seen.add(s*16+p);
     }
-    return {world,bpm,notes,wish};
+    return dedication ? {world,bpm,notes,wish,dedication} : {world,bpm,notes,wish};
   }
 
   // Compact format. The first two bytes hold the world, tempo offset and count.
   // 0 means the exact wish recipe, 97 means the built-in sample. Other notes
   // need five bits for the time step and four for pitch, in original edit order.
   function create(song) {
-    const {world,bpm,notes,wish}=validate(song);
+    const {world,bpm,notes,wish,dedication}=validate(song);
     const matches=pattern=>notes.length===pattern.length && notes.every(({s,p},i)=>s===pattern[i].s && p===pattern[i].p);
     const count=wish && matches(compose(wish)) ? 0 : matches(tune) ? 97 : notes.length;
     const bytes=[(world<<6)|((bpm-48)>>1), ((bpm&1)<<7)|count];
@@ -936,17 +1001,25 @@ const melodyLinks = (() => {
       }
       if(bits)bytes.push((buffer<<(8-bits))&255);
     }
-    bytes.push(...new TextEncoder().encode(wish));
+    const encoder=new TextEncoder(), wishBytes=encoder.encode(wish);
+    // Dedicated cards prefix the UTF-8 wish with its byte length.
+    if(dedication)bytes.push(wishBytes.length);
+    bytes.push(...wishBytes);
+    if(dedication)bytes.push(...encoder.encode(dedication));
     const crc=checksum(bytes);
-    return base+'lre'[world]+'/#s'+pack([...bytes,crc>>8,crc&255]);
+    return base+'lre'[world]+(dedication?'/#d':'/#s')+pack([...bytes,crc>>8,crc&255]);
   }
 
-  function compact(data){
+  function compact(data, dedicated){
     const world=data[0]>>6, bpm=48+((data[0]&63)<<1)+(data[1]>>7), count=data[1]&127;
     if(count>97)invalid();
     const end=2+(count===97?0:Math.ceil(count*9/8));
     if(end>data.length)invalid();
-    const wish=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data.subarray(end));
+    const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+    const split=dedicated ? end+1+data[end] : data.length;
+    if(dedicated && !(split<data.length))invalid();
+    const wish=decoder.decode(data.subarray(end+Number(dedicated),split));
+    const dedication=dedicated ? decoder.decode(data.subarray(split)) : '';
     if(!count && !wish)invalid();
     const notes=count===97?tune.slice():count===0?compose(wish):[];
     for(let i=0;i<count && count!==97;i++){
@@ -954,18 +1027,18 @@ const melodyLinks = (() => {
       const n=(((data[start]<<8)|data[start+1])>>(7-offset))&511;
       notes.push({s:n>>4,p:n&15});
     }
-    return validate({world,bpm,notes,wish});
+    return validate({world,bpm,notes,wish,dedication});
   }
 
   function read(hash) {
-    const short=hash.startsWith('#s');
+    const dedicated=hash.startsWith('#d'), short=dedicated || hash.startsWith('#s');
     if (!short && !hash.startsWith('#m=')) return null;
     const token=hash.slice(short?2:3);
-    if (!/^[A-Za-z0-9_-]{6,376}$/.test(token)) invalid();
+    if (token.length>(dedicated?528:376) || !/^[A-Za-z0-9_-]{6,}$/.test(token)) invalid();
     const bytes=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
     const data=bytes.subarray(0,-2);
     if(pack(bytes)!==token || checksum(data)!==(bytes.at(-2)<<8 | bytes.at(-1)))invalid();
-    if(short)return compact(data);
+    if(short)return compact(data,dedicated);
     const [v,world,bpm,count]=data;
     if(v!==version || data.length<4+2*count)invalid();
     const notes=Array.from({length:count},(_,i)=>({s:data[4+2*i],p:data[5+2*i]}));
@@ -1048,7 +1121,7 @@ function submitMelody(){
 
 function playEntry(song,keepOpen=false){
  remember();undoStack.at(-1).fromBoard=true;pause();if(!keepOpen)panel.close();
- world=song.world;bpm=song.bpm;wish='';notes=song.notes.slice();
+ setDedication();world=song.world;bpm=song.bpm;wish='';notes=song.notes.slice();
  held=0;cardReady=false;dust=[];lights=[];hover=null;
  paintScene();begin();shower(3);
 }
@@ -1604,8 +1677,13 @@ setupGlass();
 let notice;
 const seed=linkedScore()??embeddedScore;
 let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes??[],wish=seed?.wish??'';
+let dedication={text:seed?.dedication || '', sealed:!!seed?.dedication};
+function setDedication(text='',sealed=false){
+ dedication={text,sealed};
+ $('dedicationReveal').textContent='';
+}
 let playing=false,engine=null,muted=false,origin=0,stepNo=0,held=0,queue=[],undoStack=[],hover=null,gesture=null,cardReady=!!seed;
-const panel=$('panel'),score=()=>({world,bpm,notes:notes.map(n=>({...n})),wish});
+const panel=$('panel'),score=()=>({world,bpm,notes:notes.map(n=>({...n})),wish,...(dedication.text?{dedication:dedication.text}:{})});
 for(const button of document.querySelectorAll('[data-icon]')){
  button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
  if(!button.querySelector('span')&&button.id!=='close')button.dataset.tip='';
@@ -1630,7 +1708,7 @@ function refresh(){
  $('bpm').textContent=bpm;
 }
 function remember(){
- undoStack.push({notes:notes.slice(),wish,world,bpm});if(undoStack.length>60)undoStack.shift();
+ undoStack.push({notes:notes.slice(),wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
 }
 function audio(){
  if(!engine)engine=studio(new AudioContext());
@@ -1683,6 +1761,11 @@ function syncLights(){
  const now=engine.c.currentTime;
  while(queue.length&&queue[0].t<=now){
   const {chord,t}=queue.shift();
+  if(dedication.sealed && chord[0].s===Math.max(...notes.map(n=>n.s))){
+   dedication={text:dedication.text,sealed:false};
+   $('dedicationReveal').textContent=dedication.text;
+   if(!beatMotion.matches)dedicationSkywriting(dedication.text);
+  }
   if(t>=lastStrike){lastStrike=t;strikeVoices=chord.length}
   if(now-t<.16)for(const n of chord)trigger(n,performance.now()/1000);
  }
@@ -1711,14 +1794,14 @@ function changeWorld(i){
  if(playing)begin(position());
 }
 function replace(list,title=''){
- remember();notes=list;wish=title;held=0;cardReady=false;dust=[];lights=[];
+ remember();setDedication();notes=list;wish=title;held=0;cardReady=false;dust=[];lights=[];
  if(notes.length)begin();else pause();
  refresh();
 }
 function toggle(){if(playing)pause();else if(!notes.length)replace(tune.slice());else begin(held)}
 function undo(){
  if(!undoStack.length)return;
- const last=undoStack.pop();notes=last.notes;wish=last.wish;dust=[];cardReady=false;
+ const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wish=last.wish;dust=[];cardReady=false;
  if(last.fromBoard){pause();bpm=last.bpm;world=last.world;paintScene();held=0}
  if(!notes.length){pause();held=0}else if(!playing)begin();refresh();
 }
@@ -1760,7 +1843,7 @@ sky.onpointermove=e=>{
  put(n,hear);if(hear)gesture.lastHeard=performance.now();
  gesture.last=n;refresh();
 };
-sky.onlostpointercapture=()=>{gesture=null;if(!notes.length){pause();held=0;wish='';dust=[];refresh()}};
+sky.onlostpointercapture=()=>{gesture=null;if(!notes.length){pause();held=0;wish='';setDedication();dust=[];refresh()}};
 sky.onpointerleave=()=>hover=null;
 function openBox(title,content){
  hover=null;$('panelBody').innerHTML='<h2>'+title+'</h2>'+content;
@@ -1786,7 +1869,26 @@ $('sound').onclick=()=>{
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{announce('Full screen is unavailable in this window')}};
 document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
-$('help').onclick=()=>openBox('How to play','<p><b>Draw a line</b> or tap to place a star. Your melody plays from left to right. Higher stars sound higher.</p><p><b>Tap a star again</b> to erase it. Stack up to three at once for a chord. Undo restores a whole stroke.</p><p><b>Change worlds</b> to hear the same pattern on another instrument. Try Make a wish to turn a name into a tune.</p><p><b>Liquid glass</b> &nbsp; Tap the switch beside the moon or slide its lens to change the controls. The rims follow the beat and the play button catches individual notes. Reduced motion keeps the glass still.</p><p><b>Keyboard</b> &nbsp; 1–9 to add notes, space to play or pause, arrows to switch worlds, Z to undo.</p>');
+function walkthrough(step=0,fromShare=false){
+ const steps=[
+  ['Draw a melody','Tap the sky or draw a line. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Undo takes back a stroke.'],
+  ['Listen to your sky','Press Play to hear the loop from left to right. Use the world arrows to try another instrument and BPM to change the tempo. Make a wish turns a few words into music.'],
+  ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds.'],
+  ['Make it yours','Open Adjust for glass tint, or choose Stars for density, glow color and pulse intensity. On a keyboard, use 1–9 to add notes, Space to play or pause, the arrow keys to switch worlds and Z to undo.']
+ ];
+ const [title,body]=steps[step];
+ openBox('Moonwake walkthrough','<p class="fine">Step '+(step+1)+' of '+steps.length+'</p><h3 id="tourTitle" tabindex="-1">'+title+'</h3><p>'+body+'</p><div class="tourNav">'+
+  (step?'<button id="tourBack" class="pill">Back</button>':'')+
+  '<button id="tourNext" class="primary">'+(step<steps.length-1?'Next':fromShare?'Back to Share':'Done')+'</button></div>');
+ $('tourTitle').focus();
+ if(step)$('tourBack').onclick=()=>walkthrough(step-1,fromShare);
+ $('tourNext').onclick=()=>{
+  if(step<steps.length-1)walkthrough(step+1,fromShare);
+  else if(fromShare){$('share').click();$('dedicationInput').focus()}
+  else {panel.close();$('help').focus()}
+ };
+}
+$('help').onclick=()=>walkthrough();
 $('wish').onclick=()=>{
  openBox('Make a wish','<p>Write a name or a few words. The sky will turn them into a melody you can send to someone.</p><form id="wishForm"><input id="word" aria-label="Your wish" autocomplete="off" placeholder="A name or a wish…" maxlength="28" required><button type="submit" class="primary">Turn into music</button></form>');
  $('word').value=wish;$('word').focus();
@@ -1806,15 +1908,31 @@ $('share').onclick=()=>{
  openBox('Share melody',
   '<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+notes.length+(notes.length===1?' note':' notes')+'</p>'+
   (song.wish?'<label class="wishChoice"><input id="includeWish" type="checkbox" checked><span>Include my wish<small id="wishPreview" dir="auto"></small></span></label>':'')+
+  '<div class="dedicationLabel"><label for="dedicationInput">Hidden dedication <small>(optional)</small></label><button id="dedicationHelp" aria-label="Dedication walkthrough">'+icon('help')+'</button></div>'+
+  (dedication.sealed?'<label class="wishChoice"><input type="checkbox" id="forwardSealed" checked>Forward sealed dedication</label>':'')+
+  '<input id="dedicationInput" dir="auto" maxlength="64" autocomplete="off" placeholder="A message for their last note" aria-describedby="dedicationHint"><p class="fine" id="dedicationHint">Up to 64 characters. Revealed when the last note plays.</p>'+
   '<p class="shareHelp">Anyone with the link can play and remix this version'+(song.wish?' and read any included wish':'')+'.</p>'+
   shareControls());
  const field=$('melodyURL'), status=$('shareStatus'), copy=$('copyLink');
+ const input=$('dedicationInput'), forward=$('forwardSealed'), original=dedication;
+ input.value=original.sealed?'':original.text;
+ $('dedicationHelp').onclick=()=>walkthrough(2,true);
  function updateLink(){
-  field.value=melodyLinks.create({...song,wish:$('includeWish')?.checked?song.wish:''});
+  field.value=melodyLinks.create({...song,dedication:dedication.text,wish:$('includeWish')?.checked?song.wish:''});
   $('whatsApp').href='https://wa.me/?text='+encodeURIComponent(field.value);
   copy.querySelector('span').textContent='Copy link';
   status.textContent='';
  }
+ input.disabled=!!forward;
+ input.oninput=()=>{
+  setDedication(input.value.replace(/[\x00-\x1f\x7f]/g,'').trim());
+  updateLink();
+ };
+ if(forward)forward.onchange=()=>{
+  input.disabled=forward.checked;
+  if(forward.checked){setDedication(original.text,true);updateLink()}
+  else {input.oninput();input.focus()}
+ };
  if(song.wish){
   $('wishPreview').textContent=song.wish;
   $('includeWish').onchange=updateLink;
@@ -1901,6 +2019,7 @@ window.addEventListener('hashchange',()=>{
  if(panel.open)panel.close();
  pause();gesture=null;undoStack=[];held=0;dust=[];lights=[];hover=null;
  ({world,bpm,notes,wish}=incoming);
+ setDedication(incoming.dedication,!!incoming.dedication);
  cardReady=true;paintScene();refresh();
 });
 window.addEventListener('resize',resize);
