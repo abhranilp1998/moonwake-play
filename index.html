@@ -696,10 +696,12 @@ function strike(engine,w,pitch,t,volume=1){
 function harmony(engine,w,beat,t,len){
  const {bus}=engine,world=worlds[w],root=freq(world.base-24+world.bass[beat]);
  // An open bass and two slowly beating voices, staggered to leave room for the attack.
- partial(engine,bus,root,t,.19,.065,len*2.3);
- partial(engine,bus,root*2,t,.092,.13,len*2.15);
- partial(engine,bus,root*2.0015,t,.075,.22,len*2.35);
- partial(engine,bus,root*3,t,.044,.29,len*2.05);
+ return [
+  partial(engine,bus,root,t,.19,.065,len*2.3),
+  partial(engine,bus,root*2,t,.092,.13,len*2.15),
+  partial(engine,bus,root*2.0015,t,.075,.22,len*2.35),
+  partial(engine,bus,root*3,t,.044,.29,len*2.05)
+ ];
 }
 function waveFile(buffer,frames){
  const data=new ArrayBuffer(44+frames*4),dv=new DataView(data);
@@ -854,6 +856,13 @@ function paintScene(){
  resize();paintings.forEach((p,i)=>p.classList.toggle('active',i===world));
  document.documentElement.style.setProperty('--gold',worlds[world].color);
  loadWater();
+}
+function installPainting(index,key,source){
+ worlds[index][key]=source;
+ if(index===world && key===(portrait?'tall':'file')){
+  paintings[index].src=source;
+  loadWater();
+ }
 }
 function loadWater(){
  water.style.opacity=0;clearTimeout(sceneTimer);
@@ -2172,7 +2181,15 @@ function remember(){
  undoStack.push({notes:notes.slice(),wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
 }
 function audio(){
- if(!engine)engine=liveStudio(new AudioContext());
+ if(!engine || engine.c.state==='closed'){
+  engine=liveStudio(new AudioContext());
+  const context=engine.c;
+  context.addEventListener('statechange',()=>{
+   if(context!==engine.c || !playing)return;
+   if(context.state==='closed'){pause();announce('Audio disconnected. Press Play to reconnect.')}
+   else if(context.state!=='running' && !document.hidden)audio();
+  });
+ }
  if(engine.c.state!=='running' && !engine.resuming){
   const current=engine;
   current.resuming=current.c.resume().catch(()=>{
@@ -2225,14 +2242,14 @@ function playNote(w,n,t,volume=1){
   }
  }
 }
-function queueStep(songWorld,songNotes,s,t,dt,part){
- if(s%8===0)harmony(engine,songWorld,s/8,t,8*dt);
+function soundStep(songWorld,songNotes,s,t,dt,part){
+ const bass=s%8===0?harmony(engine,songWorld,s/8,t,8*dt):[];
  const chord=songNotes.filter(n=>n.s===s);
  const voices=new Map();
  for(const n of chord){
   const voice=playNote(songWorld,n,t);if(voice)voices.set(n.p,voice);
  }
- queue.push({column:s,chord,voices,t,part});
+ return {column:s,chord,voices,bass,t,part};
 }
 const partDuration=song=>480/song.bpm;
 // Advance one cursor for both continuous loops and finite two-part scores.
@@ -2256,7 +2273,7 @@ function schedule(){
    t+=delay;
   }
   stepNo++;
-  queueStep(song?.world??world,song?.notes??notes,column,Math.max(now,t),dt,part);
+  queue.push(soundStep(song?.world??world,song?.notes??notes,column,Math.max(now,t),dt,part));
  }
 }
 function showPart(index){
@@ -2317,15 +2334,28 @@ function pause(){
   }else held=position();
   playing=false;queue=[];paintGlass(0,0);
  }
- if(engine?.voices.size)engine.releaseVoices();
+ if(engine?.voices.size && engine.c.state!=='closed')engine.releaseVoices();
  refresh();
 }
 function changeTempo(value){
  const s=position();bpm=value;if(playing)begin(s);refresh();
 }
 function changeWorld(i){
- world=(i+worlds.length)%worlds.length;paintScene();refresh();shower(2);
- if(playing)begin(position());
+ const previous=world;
+ world=(i+worlds.length)%worlds.length;
+ if(playing){
+  const now=audio().c.currentTime;
+  if(world!==previous)for(let j=0;j<queue.length;j++){
+   const event=queue[j];
+   // Let attacks already reaching the speakers ring out. Replace future
+   // events at their original deadlines without restarting the audio clock.
+   if(event.t<=now+.02)continue;
+   for(const voice of event.voices.values())voice.stop(now);
+   for(const source of event.bass)source.stop(now);
+   queue[j]=soundStep(world,notes,event.column,event.t,stepTime(),event.part);
+  }
+ }
+ paintScene();refresh();shower(2);
 }
 function replace(list,title=''){
  remember();setDedication();notes=list.slice(0,maxNewNotes);wish=title;held=0;cardReady=false;dust=[];lights=[];
@@ -2591,7 +2621,12 @@ function download(blob,name){
 }
 async function postcard(song){
  let html=pristine;
- if(!html){
+ if(html){
+  if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const art=Array.from(document.querySelectorAll('script.embeddedPainting'),el=>el.outerHTML);
+  if(art.length!==worlds.length*2)throw Error('Incomplete offline artwork');
+  html=html.slice(0,html.lastIndexOf('</body>'))+art.join('\n')+'</body></html>';
+ }else{
   const response=await fetch('Moonwake.html');if(!response.ok)throw Error('Missing standalone build');
   html=await response.text();
  }
@@ -2666,5 +2701,6 @@ refresh();paintScene();setupGlassFinish();setInterval(tickPlayback,25);requestAn
 openChartLink();
 
 </script>
+
 </body>
 </html>
