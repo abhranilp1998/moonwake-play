@@ -295,16 +295,20 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 
 /* The artwork behind the controls supplies the colour of the glass. */
 .liquid{
+ --glass-strength:1;
+ --glass-blur:calc(1px + 6px * var(--glass-strength));
+ --panel-blur:calc(4px + 8px * var(--glass-strength));
+ --sheen:calc(.35 + .65 * var(--glass-strength));
  --edge:#e6f7ff4a;
- --surface:linear-gradient(158deg,rgb(var(--gleam)/.23),transparent 30% 64%,rgb(var(--tint)/.26)),rgb(var(--tint)/.12);
+ --surface:linear-gradient(158deg,rgb(var(--gleam)/calc(.23 * var(--sheen))),transparent 30% 64%,rgb(var(--tint)/calc(.26 * var(--sheen)))),rgb(var(--tint)/calc(.12 * var(--sheen)));
  --rim:inset 0 1px 0 #ffffff8c,inset 0 -1px 1px rgb(var(--gleam)/.45),
   inset 1px 0 1px #ffffff36,inset -1px 0 1px #fff2,inset 0 0 10px rgb(var(--gleam)/.12),0 7px 22px #000c2038;
 }
-.liquid .glassTrack{background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(165deg,#04122435,rgb(var(--tint)/.20))}
+.liquid .glassTrack{--track-blur:calc(1px + 4px * var(--glass-strength));-webkit-backdrop-filter:blur(var(--track-blur)) saturate(130%);backdrop-filter:blur(var(--track-blur)) saturate(130%);background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(165deg,#04122435,rgb(var(--tint)/.20))}
 .liquid #shade{opacity:.48}
 .liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
  background:var(--lens-edge,none) center / 100% 100% no-repeat,var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
- -webkit-backdrop-filter:saturate(138%) blur(7px);backdrop-filter:saturate(138%) blur(7px);
+ -webkit-backdrop-filter:saturate(138%) blur(var(--glass-blur));backdrop-filter:saturate(138%) blur(var(--glass-blur));
  text-shadow:0 1px 3px #001328,0 0 5px #001328a8;
 }
 .liquid .place{border-radius:60px;margin-left:0;pointer-events:auto}
@@ -319,7 +323,7 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 .liquid dialog{
  background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(150deg,rgb(var(--gleam)/.15),transparent 40%),linear-gradient(145deg,#0a1a2f6b,#0511249c);
  text-shadow:0 1px 3px #010a19;
- box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(123%) blur(12px);-webkit-backdrop-filter:saturate(123%) blur(12px);
+ box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(123%) blur(var(--panel-blur));-webkit-backdrop-filter:saturate(123%) blur(var(--panel-blur));
 }
 .liquid dialog::backdrop{background:#01091842;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .liquid:has(dialog[open]) :is(#intro,#caption){visibility:hidden}
@@ -350,16 +354,16 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  .liquid .place{position:relative}
  .liquid :where(.dock,.place,nav button,.actions .pill,#play,#entryPlay)::before,.liquid .glassBeatRim{
   content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
-  opacity:var(--beat,0);
+  opacity:calc(var(--beat,0) * var(--sheen));
   box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.82),inset 0 -2px 7px rgb(var(--gleam)/.28),0 0 9px rgb(var(--gleam)/.49),0 0 22px rgb(var(--gleam)/.25);
  }
  .liquid .dock::before{box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.95),inset 0 -3px 12px rgb(var(--gleam)/.35),0 0 14px rgb(var(--gleam)/.56),0 1px 30px rgb(var(--gleam)/.32)}
- .liquid nav button::before,.liquid .actions .pill::before{opacity:calc(var(--beat,0)*.65)}
+ .liquid nav button::before,.liquid .actions .pill::before{opacity:calc(var(--beat,0)*.65 * var(--sheen))}
  .liquid #play::before,.liquid #entryPlay::before{
-  opacity:max(calc(var(--beat,0)*.55),var(--accent,0),var(--card-light,0));
+  opacity:calc(max(calc(var(--beat,0)*.55),var(--accent,0),var(--card-light,0)) * var(--sheen));
   box-shadow:inset 0 1px 2px #fff,0 0 0 2px #ffeec49c,0 0 11px 3px #ffdc988a,0 0 24px 5px rgb(var(--gleam)/.42);
  }
- .liquid .glassBeatRim{opacity:max(var(--beat,0),var(--accent,0))}
+ .liquid .glassBeatRim{opacity:calc(max(var(--beat,0),var(--accent,0)) * var(--sheen))}
 }
 
 /* The reflection is confined to a two-pixel bevel, above the blurred center. */
@@ -378,9 +382,10 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 .glassTools:has(#tintMenu:not([hidden])){z-index:3}
 header:has(#tintMenu:not([hidden])){z-index:3}
 #tintMenu{position:absolute;left:0;top:calc(100% + 6px);width:230px;max-width:calc(100vw - 32px);padding:16px;
+ max-height:calc(100dvh - 120px);overflow-y:auto;overscroll-behavior:contain;
  pointer-events:auto;border:1px solid #e5f7ff62;border-radius:20px;text-align:left;
  background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(145deg,rgb(var(--tint)/.25),transparent 70%),#09162bbd;
- box-shadow:var(--rim),0 12px 30px #06101870;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+ box-shadow:var(--rim),0 12px 30px #06101870;-webkit-backdrop-filter:blur(var(--panel-blur));backdrop-filter:blur(var(--panel-blur))}
 #tintTitle{font:22px Georgia,serif;margin:0 0 10px}
 #worldTint{width:100%;height:36px;padding:0 10px;justify-content:space-between;border:1px solid #ffffff3d;border-radius:10px}
 #worldTint span{visibility:hidden}#worldTint[aria-pressed=true] span{visibility:visible;color:rgb(var(--gleam))}
@@ -391,6 +396,13 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 .customTint{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
 #customTint{width:45px;height:33px;border:1px solid #ffffff50;border-radius:9px;padding:2px;background:transparent;cursor:pointer}
 #customTint:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.intensityControl{margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid #ffffff2e}
+.intensityControl label,.intensityEnds{display:flex;justify-content:space-between;align-items:baseline}
+.intensityControl label{font-size:14px}
+#intensityValue{color:var(--paper);font-variant-numeric:tabular-nums}
+#glassIntensity{display:block;width:100%;height:28px;margin:1px 0 0;accent-color:rgb(var(--gleam));cursor:pointer}
+.intensityEnds{font-size:12px;color:#c7d7e2}
 </style>
 </head>
 <body>
@@ -406,9 +418,14 @@ header:has(#tintMenu:not([hidden])){z-index:3}
       <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i><i class="glassBeatRim"></i></span>
       <span>Liquid glass</span>
     </button>
-    <button id="openTint" aria-label="Glass tint" aria-expanded="false" aria-controls="tintMenu" title="Glass tint"><i aria-hidden="true"></i></button>
+    <button id="openTint" aria-label="Glass settings" aria-expanded="false" aria-controls="tintMenu" title="Glass settings"><i aria-hidden="true"></i></button>
     <section id="tintMenu" aria-labelledby="tintTitle" hidden>
-      <h2 id="tintTitle">Glass tint</h2>
+      <h2 id="tintTitle">Glass settings</h2>
+      <div class="intensityControl">
+        <label for="glassIntensity">Intensity <span id="intensityValue" aria-hidden="true">50%</span></label>
+        <input id="glassIntensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
+        <div class="intensityEnds" aria-hidden="true"><span>Low</span><span>High</span></div>
+      </div>
       <button id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
       <div id="tintPresets" role="group" aria-label="Tint colors"></div>
       <label class="customTint">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
@@ -1126,12 +1143,17 @@ function glassLevels(now,origin,bpm,start,lastStrike,voices){
 
 // Sample the rounded bevel from the painting at its actual screen position.
 // The transparent center lets the native backdrop filter show the live scene.
-function renderGlassEdge(element, painting, sceneRect, bounds) {
+function renderGlassEdge(element, painting, sceneRect, bounds, strength) {
+ if (strength === 0) {
+  element.style.setProperty('--lens-edge', 'none');
+  return;
+ }
  const width = Math.round(bounds.width), height = Math.round(bounds.height);
  if (width < 2 || height < 2) return;
  const radius = Math.min(width / 2, height / 2, parseFloat(getComputedStyle(element).borderTopLeftRadius));
- const bevel = Math.min(13, radius * .38);
- const padding = 20;
+ const bevel = Math.min(13, radius * .38) * Math.sqrt(strength);
+ const maxBend = bevel * 1.35 * strength;
+ const padding = Math.ceil(maxBend) + 2;
  const canvas = document.createElement('canvas');
  canvas.width = width + 2 * padding;
  canvas.height = height + 2 * padding;
@@ -1151,12 +1173,12 @@ function renderGlassEdge(element, painting, sceneRect, bounds) {
    const nx = Math.sign(px) * (corner ? Math.max(0,qx) / corner : Number(qx >= qy));
    const ny = Math.sign(py) * (corner ? Math.max(0,qy) / corner : Number(qy > qx));
    const slope = 1 - depth / bevel;
-   const bend = bevel * 1.35 * slope * slope;
+   const bend = maxBend * slope * slope;
    const sx = Math.round(x + padding + nx * bend), sy = Math.round(y + padding + ny * bend);
    const from = (sy * source.width + sx) * 4, to = (y * width + x) * 4;
    const glint = Math.pow(Math.abs(.48 * nx + .87 * ny), 6) * Math.exp(-((depth - 1.5) ** 2) / 1.6) * 75;
    for (let channel = 0; channel < 3; channel++) rim.data[to+channel] = source.data[from+channel] + glint;
-   rim.data[to+3] = Math.round(235 * slope * Math.min(1,depth));
+   rim.data[to+3] = Math.round(235 * Math.min(1, strength) * slope * Math.min(1,depth));
   }
  }
  canvas.width = width;
@@ -1233,6 +1255,38 @@ function setupGlassFinish() {
  const surfaces = [...document.querySelectorAll('.dock,.place,.glassTrack,nav button,.actions .pill,#play,#panel,#tintMenu')];
  const lastLayout = new WeakMap();
  let frame = 0;
+ const slider = $('glassIntensity');
+ const intensityKey = 'moonwake.glass.intensity.v1';
+ let intensity = 50;
+ let edgeTimer = 0;
+
+ function setIntensity(value) {
+  const parsed = Number(value);
+  intensity = value == null || String(value).trim() === '' || !Number.isFinite(parsed)
+   ? 50 : clamp(Math.round(parsed), 0, 100);
+  slider.value = String(intensity);
+  const percent = intensity + '%';
+  slider.setAttribute('aria-valuetext', percent);
+  $('intensityValue').textContent = percent;
+  instrument.style.setProperty('--glass-strength', String(intensity / 50));
+  // Blur responds to every input. Limit painting resamples while dragging.
+  if (!edgeTimer) edgeTimer = setTimeout(() => {
+   edgeTimer = 0;
+   scheduleEdges();
+  }, 60);
+ }
+ let savedIntensity;
+ try { savedIntensity = localStorage.getItem(intensityKey) } catch {}
+ setIntensity(savedIntensity);
+ slider.oninput = () => setIntensity(slider.value);
+ slider.onchange = () => {
+  setIntensity(slider.value);
+  try { localStorage.setItem(intensityKey, String(intensity)) } catch {}
+  scheduleEdges();
+ };
+ window.addEventListener('storage', event => {
+  if (event.key === intensityKey || event.key === null) setIntensity(event.newValue);
+ });
  function updateEdges() {
   frame = 0;
   if (!instrument.classList.contains('liquid')) { closeMenu(); return }
@@ -1245,9 +1299,9 @@ function setupGlassFinish() {
     if (!bounds.width || !bounds.height) continue;
     const geometry = [sceneRect.x, sceneRect.y, sceneRect.width, sceneRect.height, bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',');
     const previous = lastLayout.get(surface);
-    if (previous?.painting === painting && previous.portrait === portrait && previous.geometry === geometry) continue;
-    renderGlassEdge(surface, painting, sceneRect, bounds);
-    lastLayout.set(surface, {painting,portrait,geometry});
+    if (previous?.painting === painting && previous.portrait === portrait && previous.geometry === geometry && previous.intensity === intensity) continue;
+    renderGlassEdge(surface, painting, sceneRect, bounds, intensity / 50);
+    lastLayout.set(surface, {painting,portrait,geometry,intensity});
    }
   } catch (error) {
    // Local multi-file previews can prohibit canvas pixel reads.
