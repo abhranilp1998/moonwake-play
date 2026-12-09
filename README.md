@@ -10,11 +10,13 @@
 
 </div>
 
-Moonwake is a musical instrument you play by drawing. A line sweeping upward becomes a rising phrase. A gap leaves a moment of silence. Put three stars above one another and they ring together.
+Moonwake is a musical instrument you play by drawing. A line sweeping upward becomes a rising phrase. Draw above the shoreline. The lake reflects sounding notes. Eight beats run left to right across 32 steps, and higher stars play higher pitches. An empty step leaves a rest in the melody while earlier notes can keep ringing. Stack up to three pitches in one step to write a chord.
 
 [**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
 Select **Adjust → Stars → Star density** to change how full the sky feels. At 0% you see the painted sky, 50% gives the usual star field, and 100% doubles the added stars. During playback the fine stars brighten on the beat and larger stars flare on melody accents. In the same submenu, **Pulse intensity** sets the strength of that glow from Off (0%) to Full (100%, the default). Under **Glow color**, choose a preset or **Custom color**, or leave **Match world** on for blue in Lunar Bay, pink in Rosewater, and mint in Evergreen. Your browser remembers these settings. The sky follows the music in both glass and classic mode. Mute, pause, or enable reduced motion to stop the star pulse.
+
+**Adjust → Lake reflections** controls a parallel effects send. At 0% you hear the direct instrument. Raise it for a stereo reverb tail and a filtered eighth-note echo. The dry path stays at its original level and the lake draws a ring at the echo’s return. The setting is remembered on this device and used in WAV export. Shared links carry the score and use the listener’s mix.
 
 ## Play your palm
 
@@ -34,13 +36,13 @@ Press **Play** and watch the edge of the dock. It glows on each beat in the curr
 
 ## Send someone a melody
 
-Open a shared melody and choose **Reply with a melody**. Draw your answer in the empty sky, then choose **Send reply** and send the link back. Press **Play both melodies** on that link to hear the original in gold, then the reply in blue. Each part keeps its own world, tempo and dedication.
+Open a shared melody and choose **Reply with a melody**. Draw your answer in the empty sky, then choose **Create reply link** and send the link back. Press **Play both melodies** on that link to hear the original in gold, then the reply in blue. Each part keeps its own world, tempo and dedication.
 
 For a surprise at the end, add up to 64 characters under **Share → Hidden dedication**. When your listener plays the last note, stars gather into the message. With reduced motion, it appears as readable text. The **?** in Share explains the reveal, and the toolbar **?** opens the full walkthrough.
 
 Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.
 
-A link captures the notes, world, and tempo at the moment you share. Anyone who opens it can remix the tune and share a new link. Later edits leave the first version intact. No account or file download is needed.
+A link captures the notes, world, and tempo at the moment you share. Shared melodies and populated postcards open in **Listen**. Choose **Edit a copy** to draw, change world or tempo, and share a new version. A two-part link lets you copy the currently displayed part. Later edits leave the first version intact. No account or file download is needed.
 
 **Want to keep the words private?** Uncheck **Include my wish** before copying. Anyone with the link can read an included wish. Ordinary Share links store the melody after the `#` in the URL. Publishing to the leaderboard separately saves the public score online.
 
@@ -50,7 +52,7 @@ A link captures the notes, world, and tempo at the moment you share. Anyone who 
 
 - **Enter a melody** lets you choose a title and an optional artist name. Leave it blank to appear as **Anonymous**. The title, artist credit, notes, world, and tempo are public. The text of your wish stays private.
 - **Share your entry** from the Published screen or the share icon beside any track. Use **Copy link**, your device’s share menu when available, or **Share on WhatsApp**. Friends can play and vote right on the card, even when the track is outside the Top 10.
-- **Top 10** ranks melodies by hearts, with newer entries winning ties. **New** shows the ten latest arrivals. Tap a title to play it, then use **Undo** to return to your own loop.
+- **Top 10** ranks melodies by hearts, with newer entries winning ties. **New** shows the ten latest arrivals. Tap a title to play it, then use **Back to draft** to return to your own loop.
 - **Tap ♡** to vote. Tap **♥** again to take your vote back. Each browser can give a tune one heart.
 - **My tunes** lets you remove your entries and their votes. You can have up to ten tunes on the board at once.
 
@@ -70,13 +72,13 @@ The phrase **To the stars** became a melody through **Make a wish**, played here
 | :---: | :---: | :---: |
 | ![Lunar Bay on a phone, with the melody over a crescent moon and a lantern boat](docs/showcase/lunar-bay-portrait.jpg) | ![The same notes above the glowing whale and pink lake in Rosewater](docs/showcase/rosewater-portrait.jpg) | ![The same melody in Evergreen, framed by an aurora and a golden portal](docs/showcase/evergreen-portrait.jpg) |
 | **[Glass piano · WAV](https://abhranilp1998.github.io/moonwake-play/audio/lunar-bay.wav)** | **[Silk harp · WAV](https://abhranilp1998.github.io/moonwake-play/audio/rosewater.wav)** | **[Temple bells · WAV](https://abhranilp1998.github.io/moonwake-play/audio/evergreen.wav)** |
-| A soft attack with a bright, lingering shimmer. | Short plucked notes with a warm lower octave. | A rounded low tone under long, ringing overtones. |
+| D major pentatonic. Glass chords strike together over bass on beats 1 and 5. | C minor pentatonic. Stacked harp notes roll upward. The bass groups each bar into 3+3+2 eighths. | F suspended pentatonic. Bells strike together. A low F opens the loop and C answers on beat 7. |
 
-[Open the playable postcard](https://abhranilp1998.github.io/moonwake-play/to-the-stars.html) and press **Play**. Use the arrows beside the world name to change instruments while the loop runs. Try changing just the last star in each world.
+[Open the playable postcard](https://abhranilp1998.github.io/moonwake-play/to-the-stars.html) and press **Play**. Choose **Edit a copy**, then use the arrows beside the world name to change arrangements while the loop runs. Try changing just the last star in each world.
 
 ## Write your first loop
 
-1. **Draw a hill.** Start low on the left, rise toward the middle, and come back down. Time moves left to right. Height sets pitch.
+1. **Draw a hill.** Start low on the left, rise toward the middle, and come back down. Crossing the shoreline ends the stroke. Start a fresh press to draw again.
 2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. New melodies hold up to 22 notes. Each star in a chord counts as one note, and up to three can share the same horizontal position.
 3. **Find a tempo.** Select the BPM number and move the slider between 48 and 144. At 80 BPM, the eight-beat loop lasts six seconds.
 4. **Keep a copy.** Copy a link or select the **download icon** before closing the tab. A stereo WAV captures the sound. A musical postcard keeps the message, world, notes, and tempo in an editable HTML file.
@@ -95,7 +97,8 @@ Focus the glass switch with **Tab**. Press **Space** or **Enter** to toggle it, 
 | --- | --- |
 | <kbd>Space</kbd> | Play or pause. An empty sky starts the sample melody. |
 | <kbd>1</kbd>–<kbd>9</kbd> | Add a note at the current playback position. |
-| <kbd>←</kbd> / <kbd>→</kbd> | Switch worlds without losing the pattern. |
+| Arrow keys on the focused sky | Move one step or one pitch. The sky announces the selected cell. |
+| Enter / Delete on the sky | Toggle or erase the selected star. Tab to the named world buttons to change arrangement. |
 | <kbd>Z</kbd> | Undo the last edit, including a whole drawing stroke. |
 | <kbd>Esc</kbd> | Close an open dialog. |
 
