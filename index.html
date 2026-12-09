@@ -384,7 +384,9 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 #openTint{height:42px;gap:6px;padding:0 7px;font-size:13px;color:var(--paper);text-shadow:0 1px 4px #001328}
 #openTint i{width:22px;height:22px;border-radius:50%;border:1px solid #fff9;box-shadow:inset 1px 2px 3px #fffb,0 1px 6px #001327;
  background:radial-gradient(ellipse at 33% 20%,#fff9,transparent 45%),linear-gradient(140deg,rgb(var(--gleam)),rgb(var(--tint)) 65%,#061326)}
-#instrument:not(.liquid) #openTint{display:none}
+#instrument:not(.liquid) #tintMenu .glassOnly{display:none}
+#instrument:not(.liquid) #tintMenu{background:#0e1b2d;box-shadow:0 8px 24px #0006}
+#instrument:not(.liquid) .intensityControl:has(#starDensity){margin:0;padding:0;border:0}
 .glassTools:has(#tintMenu:not([hidden])){z-index:3}
 header:has(#tintMenu:not([hidden])){z-index:3}
 #tintMenu{position:absolute;left:0;top:calc(100% + 6px);width:230px;max-width:calc(100vw - 32px);padding:16px;
@@ -406,8 +408,8 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 .intensityControl{margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid #ffffff2e}
 .intensityControl label,.intensityEnds{display:flex;justify-content:space-between;align-items:baseline}
 .intensityControl label{font-size:14px}
-#intensityValue{color:var(--paper);font-variant-numeric:tabular-nums}
-#glassIntensity{display:block;width:100%;height:28px;margin:1px 0 0;accent-color:rgb(var(--gleam));cursor:pointer}
+.intensityControl label span{color:var(--paper);font-variant-numeric:tabular-nums}
+.intensityControl input[type=range]{display:block;width:100%;height:28px;margin:1px 0 0;accent-color:rgb(var(--gleam));cursor:pointer}
 .intensityEnds{font-size:12px;color:#c7d7e2}
 
 @media(prefers-reduced-motion:reduce){
@@ -442,17 +444,22 @@ header:has(#tintMenu:not([hidden])){z-index:3}
       <span class="glassTrack" aria-hidden="true"><i class="glassLens"></i><i class="glassBeatRim"></i></span>
       <span>Liquid glass</span>
     </button>
-    <button id="openTint" aria-label="Adjust glass settings" aria-expanded="false" aria-controls="tintMenu" title="Glass settings"><i aria-hidden="true"></i><span>Adjust</span></button>
+    <button id="openTint" aria-label="Adjust appearance" aria-expanded="false" aria-controls="tintMenu" title="Adjust appearance"><i aria-hidden="true"></i><span>Adjust</span></button>
     <section id="tintMenu" aria-labelledby="tintTitle" hidden>
-      <h2 id="tintTitle">Glass settings</h2>
-      <div class="intensityControl">
+      <h2 id="tintTitle">Appearance</h2>
+      <div class="intensityControl glassOnly">
         <label for="glassIntensity">Intensity <span id="intensityValue" aria-hidden="true">50%</span></label>
         <input id="glassIntensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
         <div class="intensityEnds" aria-hidden="true"><span>Low</span><span>High</span></div>
       </div>
-      <button id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
-      <div id="tintPresets" role="group" aria-label="Tint colors"></div>
-      <label class="customTint">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
+      <div class="intensityControl">
+        <label for="starDensity">Star density <span id="densityValue" aria-hidden="true">50%</span></label>
+        <input id="starDensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
+        <div class="intensityEnds" aria-hidden="true"><span>Sparse</span><span>Packed</span></div>
+      </div>
+      <button class="glassOnly" id="worldTint" aria-pressed="true">Match world <span aria-hidden="true">✓</span></button>
+      <div class="glassOnly" id="tintPresets" role="group" aria-label="Tint colors"></div>
+      <label class="customTint glassOnly">Custom color <input id="customTint" type="color" value="#7dd5ff"></label>
     </section>
     </div>
     <nav>
@@ -588,10 +595,11 @@ const paintings=worlds.map(()=>{const pic=new Image();$('scene').append(pic);ret
 let portrait;
 let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop;
 let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,sceneAlpha=0,lastFrame=0;
-const stars=Array.from({length:220},()=>[Math.random(),Math.random()*.53,Math.random(),Math.random()*tau]);
+let starDensity = 50;
+const stars=Array.from({length:440},()=>[Math.random(),Math.random()*.53,Math.random(),Math.random()*tau]);
 // Keep a stable sky as the viewport changes. The low-discrepancy sequence
 // fills gaps between the larger, randomly placed twinkling stars.
-const starDust = Array.from({length:2400}, (_, i) => ({
+const starDust = Array.from({length:4800}, (_, i) => ({
  x: ((i + 1) * .754877666 + Math.random() * .014) % 1,
  y: ((i + 1) * .569840291 + Math.random() * .014) % 1,
  radius: .42 + Math.random() * .57
@@ -599,7 +607,8 @@ const starDust = Array.from({length:2400}, (_, i) => ({
 let starDustLayers = [];
 function layOutStarDust() {
  const height = H * Math.min(.53, horizon);
- const count = Math.min(starDust.length, Math.ceil(W * height / 795));
+ const baseline = Math.min(starDust.length / 2, Math.ceil(W * height / 795));
+ const count = Math.round(baseline * starDensity / 50);
  starDustLayers = [new Path2D(), new Path2D(), new Path2D()];
  for (let i = 0; i < count; i++) {
   const star = starDust[i];
@@ -756,7 +765,11 @@ function frame(ms){
   ctx.globalAlpha=.26+.17*i;
   ctx.fill(starDustLayers[i]);
  }
- for(const [x,y,a,phase] of stars)gleam(W*x,H*y,1+2.6*a,.4+.37*Math.sin(clock*(.6+a)+phase),'#d0ecff');
+ const twinkling = Math.round(stars.length * starDensity / 100);
+ for(let i=0;i<twinkling;i++){
+  const [x,y,a,phase]=stars[i];
+  gleam(W*x,H*y,1+2.6*a,.4+.37*Math.sin(clock*(.6+a)+phase),'#d0ecff');
+ }
  if(!reduced)for(const [x,y,r,p] of motes){
   let px=W*x+Math.sin(t*.3+p)*21,py=H*(.63+y*.21)-((t*r*6+p*36)%(H*.29));
   glow(px,py,4.5*r,.45+.42*Math.sin(t*r+p));gleam(px,py,1.6*r,.74);
@@ -1311,7 +1324,7 @@ function setupGlassFinish() {
   if (!menu.hidden) { closeMenu(); return }
   menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');
-  slider.focus();
+  (instrument.classList.contains('liquid') ? slider : densitySlider).focus();
  };
  document.addEventListener('pointerdown', event => {
   if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
@@ -1331,10 +1344,33 @@ function setupGlassFinish() {
  let intensity = 50;
  let edgeTimer = 0;
 
- function setIntensity(value) {
+ function percentage(value) {
   const parsed = Number(value);
-  intensity = value == null || String(value).trim() === '' || !Number.isFinite(parsed)
+  return value == null || String(value).trim() === '' || !Number.isFinite(parsed)
    ? 50 : clamp(Math.round(parsed), 0, 100);
+ }
+ const densitySlider = $('starDensity');
+ const densityKey = 'moonwake.sky.density.v1';
+ function setDensity(value) {
+  const density = percentage(value);
+  densitySlider.value = String(density);
+  densitySlider.setAttribute('aria-valuetext', density + '%');
+  $('densityValue').textContent = density + '%';
+  if (starDensity !== density) {
+   starDensity = density;
+   layOutStarDust();
+  }
+ }
+ let savedDensity;
+ try { savedDensity = localStorage.getItem(densityKey) } catch {}
+ setDensity(savedDensity);
+ densitySlider.oninput = () => setDensity(densitySlider.value);
+ densitySlider.onchange = () => {
+  setDensity(densitySlider.value);
+  try { localStorage.setItem(densityKey, String(starDensity)) } catch {}
+ };
+ function setIntensity(value) {
+  intensity = percentage(value);
   slider.value = String(intensity);
   const percent = intensity + '%';
   slider.setAttribute('aria-valuetext', percent);
@@ -1357,10 +1393,11 @@ function setupGlassFinish() {
  };
  window.addEventListener('storage', event => {
   if (event.key === intensityKey || event.key === null) setIntensity(event.newValue);
+  if (event.key === densityKey || event.key === null) setDensity(event.newValue);
  });
  function updateEdges() {
   frame = 0;
-  if (!instrument.classList.contains('liquid')) { closeMenu(); return }
+  if (!instrument.classList.contains('liquid')) return;
   const painting = paintings[world];
   if (!painting.complete || !painting.naturalWidth) return;
   const sceneRect = painting.getBoundingClientRect();

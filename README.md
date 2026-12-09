@@ -14,6 +14,8 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 [**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
+Select **Adjust → Star density** to change how full the sky feels. At 0% you see the painted sky, 50% gives the usual star field, and 100% doubles the added stars. Your browser remembers the setting across worlds.
+
 ## Liquid glass
 
 [![Liquid glass controls reflecting the moonlight in Lunar Bay](docs/showcase/liquid-glass.jpg)](https://abhranilp1998.github.io/moonwake-play/)
