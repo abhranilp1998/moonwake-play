@@ -79,7 +79,7 @@ The phrase **To the stars** became a melody through **Make a wish**, played here
 ## Write your first loop
 
 1. **Draw a hill.** Start low on the left, rise toward the middle, and come back down. Crossing the shoreline ends the stroke. Start a fresh press to draw again.
-2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. New melodies hold up to 22 notes. Each star in a chord counts as one note, and up to three can share the same horizontal position.
+2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. A wide score holds 64 notes when each time step has at least 28 CSS pixels and each pitch has at least 12. Compact layouts hold 22. The counter above the sky shows the current capacity. A draft with more than 22 notes keeps its larger editing capacity when narrowed. Resizing or opening a shared score preserves every note. Each star in a chord counts as one note, and up to three can share the same horizontal position.
 3. **Find a tempo.** Select the BPM number and move the slider between 48 and 144. At 80 BPM, the eight-beat loop lasts six seconds.
 4. **Keep a copy.** Copy a link or select the **download icon** before closing the tab. A stereo WAV captures the sound. A musical postcard keeps the message, world, notes, and tempo in an editable HTML file.
 

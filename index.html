@@ -488,6 +488,44 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 #exchangeTools{max-width:calc(100% - 2 * var(--pad));flex-wrap:wrap;justify-content:flex-end}
 #exchangeTools button{min-height:32px;font-size:13px;padding:5px 12px}
 #partLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#intro{transition:opacity .35s ease}
+
+/* A quiet score in front of the painting. Its bounds also drive pointer input. */
+#scorePlane{position:absolute;pointer-events:none;color:#fff1cc;border-bottom:1px solid #e7e6d84d;
+ background-image:radial-gradient(circle,#dce9f557 .85px,transparent 1.15px),
+ linear-gradient(180deg,#06122838,#07182730 70%,#05152344);
+ background-size:calc(100% / 32) calc(100% / 13),100% 100%}
+.beatMarks{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr)}
+.beatMarks span{position:relative;border-inline-start:1px solid #e2ece022;
+ font:600 11px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ padding:7px 0 0 7px;text-shadow:0 1px 3px #061225,0 0 6px #061225}
+.beatMarks span::before{content:"";position:absolute;left:-1px;top:0;width:8px;height:1px;background:#fff2cc91}
+.beatMarks span:last-child{border-inline-end:1px solid #e2ece022}
+#scoreCount{position:absolute;bottom:calc(100% + 5px);right:0;
+ font:500 11px/1.2 system-ui,sans-serif;letter-spacing:.03em;color:#fff1d9;text-shadow:0 1px 4px #010713,0 0 8px #010713}
+#instrument[data-exchange=listen] #scorePlane{display:none}
+@media(min-width:960px) and (min-height:550px){
+ #intro{left:var(--pad);bottom:calc(var(--foot) + 98px);transform:none;text-align:left;max-width:min(48vw,660px)}
+ #intro .ornament{display:none}
+ #intro h1{font-size:clamp(34px,3.4vw,58px);line-height:1.04;margin:0 0 8px}
+ #intro p{font-size:clamp(13px,.96vw,16px);letter-spacing:.012em}
+ #intro.gone{transform:translateY(5px)}
+}
+@media(max-width:620px),(max-height:480px){
+ .beatMarks span{font-size:9px;padding:4px 0 0 4px}
+ .beatMarks span:nth-child(even){color:transparent;text-shadow:none}
+ #scorePlane{background-image:linear-gradient(180deg,#07112330,transparent 45%,#07112327);background-size:100% 100%}
+ #scoreCount{font-size:10px;bottom:calc(100% + 2px)}
+}
+@media(forced-colors:active){
+ #scorePlane,.beatMarks span{border-color:CanvasText}
+ #scoreCount,.beatMarks span{color:CanvasText;text-shadow:none}
+}
+
+.beatMarks span.sounding{border-inline-start-color:#ffe9a580;color:#fff9ea;
+ background:linear-gradient(180deg,#ffdc8210,transparent 70%)}
+.beatMarks span.sounding::before{width:min(24px,80%);background:#fff4d5}
 </style>
 </head>
 <body>
@@ -495,7 +533,11 @@ header:has(#tintMenu:not([hidden])){z-index:3}
   <div id="scene" aria-hidden="true"></div>
   <canvas id="water" aria-hidden="true"></canvas>
   <div id="shade"></div>
-  <canvas id="sky" role="application" aria-label="Musical sky" aria-describedby="skyInstructions cellStatus" tabindex="0"></canvas>
+  <div id="scorePlane">
+    <div class="beatMarks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+    <span id="scoreCount"></span>
+  </div>
+  <canvas id="sky" role="application" aria-label="Musical sky" aria-describedby="skyInstructions scoreCount cellStatus" tabindex="0"></canvas>
   <header>
     <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M37 26A16 16 0 0 1 14 5.5 17 17 0 0 0 8.3 30M7 32q8-3 17 0t17 0M11 37q5-2 13 0t13 0M18 42q4-1.5 11 0"/><path d="M29 4Q30 14 38 15Q30 16 29 26Q28 16 20 15Q28 14 29 4Z" fill="currentColor" stroke="none"/><path d="M40 6v6m-3-3h6"/></svg>Moonwake</div>
     <div class="glassTools">
@@ -563,7 +605,7 @@ header:has(#tintMenu:not([hidden])){z-index:3}
   <div id="intro">
     <div class="ornament"><i></i><svg viewBox="0 0 64 22"><path fill="currentColor" d="M32 0Q33 10 41 11Q33 12 32 22Q31 12 23 11Q31 10 32 0 M11 6L15 11L11 16L7 11Z M53 6L57 11L53 16L49 11Z"/></svg><i></i></div>
     <h1>Draw music in the <em>sky</em></h1>
-    <p>Draw above the shoreline. Higher stars sing higher. Play goes left to right.</p>
+    <p>Draw above the shoreline. Go higher for pitch, right for time.</p>
   </div>
   <div id="caption"></div>
   <div id="dedicationReveal" dir="auto" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -598,9 +640,9 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 const pristine=null;
 // All sound, including the stereo reverb, is synthesized locally.
 const worlds=[
- {name:'Lunar Bay',starGlow:'#7dd5ff',file:'art/lunar-bay.webp',tall:'art/lunar-bay-tall.webp',tallHorizon:0.612,timbre:'Glass piano',cue:'Even piano and a soft bass',base:50,scale:[0,2,4,7,9],horizon:.62,color:'#ffdfa0'},
- {name:'Rosewater',starGlow:'#ffbbd5',file:'art/rosewater.webp',tall:'art/rosewater-tall.webp',tallHorizon:0.605,timbre:'Silk harp',cue:'Harp chords ripple upward',base:48,scale:[0,3,5,7,10],horizon:.645,color:'#ffd0bb'},
- {name:'Evergreen',starGlow:'#89f8d2',file:'art/evergreen.webp',tall:'art/evergreen-tall.webp',tallHorizon:0.605,timbre:'Temple bells',cue:'Bells ring into the gaps',base:53,scale:[0,2,5,7,9],horizon:.595,color:'#ffe2a6'}
+ {name:'Lunar Bay',starGlow:'#7dd5ff',file:'art/lunar-bay.webp',tall:'art/lunar-bay-tall.webp',tallAspect:911/1727,tallHorizon:0.612,timbre:'Glass piano',cue:'Even piano and a soft bass',base:50,scale:[0,2,4,7,9],horizon:.62,color:'#ffdfa0'},
+ {name:'Rosewater',starGlow:'#ffbbd5',file:'art/rosewater.webp',tall:'art/rosewater-tall.webp',tallAspect:916/1717,tallHorizon:0.605,timbre:'Silk harp',cue:'Harp chords ripple upward',base:48,scale:[0,3,5,7,10],horizon:.645,color:'#ffd0bb'},
+ {name:'Evergreen',starGlow:'#89f8d2',file:'art/evergreen.webp',tall:'art/evergreen-tall.webp',tallAspect:910/1727,tallHorizon:0.605,timbre:'Temple bells',cue:'Bells ring into the gaps',base:53,scale:[0,2,5,7,9],horizon:.595,color:'#ffe2a6'}
 ];
 const freq=m=>440*Math.pow(2,(m-69)/12);
 const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);return n};
@@ -761,7 +803,9 @@ let reduced=motionPreference.matches;
 const sky=$('sky'),ctx=sky.getContext('2d'),water=$('water');
 const paintings=worlds.map(()=>{const pic=new Image();pic.alt='';$('scene').append(pic);return pic});
 let portrait;
-let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop;
+let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop,srcY;
+let layoutNoteLimit=22,wideDraft=false;
+const noteLimit=()=>wideDraft?64:layoutNoteLimit;
 let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,sceneAlpha=0,lastFrame=0;
 let starDensity = 50, starPulseStrength = 1;
 let customStarGlow = null, starGlowColor;
@@ -794,8 +838,9 @@ function layOutStarDust() {
 }
 const motes=Array.from({length:65},()=>[Math.random(),Math.random(),.3+Math.random(),Math.random()*tau]);
 function refraction(){
+ if(reduced)return null;
  const gl=water.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'low-power'});
- if(!gl||reduced)return null;
+ if(!gl)return null;
  const program=gl.createProgram();
  function add(kind,source){
   const shader=gl.createShader(kind);gl.shaderSource(shader,source);gl.compileShader(shader);
@@ -805,7 +850,7 @@ function refraction(){
  add(gl.VERTEX_SHADER,`attribute vec2 point; varying vec2 uv;
  void main(){uv=vec2(point.x*.5+.5,.5-point.y*.5);gl_Position=vec4(point,0.,1.);}`);
  add(gl.FRAGMENT_SHADER,`precision highp float; varying vec2 uv;
- uniform float t,h,ratio,fade;uniform vec2 scale;uniform sampler2D pic;uniform vec3 rings[8];
+ uniform float t,h,ratio,fade;uniform vec2 scale;uniform float cropY;uniform sampler2D pic;uniform vec3 rings[8];
  void main(){
   float z=(uv.y-h)/(1.-h);
   vec2 v=vec2(uv.x*ratio,uv.y);
@@ -820,7 +865,7 @@ function refraction(){
     d+=p/(len+.0001)*amp*.012*sin(phase*196.);
     shine+=amp*(.4+.6*cos(phase*196.));
   }
-  vec2 sampleAt=(uv-.5+d)*scale+.5;
+  vec2 sampleAt=(uv+d)*scale+vec2((1.-scale.x)*.5,cropY);
   vec3 c=texture2D(pic,sampleAt).rgb;
   c+=vec3(.55,.78,.9)*shine*.38;
   gl_FragColor=vec4(c,fade*smoothstep(.012,.072,z));
@@ -832,20 +877,24 @@ function refraction(){
  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
  for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
- const loc=k=>gl.getUniformLocation(program,k),u=['t','h','ratio','fade','scale','rings[0]'].map(loc);
+ const loc=k=>gl.getUniformLocation(program,k),u=['t','h','ratio','fade','scale','rings[0]','cropY'].map(loc);
  gl.enable(gl.SCISSOR_TEST);
- let active=false;
+ let active=false,lastDraw=-Infinity;
+ const ringData=new Float32Array(24);
  return {
   load(pic){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,pic);active=true}catch{active=false;water.style.opacity='0'}},
   frame(t){
-   if(!active)return;
+   if(!active || t-lastDraw<(playing ? 1/30 : 1/15))return;
+   lastDraw=t;
    gl.viewport(0,0,water.width,water.height);
    gl.scissor(0,0,water.width,water.height);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.scissor(0,0,water.width,Math.ceil(water.height*(1-horizon)));
-   let data=new Float32Array(24).fill(-1);
-   ripples.slice(-8).forEach((r,i)=>data.set([r.x/W,r.y/H,t-r.t],3*i));
+   ringData.fill(-1);
+   for(let i=Math.max(0,ripples.length-8),j=0;i<ripples.length;i++){
+    const r=ripples[i];ringData[j++]=r.x/W;ringData[j++]=r.y/H;ringData[j++]=t-r.t;
+   }
    gl.uniform1f(u[0],t%3600);gl.uniform1f(u[1],horizon);gl.uniform1f(u[2],W/H);gl.uniform1f(u[3],clamp((t-sceneAlpha)*2.5,0,1));
-   gl.uniform2f(u[4],srcScale,srcTop);gl.uniform3fv(u[5],data);
+   gl.uniform2f(u[4],srcScale,srcTop);gl.uniform3fv(u[5],ringData);gl.uniform1f(u[6],srcY);
    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
  };
@@ -857,37 +906,48 @@ motionPreference.addEventListener('change',e=>{
  loadWater();
 });
 function resize(){
- W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);D=Math.min(devicePixelRatio,2);
+ W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
+ // Bound fill cost on large Retina displays; score positions stay in CSS pixels.
+ D=Math.min(devicePixelRatio,2,Math.sqrt(6000000/(W*H)));
  // Assigning even the same dimensions discards a canvas's backing store.
  if(sky.width!==Math.floor(W*D))sky.width=Math.floor(W*D);
  if(sky.height!==Math.floor(H*D))sky.height=Math.floor(H*D);
  ctx.setTransform(D,0,0,D,0,0);
- const resolution=Math.min(D,1700/W,1100/H);
+ const resolution=Math.min(D,1280/W,900/H);
  if(water.width!==Math.floor(W*resolution))water.width=Math.floor(W*resolution);
  if(water.height!==Math.floor(H*resolution))water.height=Math.floor(H*resolution);
  margin=Math.min(W*.05,78);
- const tall=W/H<.89;
+ const tall=W/H<.96;
  const painting=paintings[world],source=tall?worlds[world].tall:worlds[world].file;
  portrait=tall;
  if(painting.getAttribute('src')!==source){
   painting.src=source;
   loadWater();
  }
- const aspect=W/H/(tall?.529:1672/941);
- srcScale=tall?clamp(aspect,world===1?.97:.8,1):Math.min(1,aspect);
- srcTop=clamp(1/aspect,tall?.761:.925,1);
- if(!tall&&world===1)srcScale=Math.max(srcScale,.79);
+ // Use one aspect-preserving crop for the painting, preview, shader and input.
+ const artAspect=tall?worlds[world].tallAspect:1672/941;
+ const aspect=W/H/artAspect;
+ srcScale=Math.min(1,aspect);srcTop=Math.min(1,1/aspect);
+ const shore=tall?worlds[world].tallHorizon:worlds[world].horizon;
+ srcY=clamp(shore-(tall ? .60 : .64)*srcTop,0,1-srcTop);
+ horizon=(shore-srcY)/srcTop;
  const scene=$('scene');
  scene.classList.toggle('portrait',tall);
  scene.style.backgroundSize=100/srcScale+'% '+100/srcTop+'%';
- for(const img of paintings){
-  img.style.cssText='width:'+100/srcScale+'%;height:'+100/srcTop+'%;left:'+(50-50/srcScale)+'%;top:'+(50-50/srcTop)+'%;object-fit:fill';
- }
- horizon=.5+((tall?worlds[world].tallHorizon:worlds[world].horizon)-.5)/srcTop;
- // The painted shore moves with the world and its crop. Keep the score above it.
+ scene.style.backgroundPosition='50% '+(srcTop<1?100*srcY/(1-srcTop):50)+'%';
+ painting.style.cssText='width:'+100/srcScale+'%;height:'+100/srcTop+'%;left:'+(50-50/srcScale)+'%;top:'+(-100*srcY/srcTop)+'%';
+ const plane=$('scorePlane');
+ const headerBottom=Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+  $('liquidGlass').getBoundingClientRect().bottom,$('exchangeTools').getBoundingClientRect().bottom);
+ topEdge=headerBottom+(H<480?16:27);
  bottomEdge=Math.min(H*horizon-10,document.querySelector('footer').getBoundingClientRect().top-6);
- topEdge=Math.max(Math.min(H*.165,130),document.querySelector('header').getBoundingClientRect().bottom+8,
-  $('liquidGlass').getBoundingClientRect().bottom+8,$('exchangeTools').getBoundingClientRect().bottom+8);
+ plane.style.left=margin+'px';plane.style.right=margin+'px';plane.style.top=topEdge+'px';
+ plane.style.height=Math.max(0,bottomEdge-topEdge)+'px';
+ plane.hidden=bottomEdge-topEdge<32;
+ layoutNoteLimit=W-2*margin>=32*28 && bottomEdge-topEdge>=13*12?64:22;
+ updateScoreCount();
+ playheadInk=ctx.createLinearGradient(0,topEdge,0,Math.max(topEdge+1,bottomEdge));
+ playheadInk.addColorStop(0,'#fff2d760');playheadInk.addColorStop(.8,'#ffe7b3a8');playheadInk.addColorStop(1,'#ffe7b338');
  hover=null;
  if(gesture)endStroke();
  layOutStarDust();
@@ -1017,9 +1077,17 @@ function dedicationSkywriting(text){
  }
 }
 const noteBrightness=new Float32Array(32*13);
+const beatMarks=document.querySelector('.beatMarks').children;
+let markedBeat=-1,playheadInk;
+function markBeat(beat){
+ if(beat===markedBeat)return;
+ if(markedBeat>=0)beatMarks[markedBeat].classList.remove('sounding');
+ if(beat>=0)beatMarks[beat].classList.add('sounding');
+ markedBeat=beat;
+}
 function frame(ms){
  requestAnimationFrame(frame);
- if(ms-lastFrame<(reduced?55:15))return;lastFrame=ms;
+ if(ms-lastFrame<(reduced?55:playing||gesture?15:32))return;lastFrame=ms;
  if(palmFlight && (ms-palmFlight.start>=950 || beatMotion.matches))palmFlight=null;
  const t=ms/1000,clock=reduced?0:t;
  const starPulse=syncLights(t)*starPulseStrength;
@@ -1078,11 +1146,10 @@ function frame(ms){
  const noteLine=answering?'#94dfff':'#fff2c7';
  const ordered=notes.slice().sort((a,b)=>a.s-b.s||a.p-b.p);
  const active=playing?position():-1;
+ markBeat(active>=0 && !isListening()?Math.floor(active/4):-1);
  if(playing&&ordered.length){
   const x=margin+(W-2*margin)*(active+.5)/32;
-  const g=ctx.createLinearGradient(0,topEdge*.52,0,H*.76);
-  for(const [p,a] of [[0,0],[.33,.3],[.82,.55],[1,0]])g.addColorStop(p,'rgba(255,231,179,'+a+')');
-  ctx.globalAlpha=1;ctx.fillStyle=g;ctx.fillRect(x,topEdge*.52,1.15,H*.76);
+  ctx.globalAlpha=1;ctx.fillStyle=playheadInk;ctx.fillRect(x,topEdge,1.15,Math.max(0,bottomEdge-topEdge));
   glow(x,H*horizon,34,.6);gleam(x,H*horizon,8,1);
  }
  ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeStyle=noteLine;ctx.shadowColor='#331b00';ctx.shadowBlur=4;
@@ -1111,15 +1178,6 @@ function frame(ms){
   if(a&&!reduced){ctx.strokeStyle=noteLine;ctx.globalAlpha=a;ctx.beginPath();ctx.arc(x,y,8+24*(1-a),0,tau);ctx.stroke()}
  }
  const selected=hover || (sky.matches(':focus-visible')?cursor:null);
- if(!isListening() && bottomEdge>topEdge && (selected||gesture||!notes.length)){
-  ctx.strokeStyle=worlds[world].starGlow;ctx.globalAlpha=.34;ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(margin,bottomEdge);ctx.lineTo(W-margin,bottomEdge);
-  for(const [x,dir] of [[margin,1],[W-margin,-1]]){
-   ctx.moveTo(x+dir*10,topEdge);ctx.lineTo(x,topEdge);ctx.lineTo(x,topEdge+8);
-  }
-  for(let i=0;i<=8;i++){const x=margin+(W-2*margin)*i/8;ctx.moveTo(x,bottomEdge);ctx.lineTo(x,bottomEdge-4)}
-  ctx.stroke();
- }
  if(selected && !isListening() && bottomEdge>topEdge){
   const [x,y]=pos(selected);
   ctx.strokeStyle=noteCore;ctx.globalAlpha=.85;ctx.lineWidth=1;ctx.strokeRect(x-8,y-8,16,16);glow(x,y,19,.6,noteLight);gleam(x,y,8,.96,noteCore);
@@ -1141,9 +1199,6 @@ function frame(ms){
  }
  ctx.globalAlpha=1;
 }
-
-// Authoring limit. The link decoder keeps its original 96-note capacity.
-const maxNewNotes=22;
 
 // These recipes are part of the link format. Keep them stable for old links.
 function compose(word){
@@ -1930,6 +1985,7 @@ function findPalmLines(pixels, size) {
 // Walk each crease by distance. Longer curves get a longer phrase; height
 // selects pitch. The exact same sampled points light up during playback.
 function palmScore(lines) {
+ const noteBudget=22; // Keep the same palm phrase across screen sizes.
  const curves=lines.filter(line=>line.length>=2).map(line=>{
   const distances=[0];
   for(let i=1;i<line.length;i++) distances.push(distances[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
@@ -1942,7 +1998,7 @@ function palmScore(lines) {
   const start=Math.round(32*traveled/total);
   traveled+=length;
   const span=Math.round(32*traveled/total)-start;
-  const budget=Math.round((start+span)*maxNewNotes/32)-Math.round(start*maxNewNotes/32);
+  const budget=Math.round((start+span)*noteBudget/32)-Math.round(start*noteBudget/32);
   const count=Math.min(budget,span,Math.max(3,Math.min(9,Math.round(length*11))));
   let j=1;
   for(let i=0;i<count;i++){
@@ -2256,7 +2312,7 @@ function announce(s){
  notice=setTimeout(()=>$('toast').classList.remove('show'),2050);
 }
 function loadScore(song){
- world=song.world;bpm=song.bpm;notes=song.notes.slice();wish=song.wish||'';
+ world=song.world;bpm=song.bpm;notes=song.notes.slice();wideDraft=notes.length>22;wish=song.wish||'';
  setDedication(song.dedication,!!song.dedication);
  lights=[];dust=[];hover=null;gesture=null;sky.style.cursor='default';
 }
@@ -2299,8 +2355,15 @@ function refreshExchange(){
  const instructions=listen?'Listen mode. Space plays or pauses. Choose Edit a copy to draw.':'Arrow keys select time and pitch. Enter adds or erases a star. Delete erases. Space plays or pauses.';
  if($('skyInstructions').textContent!==instructions)$('skyInstructions').textContent=instructions;
 }
+function updateScoreCount(){
+ if(notes.length>22)wideDraft=true;
+ if(!notes.length)wideDraft=false;
+ const limit=noteLimit();
+ const count=isListening()||notes.length>limit?notes.length+' notes':notes.length+' / '+limit+' notes';
+ if($('scoreCount').textContent!==count)$('scoreCount').textContent=count;
+}
 function refresh(){
- refreshExchange();
+ refreshExchange();updateScoreCount();
  $('instrument').dataset.world=world;
  const headline=replyingTo?'Draw your <em>reply</em>':'Draw music in the <em>sky</em>';
  if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
@@ -2313,12 +2376,13 @@ function refresh(){
  $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length?'Play':'Play a sample');
  $('undo').disabled=isListening()||!undoStack.length;$('clear').disabled=isListening()||!notes.length;
  if(document.activeElement===sky)describeCell();
+ else if($('cellStatus').textContent)$('cellStatus').textContent='';
  $('worldName').textContent=worlds[world].name;
  Array.from($('worldDots').children).forEach((dot,i)=>dot.classList.toggle('on',i===world));
  $('bpm').textContent=bpm;
 }
 function remember(){
- undoStack.push({notes:notes.slice(),wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
+ undoStack.push({notes:notes.slice(),wideDraft,wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
 }
 function audio(){
  if(!engine || engine.c.state==='closed'){
@@ -2529,7 +2593,7 @@ function changeWorld(i){
 }
 function replace(list,title=''){
  if(isListening())return;
- remember();setDedication();notes=list.slice(0,maxNewNotes);wish=title;held=0;cardReady=false;dust=[];lights=[];
+ remember();setDedication();wideDraft=false;notes=list.slice(0,layoutNoteLimit);wish=title;held=0;cardReady=false;dust=[];lights=[];
  if(notes.length)begin();else {pause();held=0}
  refresh();
 }
@@ -2543,7 +2607,7 @@ function toggle(){
 function undo(){
  if(isListening())return;
  if(!undoStack.length)return;
- const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wish=last.wish;dust=[];cardReady=false;
+ const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wideDraft=last.wideDraft;wish=last.wish;dust=[];cardReady=false;
  if(!notes.length){pause();held=0}else begin(playing?position():0);refresh();
 }
 function locate(e){
@@ -2593,10 +2657,11 @@ function put(n,hear=true){
  if(gesture?.erase)return eraseCell(n);
  const column=notes.filter(q=>q.s===n.s);
  if(column.some(q=>q.p===n.p))return;
- if(notes.length>=maxNewNotes){
+ const limit=noteLimit();
+ if(notes.length>=limit){
   if(!gesture?.limitShown){
-   const needed=notes.length-maxNewNotes+1;
-   announce('New melodies hold '+maxNewNotes+' notes. Remove '+(needed===1?'one star':needed+' stars')+' to add another.');
+   const needed=notes.length-limit+1;
+   announce('This sky holds '+limit+' notes. Remove '+(needed===1?'one star':needed+' stars')+' to add another.');
   }
   if(gesture)gesture.limitShown=true;
   return;
@@ -2649,7 +2714,10 @@ sky.onpointermove=e=>{
  if(gesture.id!==e.pointerId)return;
  let changed=false;
  for(const sample of e.getCoalescedEvents?.()??[])if(drawTo(sample))changed=true;
- if(drawTo(e)||changed)refresh();
+ if(drawTo(e)||changed){
+  updateScoreCount();
+  if(document.activeElement===sky)describeCell();
+ }
 };
 function finishStroke(e){
  if(gesture?.id!==e.pointerId)return;
@@ -2697,7 +2765,7 @@ $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exi
 document.onfullscreenchange=()=>{setButtonIcon($('full'),document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
 function walkthrough(step=0,fromShare=false){
  const steps=[
-  ['Draw a melody','Draw above the shoreline to add up to 22 notes. The lake reflects the sound. A stroke ends when it leaves the sky. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Drag from a star to extend the melody. Shift-drag from a star to erase a run. Undo takes back a stroke.'],
+  ['Draw a melody','Draw above the shoreline. The eight numbered divisions are beats. This layout holds '+noteLimit()+' notes. The lake reflects the sound. A stroke ends when it leaves the sky. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Drag from a star to extend the melody. Shift-drag from a star to erase a run. Undo takes back a stroke.'],
   ['Listen to your sky','Time runs left to right over eight beats. Gaps leave rests and each instrument sets how long a note rings. Press Play to hear the loop. Use the world arrows to hear the same shape as even piano, rolling harp or spacious bells and BPM to change the tempo. Open Make a wish to turn words into music, or choose Play your palm to play the lines on your hand.'],
   ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds. A friend can also choose Reply with a melody to draw an answer and send both parts back.'],
   ['Make it yours','Under Adjust, Lake reflections sends notes into reverb and a tempo-synced echo. Tab to the sky and use arrows to select time and pitch, Enter to toggle a star, Delete to erase, Space to play and Z to undo. Shared melodies open in Listen. Choose Edit a copy to change one.']
