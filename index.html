@@ -448,6 +448,21 @@ header:has(#tintMenu:not([hidden])){z-index:3}
  @keyframes dedication-caption{0%,75%{opacity:0}100%{opacity:1}}
 }
 @media(max-height:501px){#dedicationReveal{bottom:80px}}
+
+#exchangeTools{position:absolute;right:var(--pad);top:calc(env(safe-area-inset-top) + clamp(22px,4.3vh,56px) + 50px);display:flex;align-items:center;gap:9px}
+#replyAction{height:34px;padding:0 12px;font-size:13px;color:var(--paper)}
+#partLabel:not(:empty){font-size:13px;color:#fff5df;text-shadow:0 1px 4px #051224}
+#partLabel:not(:empty)::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#ffcf78}
+#partLabel.answering::before{background:#9ce3ff}
+#instrument[data-exchange=listen] :is(#wish,#board,#undo,#clear,#random,.dock>i,#prev,#next){display:none}
+#instrument[data-exchange=listen] :is(#world,#tempo):disabled{opacity:1}
+#instrument[data-exchange=listen] #sky{cursor:default}
+@media(max-width:850px){
+ #exchangeTools{top:calc(env(safe-area-inset-top) + clamp(22px,4.3vh,56px) + 92px)}
+}
+@media(max-height:500px){
+ #exchangeTools{top:calc(env(safe-area-inset-top) + 60px)}
+}
 </style>
 </head>
 <body>
@@ -507,6 +522,10 @@ header:has(#tintMenu:not([hidden])){z-index:3}
       <button id="full" aria-label="Full screen" data-icon="full"></button>
     </nav>
   </header>
+  <div id="exchangeTools" hidden>
+    <span id="partLabel" role="status"></span>
+    <button id="replyAction" class="pill">Reply with a melody</button>
+  </div>
   <div id="intro">
     <div class="ornament"><i></i><svg viewBox="0 0 64 22"><path fill="currentColor" d="M32 0Q33 10 41 11Q33 12 32 22Q31 12 23 11Q31 10 32 0 M11 6L15 11L11 16L7 11Z M53 6L57 11L53 16L49 11Z"/></svg><i></i></div>
     <h1>Draw music in the <em>sky</em></h1>
@@ -727,7 +746,7 @@ function resize(){
  const resolution=Math.min(D,1700/W,1100/H);water.width=W*resolution;water.height=H*resolution;
  margin=Math.min(W*.05,78);bottomEdge=H*.68;
  // Keep high notes reachable when the switch wraps under the wordmark.
- topEdge=Math.max(Math.min(H*.165,130),$('liquidGlass').getBoundingClientRect().bottom+10);
+ topEdge=Math.max(Math.min(H*.165,130),$('liquidGlass').getBoundingClientRect().bottom+10,$('exchangeTools').getBoundingClientRect().bottom+6);
  const tall=W/H<.89;
  if(portrait!==tall){
   portrait=tall;
@@ -892,6 +911,10 @@ function frame(ms){
   const f=(t-s.t)/s.l;gleam(s.x+f*s.vx,s.y+f*s.vy+f*f*24,3-2*f,1-f);
  }
  ctx.globalCompositeOperation='source-over';
+ const answering=!!replyingTo || !!pair && partIndex===1;
+ const noteLight=answering?'132,218,255':'255,203,111';
+ const noteCore=answering?'#9ce3ff':'#fff9dc';
+ const noteLine=answering?'#94dfff':'#fff2c7';
  const ordered=notes.slice().sort((a,b)=>a.s-b.s||a.p-b.p);
  const active=playing?position():-1;
  if(playing&&ordered.length){
@@ -901,7 +924,7 @@ function frame(ms){
   ctx.globalAlpha=1;ctx.fillStyle=g;ctx.fillRect(x,topEdge*.52,1.15,H*.76);
   glow(x,H*horizon,34,.6);gleam(x,H*horizon,8,1);
  }
- ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeStyle='#fff2c7';ctx.shadowColor='#331b00';ctx.shadowBlur=4;
+ ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeStyle=noteLine;ctx.shadowColor='#331b00';ctx.shadowBlur=4;
  ctx.beginPath();
  ordered.forEach((n,i)=>{const [x,y]=pos(n);if(!i||n.s-ordered[i-1].s>8)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();
  ctx.shadowBlur=0;
@@ -909,11 +932,11 @@ function frame(ms){
   const [x,y]=pos(n);let a=0;
   for(const l of lights)if(l.p===n.p&&l.s===n.s)a=Math.max(a,Math.max(0,1-(t-l.t)*1.32));
   ctx.globalAlpha=1;ctx.fillStyle='#162139a8';ctx.beginPath();ctx.arc(x,y,5.6+3*a,0,tau);ctx.fill();
-  glow(x,y,20+28*a,.73);gleam(x,y,10+a*9,.99,'#fff9dc');
-  if(a){ctx.strokeStyle='#fff1cf';ctx.globalAlpha=a;ctx.beginPath();ctx.arc(x,y,8+24*(1-a),0,tau);ctx.stroke()}
+  glow(x,y,20+28*a,.73,noteLight);gleam(x,y,10+a*9,.99,noteCore);
+  if(a){ctx.strokeStyle=noteLine;ctx.globalAlpha=a;ctx.beginPath();ctx.arc(x,y,8+24*(1-a),0,tau);ctx.stroke()}
  }
  if(hover&&!reduced){
-  const [x,y]=pos(hover);glow(x,y,19,.6);gleam(x,y,8,.96);
+  const [x,y]=pos(hover);glow(x,y,19,.6,noteLight);gleam(x,y,8,.96,noteCore);
  }
  if(dust.length){
   const age=t-letterTime;
@@ -1030,7 +1053,18 @@ const melodyLinks = (() => {
     return validate({world,bpm,notes,wish,dedication});
   }
 
+  function createPair(original,reply){
+    const first=new URL(create(original)), second=new URL(create(reply));
+    first.hash='p'+first.hash.slice(1)+'.'+second.hash.slice(1);
+    return first.href;
+  }
   function read(hash) {
+    if(hash.startsWith('#p')){
+      if(hash.length>1061)invalid();
+      const tokens=hash.slice(2).split('.');
+      if(tokens.length!==2 || tokens.some(token=>!/^([sd])[A-Za-z0-9_-]+$/.test(token)))invalid();
+      return {parts:tokens.map(token=>read('#'+token))};
+    }
     const dedicated=hash.startsWith('#d'), short=dedicated || hash.startsWith('#s');
     if (!short && !hash.startsWith('#m=')) return null;
     const token=hash.slice(short?2:3);
@@ -1045,7 +1079,7 @@ const melodyLinks = (() => {
     const wish=new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(4+2*count));
     return validate({world,bpm,notes,wish});
   }
-  return {create,read,base};
+  return {create,createPair,read,base};
 })();
 
 // The key proves ownership to the board. Never put it in links or exported scores.
@@ -1121,6 +1155,7 @@ function submitMelody(){
 
 function playEntry(song,keepOpen=false){
  remember();undoStack.at(-1).fromBoard=true;pause();if(!keepOpen)panel.close();
+ pair=null;pairFinished=false;replyingTo=null;received={...song,wish:''};
  setDedication();world=song.world;bpm=song.bpm;wish='';notes=song.notes.slice();
  held=0;cardReady=false;dust=[];lights=[];hover=null;
  paintScene();begin();shower(3);
@@ -1261,6 +1296,8 @@ function showEntry(entry,tab='top',heading='Listen & vote'){
  const actions=play.parentElement;
  const vote=voteButton(entry,$('voteStatus'));
  actions.append(vote);
+ const reply=document.createElement('button');reply.className='pill';reply.textContent='Reply with a melody';
+ reply.onclick=()=>startReply({...entry.song,wish:''});$('backBoard').before(reply);
  const text=entry.title+' by '+artist+' · Listen and vote on Moonwake';
  $('melodyURL').value=url;
  $('melodyURL').setAttribute('aria-label','Leaderboard entry link');
@@ -1675,8 +1712,13 @@ function setupGlass(){
 setupGlass();
 
 let notice;
-const seed=linkedScore()??embeddedScore;
-let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes??[],wish=seed?.wish??'';
+// A return link carries two standalone scores. Keep the incoming score immutable
+// while the recipient draws, including when they edit the incoming melody first.
+const incomingCard=linkedScore()??embeddedScore;
+let pair=incomingCard?.parts??null, partIndex=0, pairStart=0, pairFinished=false;
+let received=pair?null:incomingCard, replyingTo=null;
+const seed=pair?.[0]??received;
+let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes.slice()??[],wish=seed?.wish??'';
 let dedication={text:seed?.dedication || '', sealed:!!seed?.dedication};
 function setDedication(text='',sealed=false){
  dedication={text,sealed};
@@ -1695,13 +1737,43 @@ function announce(s){
  clearTimeout(notice);$('toast').textContent=s;$('toast').classList.add('show');
  notice=setTimeout(()=>$('toast').classList.remove('show'),2050);
 }
+function loadScore(song){
+ world=song.world;bpm=song.bpm;notes=song.notes.slice();wish=song.wish||'';
+ setDedication(song.dedication,!!song.dedication);
+ lights=[];dust=[];hover=null;gesture=null;
+}
+function startReply(original){
+ pause();if(panel.open)panel.close();
+ replyingTo=original;pair=null;received=null;pairFinished=false;partIndex=0;
+ loadScore({world:original.world,bpm:original.bpm,notes:[]});
+ held=0;undoStack=[];cardReady=false;
+ refresh();paintScene();sky.focus();
+}
+$('replyAction').onclick=()=>startReply(pair?pair[1]:received);
+function refreshExchange(){
+ const mode=pair?'listen':replyingTo?'draw':received?'received':'';
+ $('instrument').dataset.exchange=mode;
+ $('partLabel').classList.toggle('answering',!!replyingTo || !!pair && partIndex===1);
+ $('exchangeTools').hidden=!mode;
+ $('replyAction').hidden=!!replyingTo;
+ $('replyAction').textContent=pair?'Reply to the second melody':'Reply with a melody';
+ $('partLabel').textContent=pair?(partIndex?'2 of 2 · Reply':'1 of 2 · Original'):replyingTo?'Your reply':'';
+ $('share').querySelector('span').textContent=replyingTo?'Send reply':'Share';
+ $('share').setAttribute('aria-label',replyingTo?'Send reply':pair?'Share both melodies':'Share melody');
+ $('save').setAttribute('aria-label',pair?'Save both melodies as a postcard':'Save loop');
+ $('save').title=pair?'Save both melodies as a postcard':'Save loop';
+ $('world').disabled=$('tempo').disabled=!!pair;
+}
 function refresh(){
+ refreshExchange();
  $('instrument').dataset.world=world;
+ const headline=replyingTo?'Draw your <em>reply</em>':'Draw music in the <em>sky</em>';
+ if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
  $('intro').classList.toggle('gone',!!notes.length);
- $('caption').textContent=cardReady?(wish||'A melody for you')+' · Press play':wish;
+ $('caption').textContent=pairFinished?'Play both again':pair&&cardReady?'Original + reply · Press play':cardReady?(wish||'A melody for you')+' · Press play':wish;
  $('play').innerHTML=icon(playing?'pause':'play');
  if($('entryPlay')?.dataset.loaded)paintEntryPlay();
- $('play').setAttribute('aria-label',playing?'Pause':notes.length?'Play':'Play a sample');
+ $('play').setAttribute('aria-label',playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length?'Play':'Play a sample');
  $('undo').disabled=!undoStack.length;$('clear').disabled=!notes.length;
  $('worldName').textContent=worlds[world].name;
  Array.from($('worldDots').children).forEach((dot,i)=>dot.classList.toggle('on',i===world));
@@ -1743,24 +1815,51 @@ function syncPlaybackPulse(now){
  return .76*beat+.24*accent;
 }
 beatMotion.addEventListener('change',()=>paintGlass(0,0));
+function queueStep(songWorld,songNotes,s,t,dt,part){
+ if(s%8===0)harmony(engine,songWorld,s/8,t,8*dt);
+ const chord=songNotes.filter(n=>n.s===s);
+ for(const n of chord)strike(engine,songWorld,n.p,t);
+ if(chord.length)queue.push({chord,t,part});
+}
+const partDuration=song=>480/song.bpm;
 function schedule(){
  if(!playing)return;
- const now=engine.c.currentTime,dt=stepTime();
+ const now=engine.c.currentTime;
+ if(pair){
+  // Schedule through the join before it is audible, even if the two tempi differ.
+  while(stepNo<64){
+   const part=Math.floor(stepNo/32),s=stepNo%32,song=pair[part],dt=15/song.bpm;
+   const t=pairStart+(part?partDuration(pair[0]):0)+s*dt;
+   if(t>=now+.085)break;
+   if(t>=now-.08)queueStep(song.world,song.notes,s,Math.max(now,t),dt,part);
+   stepNo++;
+  }
+  return;
+ }
+ const dt=stepTime();
  if(origin+stepNo*dt<now-.08)stepNo=Math.ceil((now-origin)/dt);
  while(origin+stepNo*dt<now+.085){
-  const t=Math.max(now,origin+stepNo*dt),s=stepNo%32;
-  if(s%8===0)harmony(engine,world,s/8,t,8*dt);
-  const chord=notes.filter(n=>n.s===s);
-  for(const n of chord)strike(engine,world,n.p,t);
-  if(chord.length)queue.push({chord,t});
+  queueStep(world,notes,stepNo%32,Math.max(now,origin+stepNo*dt),dt,0);
   stepNo++;
  }
+}
+function showPart(index){
+ partIndex=index;loadScore(pair[index]);cardReady=false;
+ refresh();paintScene();
+}
+function enterSecondPart(){
+ const lettering=dust,reveal=$('dedicationReveal').textContent;
+ showPart(1);
+ if(reveal){dust=lettering;$('dedicationReveal').textContent=reveal}
+ origin=pairStart+partDuration(pair[0]);glowStart=origin;
+ lastStrike=-Infinity;strikeVoices=0;
 }
 function syncLights(){
  if(!playing)return 0;
  const now=engine.c.currentTime;
  while(queue.length&&queue[0].t<=now){
-  const {chord,t}=queue.shift();
+  const {chord,t,part}=queue.shift();
+  if(pair && part!==partIndex)enterSecondPart();
   if(dedication.sealed && chord[0].s===Math.max(...notes.map(n=>n.s))){
    dedication={text:dedication.text,sealed:false};
    $('dedicationReveal').textContent=dedication.text;
@@ -1769,6 +1868,14 @@ function syncLights(){
   if(t>=lastStrike){lastStrike=t;strikeVoices=chord.length}
   if(now-t<.16)for(const n of chord)trigger(n,performance.now()/1000);
  }
+ if(pair){
+  const join=pairStart+partDuration(pair[0]);
+  if(!partIndex && now>=join)enterSecondPart();
+  if(now>=join+partDuration(pair[1])){
+   pause();held=0;pairFinished=true;refresh();
+   return 0;
+  }
+ }
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
@@ -1776,12 +1883,22 @@ function begin(s=0){
  engine.bus.gain.setTargetAtTime(.57,engine.c.currentTime,.013);
  glowStart=engine.c.currentTime+.025;lastStrike=-Infinity;strikeVoices=0;paintGlass(0,0);
  origin=glowStart-s*stepTime();stepNo=Math.ceil(s);playing=true;queue=[];
+ if(pair){
+  pairStart=origin-(partIndex?partDuration(pair[0]):0);
+  stepNo+=partIndex*32;
+ }
  if(cardReady){cardReady=false;skywriting(wish);shower()}
  schedule();refresh();
 }
 function pause(){
  if(playing){
-  held=position();playing=false;queue=[];paintGlass(0,0);
+  if(pair){
+   const elapsed=Math.max(0,engine.c.currentTime-pairStart),join=partDuration(pair[0]);
+   if(!partIndex && elapsed>=join)enterSecondPart();
+   pairFinished=elapsed>=join+partDuration(pair[1]);
+   held=pairFinished?0:(elapsed-(partIndex?join:0))/stepTime();
+  }else held=position();
+  playing=false;queue=[];paintGlass(0,0);
   engine.bus.gain.setTargetAtTime(0,engine.c.currentTime,.04);
  }
  refresh();
@@ -1798,7 +1915,12 @@ function replace(list,title=''){
  if(notes.length)begin();else pause();
  refresh();
 }
-function toggle(){if(playing)pause();else if(!notes.length)replace(tune.slice());else begin(held)}
+function toggle(){
+ if(playing){pause();return}
+ if(pairFinished){pairFinished=false;held=0;showPart(0)}
+ if(!notes.length && replyingTo){announce('Draw a reply in the sky first.');return}
+ if(!notes.length)replace(tune.slice());else begin(held);
+}
 function undo(){
  if(!undoStack.length)return;
  const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wish=last.wish;dust=[];cardReady=false;
@@ -1822,7 +1944,7 @@ function put(n,hear=true){
  notes.push(n);if(hear)preview(n);
 }
 sky.onpointerdown=e=>{
- if(gesture||e.button!==0)return;
+ if(pair||gesture||e.button!==0)return;
  e.preventDefault();sky.setPointerCapture(e.pointerId);audio();
  const n=locate(e);remember();cardReady=false;
  const erase=notes.some(q=>q.p===n.p&&q.s===n.s);
@@ -1833,6 +1955,7 @@ sky.onpointerdown=e=>{
 };
 sky.onpointermove=e=>{
  const n=locate(e);
+ if(pair)return;
  if(!gesture){hover=e.pointerType==='mouse'?n:null;return}
  if(gesture.id!==e.pointerId)return;
  const prev=gesture.last;
@@ -1873,7 +1996,7 @@ function walkthrough(step=0,fromShare=false){
  const steps=[
   ['Draw a melody','Tap the sky or draw a line. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Undo takes back a stroke.'],
   ['Listen to your sky','Press Play to hear the loop from left to right. Use the world arrows to try another instrument and BPM to change the tempo. Make a wish turns a few words into music.'],
-  ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds.'],
+  ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds. A friend can also choose Reply with a melody to draw an answer and send both parts back.'],
   ['Make it yours','Open Adjust for glass tint, or choose Stars for density, glow color and pulse intensity. On a keyboard, use 1–9 to add notes, Space to play or pause, the arrow keys to switch worlds and Z to undo.']
  ];
  const [title,body]=steps[step];
@@ -1899,27 +2022,37 @@ $('wish').onclick=()=>{
 };
 $('board').onclick=()=>showBoard();
 $('share').onclick=()=>{
+ if(pair){
+  openBox('Share both melodies','<p>The original plays first, followed by the reply.</p>'+shareControls());
+  const url=melodyLinks.createPair(...pair);
+  $('melodyURL').value=url;$('whatsApp').href='https://wa.me/?text='+encodeURIComponent(url);
+  bindShare('Moonwake · Melody reply');return;
+ }
+ if(!notes.length && replyingTo){announce('Draw a few stars for your reply first.');sky.focus();return}
  if(!notes.length){
   openBox('Share a melody','<p>Draw a few stars first, or try the sample and make it your own.</p><button id="sample" class="primary">Play a sample</button>');
   $('sample').onclick=()=>{panel.close();toggle()};
   return;
  }
  const song=score();
- openBox('Share melody',
+ openBox(replyingTo?'Send your reply':'Share melody',
+  (replyingTo?'<p>Send this link back. It plays the original in gold, then your reply in blue.</p>':'')+
   '<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+notes.length+(notes.length===1?' note':' notes')+'</p>'+
   (song.wish?'<label class="wishChoice"><input id="includeWish" type="checkbox" checked><span>Include my wish<small id="wishPreview" dir="auto"></small></span></label>':'')+
   '<div class="dedicationLabel"><label for="dedicationInput">Hidden dedication <small>(optional)</small></label><button id="dedicationHelp" aria-label="Dedication walkthrough">'+icon('help')+'</button></div>'+
   (dedication.sealed?'<label class="wishChoice"><input type="checkbox" id="forwardSealed" checked>Forward sealed dedication</label>':'')+
   '<input id="dedicationInput" dir="auto" maxlength="64" autocomplete="off" placeholder="A message for their last note" aria-describedby="dedicationHint"><p class="fine" id="dedicationHint">Up to 64 characters. Revealed when the last note plays.</p>'+
   '<p class="shareHelp">Anyone with the link can play and remix this version'+(song.wish?' and read any included wish':'')+'.</p>'+
-  shareControls());
+  shareControls()+(replyingTo?'<p><a id="previewPair" target="_blank" rel="noopener">Listen to both melodies ↗</a></p>':''));
  const field=$('melodyURL'), status=$('shareStatus'), copy=$('copyLink');
  const input=$('dedicationInput'), forward=$('forwardSealed'), original=dedication;
  input.value=original.sealed?'':original.text;
  $('dedicationHelp').onclick=()=>walkthrough(2,true);
  function updateLink(){
-  field.value=melodyLinks.create({...song,dedication:dedication.text,wish:$('includeWish')?.checked?song.wish:''});
+  const outgoing={...song,dedication:dedication.text,wish:$('includeWish')?.checked?song.wish:''};
+  field.value=replyingTo?melodyLinks.createPair(replyingTo,outgoing):melodyLinks.create(outgoing);
   $('whatsApp').href='https://wa.me/?text='+encodeURIComponent(field.value);
+  if(replyingTo)$('previewPair').href=field.value;
   copy.querySelector('span').textContent='Copy link';
   status.textContent='';
  }
@@ -1984,7 +2117,12 @@ async function postcard(song){
  const safe=JSON.stringify(song).replaceAll('<','\\u003c');
  return new Blob([html.slice(0,start),safe,html.slice(end)],{type:'text/html'});
 }
-$('save').onclick=()=>{
+$('save').onclick=async()=>{
+ if(pair){
+  try{download(await postcard({parts:pair}),'Moonwake - Melody reply.html')}
+  catch{announce('Could not save the postcard. Try again.')}
+  return;
+ }
  if(!notes.length){openBox('Save a loop','<p>Draw some notes first, or start with a sample melody and make it your own.</p><button id="sample" class="primary">Play a sample</button>');$('sample').onclick=()=>{panel.close();toggle()};return}
  const song=score();
  openBox('Save your loop','<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+(480/bpm).toFixed(1)+' seconds</p><button class="option" id="wav">'+icon('music')+'<span><strong>Audio loop</strong><small>Stereo WAV · Seamless playback</small></span></button><button class="option" id="card">'+icon('card')+'<span><strong>Musical postcard</strong><small>Playable offline · HTML file</small></span></button><p id="status" role="status"></p>');
@@ -2001,6 +2139,11 @@ $('save').onclick=()=>{
 document.addEventListener('keydown',e=>{
  if(panel.open||e.altKey||!$('tintMenu').hidden||e.target===$('openTint'))return;
  if(e.target===$('liquidGlass')&&['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
+ if(pair){
+  if(e.code==='Space' && e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+  return;
+ }
+ if(e.target===$('replyAction'))return;
  const key=e.key.toLowerCase();
  if(key==='z'&&!e.shiftKey){e.preventDefault();undo();return}
  if(e.ctrlKey||e.metaKey||e.repeat)return;
@@ -2018,13 +2161,13 @@ window.addEventListener('hashchange',()=>{
  if(!incoming)return;
  if(panel.open)panel.close();
  pause();gesture=null;undoStack=[];held=0;dust=[];lights=[];hover=null;
- ({world,bpm,notes,wish}=incoming);
- setDedication(incoming.dedication,!!incoming.dedication);
+ pair=incoming.parts??null;partIndex=0;pairFinished=false;replyingTo=null;
+ received=pair?null:incoming;loadScore(pair?.[0]??incoming);
  cardReady=true;paintScene();refresh();
 });
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
-paintScene();refresh();setupGlassFinish();setInterval(schedule,25);requestAnimationFrame(frame);
+refresh();paintScene();setupGlassFinish();setInterval(schedule,25);requestAnimationFrame(frame);
 
 openChartLink();
 
