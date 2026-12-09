@@ -296,26 +296,26 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 /* The artwork behind the controls supplies the colour of the glass. */
 .liquid{
  --glass-strength:1;
- --glass-blur:calc(1px + 6px * var(--glass-strength));
- --panel-blur:calc(4px + 8px * var(--glass-strength));
+ --glass-blur:calc(1px * var(--glass-strength) * var(--glass-strength));
+ --panel-blur:calc(2px + 3px * var(--glass-strength));
  --sheen:calc(.35 + .65 * var(--glass-strength));
  --edge:#e6f7ff4a;
- --surface:linear-gradient(158deg,rgb(var(--gleam)/calc(.23 * var(--sheen))),transparent 30% 64%,rgb(var(--tint)/calc(.26 * var(--sheen)))),rgb(var(--tint)/calc(.12 * var(--sheen)));
- --rim:inset 0 1px 0 #ffffff8c,inset 0 -1px 1px rgb(var(--gleam)/.45),
-  inset 1px 0 1px #ffffff36,inset -1px 0 1px #fff2,inset 0 0 10px rgb(var(--gleam)/.12),0 7px 22px #000c2038;
+ --surface:linear-gradient(166deg,rgb(var(--gleam)/calc(.13 * var(--sheen))),transparent 23% 77%,rgb(var(--tint)/calc(.18 * var(--sheen)))),rgb(var(--tint)/calc(.04 * var(--sheen)));
+ --rim:inset 0 1px 0 #ffffff63,inset 0 -1px 1px rgb(var(--gleam)/.32),
+  inset 1px 0 1px #ffffff26,inset -1px 0 1px #fff1,0 4px 12px #000c2038;
 }
-.liquid .glassTrack{--track-blur:calc(1px + 4px * var(--glass-strength));-webkit-backdrop-filter:blur(var(--track-blur)) saturate(130%);backdrop-filter:blur(var(--track-blur)) saturate(130%);background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(165deg,#04122435,rgb(var(--tint)/.20))}
+.liquid .glassTrack{--track-blur:var(--glass-blur);-webkit-backdrop-filter:blur(var(--track-blur)) saturate(112%);backdrop-filter:blur(var(--track-blur)) saturate(112%);background:var(--lens-edge,none) center / 100% 100% no-repeat,linear-gradient(165deg,#04122435,rgb(var(--tint)/.20))}
 .liquid #shade{opacity:.48}
 @property --contact-alpha{syntax:"<number>";inherits:false;initial-value:0}
 .liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
  --contact-light:radial-gradient(ellipse 85px 50px at var(--light-x,50%) var(--light-y,50%),rgb(var(--gleam)/var(--contact-alpha)),transparent);
  --dimming:linear-gradient(rgb(3 12 23 / var(--scene-dim,.12)),rgb(3 12 23 / var(--scene-dim,.12)));
  background:var(--contact-light),var(--lens-edge,none) center / 100% 100% no-repeat,var(--dimming),var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
- -webkit-backdrop-filter:saturate(138%) blur(var(--glass-blur));backdrop-filter:saturate(138%) blur(var(--glass-blur));
+ -webkit-backdrop-filter:saturate(108%) blur(var(--glass-blur));backdrop-filter:saturate(108%) blur(var(--glass-blur));
  text-shadow:0 1px 3px #001328,0 0 5px #001328a8;
 }
 .liquid .place{border-radius:60px;margin-left:0;pointer-events:auto}
-.liquid .dock{box-shadow:var(--rim),inset 0 -6px 12px rgb(var(--gleam)/.08),0 14px 36px #000b2245}
+.liquid .dock{box-shadow:var(--rim),0 7px 18px #000b223b}
 .liquid .dock>i{background:linear-gradient(transparent,#e5f8ff70,transparent)}
 .liquid #play,.liquid dialog :is(.primary,#copyLink){
  background:linear-gradient(155deg,rgb(var(--gleam)/.28),transparent 36%,rgb(var(--tint)/.14) 80%,#ffe3ab30),#30231124;
@@ -372,10 +372,10 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  .liquid .glassBeatRim{opacity:calc(max(var(--beat,0),var(--accent,0)) * var(--sheen))}
 }
 
-/* The reflection is confined to a two-pixel bevel, above the blurred center. */
+/* A narrow reflection traces the outer edge of the lens. */
 .liquid .place{position:relative}
 .liquid :is(.dock,.place)::after{
- content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
+ content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
  background:radial-gradient(ellipse 78px 52px at var(--light-x,24%) var(--light-y,0%),#fff,rgb(var(--gleam)/.45) 48%,transparent);
  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
