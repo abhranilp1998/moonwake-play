@@ -589,6 +589,27 @@ let portrait;
 let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop;
 let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,sceneAlpha=0,lastFrame=0;
 const stars=Array.from({length:220},()=>[Math.random(),Math.random()*.53,Math.random(),Math.random()*tau]);
+// Keep a stable sky as the viewport changes. The low-discrepancy sequence
+// fills gaps between the larger, randomly placed twinkling stars.
+const starDust = Array.from({length:2400}, (_, i) => ({
+ x: ((i + 1) * .754877666 + Math.random() * .014) % 1,
+ y: ((i + 1) * .569840291 + Math.random() * .014) % 1,
+ radius: .42 + Math.random() * .57
+}));
+let starDustLayers = [];
+function layOutStarDust() {
+ const height = H * Math.min(.53, horizon);
+ const count = Math.min(starDust.length, Math.ceil(W * height / 795));
+ starDustLayers = [new Path2D(), new Path2D(), new Path2D()];
+ for (let i = 0; i < count; i++) {
+  const star = starDust[i];
+  const x = W * star.x, y = height * star.y;
+  const brightness = star.radius * (1 - .65 * star.y ** 3);
+  const layer = starDustLayers[brightness < .52 ? 0 : brightness < .76 ? 1 : 2];
+  layer.moveTo(x + star.radius, y);
+  layer.arc(x, y, star.radius, 0, tau);
+ }
+}
 const motes=Array.from({length:65},()=>[Math.random(),Math.random(),.3+Math.random(),Math.random()*tau]);
 function refraction(){
  const gl=water.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'low-power'});
@@ -669,6 +690,7 @@ function resize(){
   img.style.cssText='width:'+100/srcScale+'%;height:'+100/srcTop+'%;left:'+(50-50/srcScale)+'%;top:'+(50-50/srcTop)+'%;object-fit:fill';
  }
  horizon=.5+((tall?worlds[world].tallHorizon:worlds[world].horizon)-.5)/srcTop;
+ layOutStarDust();
  ripples=[];sparks=[];dust=[];
 }
 function paintScene(){
@@ -729,6 +751,11 @@ function frame(ms){
  syncLights();ripples=ripples.filter(r=>t-r.t<2.5);lights=lights.filter(n=>t-n.t<1.3);
  lake?.frame(t);ctx.clearRect(0,0,W,H);
  ctx.globalCompositeOperation='lighter';
+ ctx.fillStyle='#d3e6ff';
+ for(let i=0;i<starDustLayers.length;i++){
+  ctx.globalAlpha=.26+.17*i;
+  ctx.fill(starDustLayers[i]);
+ }
  for(const [x,y,a,phase] of stars)gleam(W*x,H*y,1+2.6*a,.4+.37*Math.sin(clock*(.6+a)+phase),'#d0ecff');
  if(!reduced)for(const [x,y,r,p] of motes){
   let px=W*x+Math.sin(t*.3+p)*21,py=H*(.63+y*.21)-((t*r*6+p*36)%(H*.29));
