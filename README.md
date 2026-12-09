@@ -18,9 +18,9 @@ Moonwake is a musical instrument you play by drawing. A line sweeping upward bec
 
 [![Liquid glass controls reflecting the moonlight in Lunar Bay](docs/showcase/liquid-glass.jpg)](https://abhranilp1998.github.io/moonwake-play/)
 
-Tap **Liquid glass** beside the Moonwake logo. The center of each control softens the painting beneath it. Along the curved rim, the glass bends details from the scene. Move the pointer along the dock to follow its reflection.
+Tap **Liquid glass** beside the Moonwake logo. The center of each control softens the painting beneath it. Along the curved rim, the glass bends details from the scene. Press anywhere on the dock to light the glass under your finger. Over brighter parts of the painting, a local shadow helps the controls stay legible.
 
-Select the **color dot** beside the switch and drag **Intensity** between 0% and 100%. The default is 50%. Raising it adds blur, deepens the refraction along the rim, and brightens the beat glow. Choose a swatch, pick a **Custom color**, or select **Match world** to follow the sky. Your browser remembers your intensity and tint.
+Select **Adjust** beside the switch and drag **Intensity** between 0% and 100%. The default is 50%. Raising it adds blur, deepens the refraction along the rim, and brightens the beat glow. Choose a swatch, pick a **Custom color**, or select **Match world** to follow the sky. Your browser remembers your intensity and tint.
 
 Press **Play** and watch the edge of the dock. It glows on each beat in the current world’s color. The play button and glass switch catch individual notes, with a brighter accent for chords. Change the tempo while playing to see the glow follow. Pause, mute, switch to classic, or enable reduced motion to stop the pulse.
 
