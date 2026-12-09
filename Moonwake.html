@@ -361,20 +361,17 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 }
 
 /* Only the light changes opacity. Outlines, labels and hit targets stay still. */
+.beatRim,.glassBeatRim{display:none;opacity:0}
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
  .liquid .place{position:relative}
- .liquid :where(.dock,.place,nav button,.actions .pill,#play,#entryPlay)::before,.liquid .glassBeatRim{
-  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
-  opacity:calc(var(--beat,0) * var(--sheen));
+ .liquid .beatRim,.liquid .glassBeatRim{
+  display:block;position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
   box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.82),inset 0 -2px 7px rgb(var(--gleam)/.28),0 0 9px rgb(var(--gleam)/.49),0 0 22px rgb(var(--gleam)/.25);
  }
- .liquid .dock::before{box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.95),inset 0 -3px 12px rgb(var(--gleam)/.35),0 0 14px rgb(var(--gleam)/.56),0 1px 30px rgb(var(--gleam)/.32)}
- .liquid nav button::before,.liquid .actions .pill::before{opacity:calc(var(--beat,0)*.65 * var(--sheen))}
- .liquid #play::before,.liquid #entryPlay::before{
-  opacity:calc(max(calc(var(--beat,0)*.55),var(--accent,0),var(--card-light,0)) * var(--sheen));
+ .liquid .dock>.beatRim{box-shadow:inset 0 0 0 1px rgb(var(--gleam)/.95),inset 0 -3px 12px rgb(var(--gleam)/.35),0 0 14px rgb(var(--gleam)/.56),0 1px 30px rgb(var(--gleam)/.32)}
+ .liquid :is(#play,#entryPlay)>.beatRim{
   box-shadow:inset 0 1px 2px #fff,0 0 0 2px #ffeec49c,0 0 11px 3px #ffdc988a,0 0 24px 5px rgb(var(--gleam)/.42);
  }
- .liquid .glassBeatRim{opacity:calc(max(var(--beat,0),var(--accent,0)) * var(--sheen))}
 }
 
 /* A narrow reflection traces the outer edge of the lens. */
@@ -861,8 +858,13 @@ motionPreference.addEventListener('change',e=>{
 });
 function resize(){
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);D=Math.min(devicePixelRatio,2);
- sky.width=W*D;sky.height=H*D;ctx.setTransform(D,0,0,D,0,0);
- const resolution=Math.min(D,1700/W,1100/H);water.width=W*resolution;water.height=H*resolution;
+ // Assigning even the same dimensions discards a canvas's backing store.
+ if(sky.width!==Math.floor(W*D))sky.width=Math.floor(W*D);
+ if(sky.height!==Math.floor(H*D))sky.height=Math.floor(H*D);
+ ctx.setTransform(D,0,0,D,0,0);
+ const resolution=Math.min(D,1700/W,1100/H);
+ if(water.width!==Math.floor(W*resolution))water.width=Math.floor(W*resolution);
+ if(water.height!==Math.floor(H*resolution))water.height=Math.floor(H*resolution);
  margin=Math.min(W*.05,78);
  const tall=W/H<.89;
  const painting=paintings[world],source=tall?worlds[world].tall:worlds[world].file;
@@ -936,11 +938,19 @@ function gleam(x,y,r,alpha,clr='#fff4c7'){
  ctx.quadraticCurveTo(x,y,x,y-r);ctx.quadraticCurveTo(x,y,x+r*.76,y);
  ctx.quadraticCurveTo(x,y,x,y+r);ctx.quadraticCurveTo(x,y,x-r*.76,y);ctx.fill();
 }
-function glow(x,y,r,a,color='255,203,111'){
- if(a<=0)return;
- const g=ctx.createRadialGradient(x,y,0,x,y,r);
+// Rasterize each halo once. Radius and brightness only change how it is drawn.
+function makeHalo(color){
+ const image=document.createElement('canvas');
+ image.width=image.height=96;
+ const brush=image.getContext('2d'),g=brush.createRadialGradient(48,48,0,48,48,48);
  g.addColorStop(0,'rgba('+color+',1)');g.addColorStop(.24,'rgba('+color+',.42)');g.addColorStop(1,'rgba('+color+',0)');
- ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+ brush.fillStyle=g;brush.fillRect(0,0,96,96);
+ return image;
+}
+const melodyHalo=makeHalo('255,203,111'),replyHalo=makeHalo('132,218,255');
+function glow(x,y,r,a,image=melodyHalo){
+ if(a<=0 || r<=0)return;
+ ctx.globalAlpha=a;ctx.drawImage(image,x-r,y-r,2*r,2*r);
 }
 function shower(count=6){
  if(reduced)return;
@@ -1063,7 +1073,7 @@ function frame(ms){
  }
  ctx.globalCompositeOperation='source-over';
  const answering=!!replyingTo || !!pair && partIndex===1;
- const noteLight=answering?'132,218,255':'255,203,111';
+ const noteLight=answering?replyHalo:melodyHalo;
  const noteCore=answering?'#9ce3ff':pair?'#fff9dc':worlds[world].starGlow;
  const noteLine=answering?'#94dfff':'#fff2c7';
  const ordered=notes.slice().sort((a,b)=>a.s-b.s||a.p-b.p);
@@ -1469,14 +1479,15 @@ function voteButton(entry,message,refresh){
 
 function paintEntryPlay(){
  const play=$('entryPlay'),active=play.dataset.loaded&&playing;
- play.innerHTML=icon(active?'pause':'play')+(active?'Pause':'Play');
+ setButtonIcon(play,active?'pause':'play');
+ play.querySelector('span').textContent=active?'Pause':'Play';
 }
 
 function showEntry(entry,tab='top',heading='Listen & vote'){
  const w=worlds[entry.song.world],artist=artistLabel(entry),url=chart.link(entry.code);
  openBox(heading,
   '<section class="entryCard"><div id="entryArt"><div class="entryCredit"><strong dir="auto"></strong><span dir="auto"></span></div></div>'+
-  '<div id="entryMeta"></div><div class="entryActions"><button id="entryPlay" class="primary"></button></div>'+
+  '<div id="entryMeta"></div><div class="entryActions"><button id="entryPlay" class="primary" data-icon="play">'+icon('play')+'<span>Play</span><b id="entryBeatRim" class="beatRim" aria-hidden="true"></b></button></div>'+
   '<p id="voteStatus" class="fine" role="status"></p><div class="entryLinks">'+shareControls()+'</div></section>'+
   '<button id="backBoard">'+(tab==='mine'?'My tunes':'View leaderboard')+'</button>');
  const art=$('entryArt'),play=$('entryPlay');
@@ -2135,6 +2146,11 @@ const icons={
  card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
+function setButtonIcon(button,key){
+ if(button.dataset.icon===key)return;
+ button.querySelector('svg').innerHTML=icons[key];
+ button.dataset.icon=key;
+}
 function embeddedScore(){
  try{
   const card=JSON.parse($('score').textContent);
@@ -2290,7 +2306,7 @@ function refresh(){
  if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
  $('intro').classList.toggle('gone',!!notes.length);$('intro').setAttribute('aria-hidden',String(!!notes.length));
  $('caption').textContent=pairFinished?'Play both again':pair&&cardReady?'Original + reply · Press play':cardReady?(wish||'A melody for you')+' · Press play':wish;
- $('play').innerHTML=icon(playing?'pause':'play');
+ setButtonIcon($('play'),playing?'pause':'play');
  if($('entryPlay')?.dataset.loaded)paintEntryPlay();
  const emptyReply=!!replyingTo&&!notes.length;
  $('play').disabled=$('save').disabled=emptyReply;
@@ -2325,18 +2341,30 @@ function audio(){
 const stepTime=()=>15/bpm;
 function position(){return playing?Math.max(0,(Math.max(glowStart,engine.c.currentTime)-origin)/stepTime())%32:held}
 const beatMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const glassSurfaces=[document.querySelector('header'),document.querySelector('footer')];
+// Pulse only a decorative leaf. Inheriting beat variables from the header and
+// footer recalculated every descendant's glass gradients on every audio frame.
+function attachBeatRim(control){
+ const rim=document.createElement('b');
+ rim.className='beatRim';rim.setAttribute('aria-hidden','true');control.append(rim);
+ return rim;
+}
+const surfaceRims=Array.from(document.querySelectorAll('.dock,.place'),attachBeatRim);
+const buttonRims=Array.from(document.querySelectorAll('nav button,.actions .pill'),attachBeatRim);
+const playRim=attachBeatRim($('play')),switchRim=document.querySelector('.glassBeatRim');
 let glowStart=0,lastStrike=-Infinity,strikeVoices=0,shownRim=0,shownAccent=0;
 function paintGlass(rim,accent){
- // Limit CSS updates to the controls that display these envelopes.
- rim=Math.round(rim*48)/48;accent=Math.round(accent*48)/48;
- if(rim===shownRim&&accent===shownAccent)return;
- for(const el of glassSurfaces){
-  if(rim!==shownRim)el.style.setProperty('--beat',rim);
-  if(accent!==shownAccent)el.style.setProperty('--accent',accent);
+ const sheen=.35+.65*$('glassIntensity').valueAsNumber/50;
+ rim=Math.round(rim*48)/48*sheen;accent=Math.round(accent*48)/48*sheen;
+ if(rim===shownRim && accent===shownAccent)return;
+ if(rim!==shownRim){
+  for(const light of surfaceRims)light.style.opacity=rim;
+  for(const light of buttonRims)light.style.opacity=rim*.65;
  }
- const card=$('entryPlay');
- if(card)card.style.setProperty('--card-light',Math.max(rim,accent));
+ playRim.style.opacity=Math.max(rim*.55,accent);
+ const peak=Math.max(rim,accent);
+ switchRim.style.opacity=peak;
+ const entryRim=$('entryBeatRim');
+ if(entryRim)entryRim.style.opacity=peak;
  shownRim=rim;shownAccent=accent;
 }
 function syncPlaybackPulse(now){
@@ -2663,10 +2691,10 @@ $('tempo').onclick=()=>{
 };
 $('sound').onclick=()=>{
  const eng=audio();muted=!muted;if(muted)paintGlass(0,0);eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
- $('sound').innerHTML=icon(muted?'mute':'sound');$('sound').setAttribute('aria-label',muted?'Unmute':'Mute');
+ setButtonIcon($('sound'),muted?'mute':'sound');$('sound').setAttribute('aria-label',muted?'Unmute':'Mute');
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{announce('Full screen is unavailable in this window')}};
-document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
+document.onfullscreenchange=()=>{setButtonIcon($('full'),document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
 function walkthrough(step=0,fromShare=false){
  const steps=[
   ['Draw a melody','Draw above the shoreline to add up to 22 notes. The lake reflects the sound. A stroke ends when it leaves the sky. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Drag from a star to extend the melody. Shift-drag from a star to erase a run. Undo takes back a stroke.'],
