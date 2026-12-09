@@ -260,17 +260,17 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
  --slide:0;--trackW:62px;--trackH:33px;
  position:relative;width:var(--trackW);height:var(--trackH);flex:none;
  border-radius:40px;isolation:isolate;
- background:linear-gradient(175deg,#0412248c,#49627e54),#11233c80;
+ background:linear-gradient(175deg,#04122430,#49627e1f),#11233c24;
  box-shadow:inset 0 2px 5px #010d238c,inset 0 0 0 1px #d0ecff73,0 1px 1px #ffffff2b,0 4px 12px #0109154d;
- backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);
+ backdrop-filter:blur(2px) saturate(122%);-webkit-backdrop-filter:blur(2px) saturate(122%);
 }
 .glassTrack:before,.glassTrack:after,.glassLens:before,.glassLens:after{content:"";position:absolute;pointer-events:none;border-radius:inherit}
-.glassTrack:before{inset:0;background:radial-gradient(ellipse at 28% 106%,rgb(var(--gleam)/.85),transparent 66%),linear-gradient(130deg,rgb(var(--tint)/.96),rgb(var(--gleam)/.45));box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px rgb(var(--gleam)/.8),0 0 17px rgb(var(--gleam)/.2);opacity:var(--slide);transition:opacity .28s}
+.glassTrack:before{inset:0;background:radial-gradient(ellipse at 28% 106%,rgb(var(--gleam)/.44),transparent 58%),linear-gradient(130deg,rgb(var(--tint)/.29),rgb(var(--gleam)/.12));box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px rgb(var(--gleam)/.8),0 0 17px rgb(var(--gleam)/.2);opacity:var(--slide);transition:opacity .28s}
 .glassTrack:after{inset:1px;background:linear-gradient(165deg,#ffffff40,transparent 41%);border-top:1px solid #ffffff52}
 #liquidGlass[aria-checked=true] .glassTrack{--slide:1}
 .glassLens{
  position:absolute;z-index:1;top:2px;left:2px;width:calc(var(--trackH) - 4px);height:calc(var(--trackH) - 4px);border-radius:50%;
- background:radial-gradient(ellipse at 66% 88%,#ffffffcb,transparent 42%),radial-gradient(ellipse at 30% 15%,#fff9,#eefaff38 37%,#b1d8f530 62%,#ffffff96 91%);
+ background:radial-gradient(ellipse at 66% 92%,#ffffffab,transparent 30%),radial-gradient(ellipse at 30% 12%,#fffa,#eefaff12 35%,#b1d8f50c 65%,#ffffff85 98%);
  box-shadow:0 2px 7px #00152b80,inset 0 0 0 1px #ffffffe0,inset 1px 2px 4px #fff9,inset -2px -3px 5px #9edaff80;
  transform:translateX(calc((var(--trackW) - var(--trackH))*var(--slide))) scaleX(var(--stretch,1)) scaleY(var(--press,1));
  transition:transform .46s cubic-bezier(.22,1.52,.36,1),box-shadow .25s;
@@ -294,27 +294,32 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 /* The artwork behind the controls supplies the colour of the glass. */
 .liquid{
  --edge:#e6f7ff4a;
- --surface:radial-gradient(ellipse at 16% -28%,#fff4,transparent 57%),
-  linear-gradient(155deg,rgb(var(--gleam)/.19),#ffffff09 50%,rgb(var(--gleam)/.12)),#06172e5e;
+ --surface:linear-gradient(162deg,#ffffff21,transparent 28%,transparent 78%,rgb(var(--gleam)/.09)),#06172e16;
  --rim:inset 0 1px 0 #ffffff8c,inset 0 -1px 1px rgb(var(--gleam)/.45),
   inset 1px 0 1px #ffffff36,inset -1px 0 1px #fff2,inset 0 0 10px rgb(var(--gleam)/.12),0 7px 22px #000c2038;
 }
+.liquid #shade{opacity:.48}
 .liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
  background:var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
- -webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);
- text-shadow:0 1px 4px #001328;
+ -webkit-backdrop-filter:saturate(125%) blur(2px);backdrop-filter:saturate(125%) blur(2px);
+ text-shadow:0 1px 3px #001328,0 0 5px #001328a8;
 }
 .liquid .place{border-radius:60px;margin-left:0;pointer-events:auto}
 .liquid .dock{box-shadow:var(--rim),inset 0 -6px 12px rgb(var(--gleam)/.08),0 14px 36px #000b2245}
 .liquid .dock>i{background:linear-gradient(transparent,#e5f8ff70,transparent)}
-.liquid #play,.liquid dialog .primary:not(#copyLink){
- background:linear-gradient(163deg,#fff5da,#ffdfa0 49%,#efc77e 79%,#ffe4a9);color:#112039;
- box-shadow:inset 0 2px 1px #fffc,inset 0 -2px 2px #d18f4899,0 0 20px #ffde9952,0 3px 7px #0003;
+.liquid #play,.liquid dialog :is(.primary,#copyLink){
+ background:linear-gradient(155deg,#ffedad38,transparent 36%,#f8d18b12 80%,#ffe3ab30),#30231124;
+ color:#fff5da;border:1px solid #ffe3acbb;text-shadow:0 1px 4px #170e02;
+ box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px #ffcd805e,0 0 12px #ffde9930,0 2px 5px #0003;
 }
 .liquid dialog{
- background:radial-gradient(ellipse at 0 0,rgb(var(--gleam)/.16),transparent 70%),linear-gradient(145deg,#10243abb,#041122e0);
- box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(160%) blur(30px);-webkit-backdrop-filter:saturate(160%) blur(30px);
+ background:linear-gradient(150deg,rgb(var(--gleam)/.08),transparent 40%),linear-gradient(145deg,#0a1a2f6b,#0511249c);
+ text-shadow:0 1px 3px #010a19;
+ box-shadow:var(--rim),0 28px 90px #010b1fa6;backdrop-filter:saturate(115%) blur(8px);-webkit-backdrop-filter:saturate(115%) blur(8px);
 }
+.liquid dialog::backdrop{background:#01091842;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.liquid:has(dialog[open]) :is(#intro,#caption){visibility:hidden}
+.liquid .dock button svg,.liquid nav button svg,.liquid .actions .pill svg,.liquid .place svg{filter:drop-shadow(0 1px 2px #031020b8)}
 .liquid .boardTabs button[aria-pressed=true],.liquid .option.active{background:var(--surface);box-shadow:var(--rim)}
 .liquid .vote[aria-pressed=true]{background:#82254070;color:#ffd8df}
 .liquid dialog input:not([type=checkbox],[type=range]){box-shadow:inset 0 2px 8px #0003,0 1px 0 #ffffff17}
