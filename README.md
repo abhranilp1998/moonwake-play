@@ -89,6 +89,16 @@ Choose **Make a wish** and type a name or a short message. The same text produce
 
 A downloaded postcard includes the message and plays offline. A shared link opens the online player and lets you leave the message out.
 
+## Moonwake Studio
+
+Use the **Sky / Studio** switch beside the Moonwake logo to move between the two editors. On a phone, look just below the logo. You can also focus the switch and use the left and right arrow keys. Switching stops playback and keeps both drafts intact.
+
+On your first visit, Studio takes a copy of the melody in the sky and turns it into a six-bar song. If the sky is empty, it opens *Paper Moon* so you can play and edit a finished example. Your Studio draft saves in this browser.
+
+1. **Layer your song.** Choose Glass piano, Silk harp, or Temple bells and draw above the lake. Tap a star to erase it or hold Shift and drag to erase a run. Choose **A · Verse** or **B · Lift** to edit a section, then set the three slots under **Song order**.
+2. **Play keys and pads.** Use the one-octave keyboard as an instrument or play the letter shortcuts shown on the keys. Tap the drum pads or press **1–4**. Set the 16-step drum pattern for each section, or press **Record** to capture notes and hits as the song plays.
+3. **Take it with you.** **MIDI** downloads editable notes on separate piano, harp, bells, and drum tracks. **WAV** downloads a stereo mix with Moonwake’s sounds and effects. Both exports follow the song order, tempo, and track mutes, and work offline.
+
 ### Keyboard controls
 
 Focus the glass switch with **Tab**. Press **Space** or **Enter** to toggle it, or use **←** for classic and **→** for glass. The following shortcuts apply while playing the instrument.
