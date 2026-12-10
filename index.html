@@ -911,6 +911,9 @@ const worlds=[
 ];
 const freq=m=>440*Math.pow(2,(m-69)/12);
 const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);return n};
+// AudioBuffers can be shared between live and offline contexts. Keep first-use
+// synthesis out of the transport and retain it when an audio device reconnects.
+const sampleBank=new Map();
 let reflectionLevel=.5;
 function studio(c,reflections=reflectionLevel){
  const limiter=c.createDynamicsCompressor();
@@ -929,7 +932,7 @@ function studio(c,reflections=reflectionLevel){
   a[k]=(2*rand/2147483647-1)*Math.pow(1-k/a.length,3.6)*Math.min(1,k/500);
  }}
  room.buffer=impulse;send.connect(room);room.connect(gain(c,.64,limiter));
- return {c,bus,out,send,echo,samples:new Map()};
+ return {c,bus,out,send,echo,samples:sampleBank};
 }
 // Offline rendering owns a fixed graph. Live playback also needs to retire
 // sounding and future voices when the listener pauses or changes the score.
@@ -949,7 +952,7 @@ function liveStudio(c){
 }
 // Track each live source until its actual end, including voices stopped by
 // pause or a live edit. The offline graph is released with its context.
-function startVoice(engine,source,t,cleanup){
+function startVoice(engine,source,t,cleanup,offset){
  const {voices,bus}=engine;
  if(voices){
   voices.add(source);
@@ -958,7 +961,7 @@ function startVoice(engine,source,t,cleanup){
    if(!voices.size && bus!==engine.bus)bus.disconnect();
   };
  }
- try{source.start(t)}
+ try{if(offset===undefined)source.start(t);else source.start(t,offset)}
  catch(error){
   if(voices)voices.delete(source);
   source.disconnect();cleanup();throw error;
@@ -987,12 +990,17 @@ function synthSample(engine,w,key,midi,levelScale){
   const peak=levelScale*level,attackEnd=Math.round(attack*rate),decayEnd=Math.round(length*rate);
   const decay=(.00002/peak)**(1/(decayEnd-attackEnd)),tail=Math.round(.02*rate);
   const increment=frequency*ratio/rate;
-  let phase=0,envelope=peak;
+  // A sine recurrence avoids a transcendental call for every sample. This
+  // matters on the first stroke, before any of the thirteen pitches are cached.
+  const angle=2*Math.PI*increment,sinStep=Math.sin(angle),cosStep=Math.cos(angle);
+  let phase=0,envelope=peak,sine=0,cosine=1;
   for(let i=0;i<decayEnd+tail;i++){
-   const wave=shape==='triangle'?1-4*Math.abs((phase+.25)%1-.5):Math.sin(2*Math.PI*phase);
+   const wave=shape==='triangle'?1-4*Math.abs((phase+.25)%1-.5):sine;
    const amp=i<attackEnd?peak*i/attackEnd:i<decayEnd?envelope:.00002*(1-(i-decayEnd)/tail);
    samples[i]+=wave*amp;
    if(i>=attackEnd && i<decayEnd)envelope*=decay;
+   const nextSine=sine*cosStep+cosine*sinStep;
+   cosine=cosine*cosStep-sine*sinStep;sine=nextSine;
    phase+=increment;if(phase>=1)phase-=1;
   }
  }
@@ -1005,6 +1013,19 @@ function scaleMidi(w,pitch){
 }
 function noteSample(engine,w,pitch){
  return synthSample(engine,w,w*13+pitch,scaleMidi(w,pitch),.27*(1-pitch*.024));
+}
+let warmingWorld=-1;
+function warmInstrument(w){
+ if(warmingWorld===w)return;
+ warmingWorld=w;
+ const cache={samples:sampleBank,c:{createBuffer:(channels,length,sampleRate)=>new AudioBuffer({numberOfChannels:channels,length,sampleRate})}};
+ let pitch=0;
+ const next=()=>{
+  if(warmingWorld!==w || pitch===13)return;
+  try{noteSample(cache,w,pitch++)}catch{return}
+  if(window.requestIdleCallback)requestIdleCallback(next,{timeout:200});else setTimeout(next,16);
+ };
+ if(window.requestIdleCallback)requestIdleCallback(next,{timeout:200});else setTimeout(next,16);
 }
 function strike(engine,w,pitch,t,volume=1){
  const {c,bus}=engine,source=c.createBufferSource();
@@ -1223,6 +1244,7 @@ function resize(){
  ripples=[];sparks=[];dust=[];
 }
 function paintScene(){
+ warmInstrument(world);
  updateStarGlow();
  resize();paintings.forEach((p,i)=>p.classList.toggle('active',i===world));
  document.documentElement.style.setProperty('--gold',worlds[world].color);
@@ -2632,6 +2654,7 @@ function updateScoreCount(){
  const limit=noteLimit();
  const count=isListening()||notes.length>limit?notes.length+' notes':notes.length+' / '+limit+' notes';
  if($('scoreCount').textContent!==count)$('scoreCount').textContent=count;
+ prepareBackgroundPlayback();
 }
 function refresh(){
  refreshExchange();updateScoreCount();
@@ -2658,16 +2681,18 @@ function remember(){
 function audio(){
  if(!engine || engine.c.state==='closed'){
   engine=liveStudio(new AudioContext());
+  engine.out.gain.value=muted?0:.8;
   const context=engine.c;
   context.addEventListener('statechange',()=>{
    if(context!==engine.c || !playing)return;
    if(context.state==='closed'){pause();announce('Audio disconnected. Press Play to reconnect.')}
-   else if(context.state!=='running' && !document.hidden)audio();
+   else if(context.state!=='running')audio();
   });
  }
  if(engine.c.state!=='running' && !engine.resuming){
   const current=engine;
   current.resuming=current.c.resume().catch(()=>{
+   if(current!==engine)return;
    pause();announce('Audio could not start. Press Play to try again.');
   }).finally(()=>{current.resuming=null});
  }
@@ -2675,6 +2700,60 @@ function audio(){
 }
 const stepTime=()=>15/bpm;
 function position(){return playing?Math.max(0,(Math.max(glowStart,engine.c.currentTime)-origin)/stepTime())%32:held}
+// Hidden pages can lose every JS timer. Hand a seamless dry loop to the audio
+// thread; its native loop keeps running without animation frames or timers.
+// Effects remain in the live graph, so the listener's mix still applies.
+let backgroundLoop=null,backgroundCache=null,backgroundKey='',backgroundTimer;
+async function renderBackgroundLoop(song){
+ const rate=24000,frames=Math.round(rate*480/song.bpm),dt=frames/(32*rate);
+ const offline=new OfflineAudioContext(2,frames*3,rate);
+ const dry={c:offline,bus:offline.destination,samples:sampleBank};
+ for(let i=0;i<96;i++){
+  harmony(dry,song.world,i%32,i*dt,dt);
+  for(const {n,time} of chordAttacks(song.world,song.notes,i%32,i*dt,dt))strike(dry,song.world,n.p,time);
+ }
+ const rendered=await offline.startRendering(),buffer=offline.createBuffer(2,frames,rate);
+ for(let channel=0;channel<2;channel++)buffer.copyToChannel(rendered.getChannelData(channel).subarray(frames*2),channel);
+ return buffer;
+}
+function backgroundScoreKey(){return JSON.stringify([world,bpm,notes])}
+function startBackgroundPlayback(){
+ if(!playing || pair || backgroundLoop || !backgroundCache || backgroundCache.key!==backgroundScoreKey())return false;
+ const {c}=engine,at=c.currentTime+.02,source=c.createBufferSource();
+ source.buffer=backgroundCache.buffer;source.loop=true;
+ // Retire the foreground lookahead before it can double the native loop.
+ engine.releaseVoices();queue=[];
+ const level=gain(c,0,engine.bus);
+ level.gain.setValueAtTime(0,at);level.gain.linearRampToValueAtTime(1,at+.015);
+ source.connect(level);
+ const offset=((at-origin)%source.buffer.duration+source.buffer.duration)%source.buffer.duration;
+ startVoice(engine,source,at,()=>level.disconnect(),offset);
+ backgroundLoop=source;
+ if(dedication.sealed){
+  const last=Math.max(...notes.map(n=>n.s)),chord=notes.filter(n=>n.s===last);
+  revealAt=origin+last*stepTime()+(world===1?(chord.length-1)*Math.min(.032,stepTime()*.23):0);
+  while(revealAt<at)revealAt+=32*stepTime();
+ }
+ return true;
+}
+function prepareBackgroundPlayback(immediate=false){
+ if(!playing || pair || !notes.length)return;
+ const key=backgroundScoreKey();
+ if(key===backgroundKey)return;
+ backgroundKey=key;clearTimeout(backgroundTimer);
+ const song={world,bpm,notes:notes.map(n=>({...n}))};
+ backgroundTimer=setTimeout(async()=>{
+  try{
+   const buffer=await renderBackgroundLoop(song);
+   if(backgroundKey!==key)return;
+   backgroundCache={key,buffer};
+   if(document.hidden)startBackgroundPlayback();
+  }catch(error){
+   if(backgroundKey===key)backgroundKey='';
+   console.warn('Background audio preparation unavailable',error);
+  }
+ },immediate?0:100);
+}
 const beatMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Pulse only a decorative leaf. Inheriting beat variables from the header and
 // footer recalculated every descendant's glass gradients on every audio frame.
@@ -2746,9 +2825,9 @@ const partDuration=song=>480/song.bpm;
 // column and move its deadline forward. Replaying overdue chords together
 // would lose the spacing of the phrase.
 function schedule(){
- if(!playing)return;
+ if(!playing || backgroundLoop)return;
  const now=engine.c.currentTime;
- const horizon=now+(document.hidden?2:.85);
+ const horizon=document.hidden?(pair?Infinity:now+8):now+.85;
  while(!pair || stepNo<64){
   const part=pair && stepNo>=32?1:0;
   const song=pair?.[part],dt=song?15/song.bpm:stepTime();
@@ -2809,6 +2888,7 @@ function syncLights(frameTime){
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
+ backgroundLoop=null;
  audio();if(engine.voices.size)engine.releaseVoices();
  engine.echo.delayTime.cancelScheduledValues(engine.c.currentTime);
  engine.echo.delayTime.setValueAtTime(2*stepTime(),engine.c.currentTime);
@@ -2828,6 +2908,7 @@ function begin(s=0){
  schedule();refresh();
 }
 function pause(){
+ backgroundLoop=null;
  if(playing){
   if(pair){
    const elapsed=Math.max(0,Math.max(glowStart,engine.c.currentTime)-pairStart),join=partDuration(pair[0]);
@@ -2887,10 +2968,17 @@ function locate(e){
  return {s:Math.floor((x-margin)/(W-2*margin)*32),p:12-Math.floor((y-topEdge)/(bottomEdge-topEdge)*13)};
 }
 function preview(n){
- const eng=audio(),now=eng.c.currentTime;
+ const eng=audio();
+ if(gesture && gesture.nextPreview>eng.c.currentTime+.12)return;
+ // Warm this pitch before taking its deadline; cold synthesis must not turn
+ // several distinct attacks into overdue sources starting on the same sample.
+ noteSample(eng,world,n.p);
+ const now=eng.c.currentTime;
  // Coalesced pointer events can cross several cells in one callback. Keep
  // their attacks distinct, and reuse a loop attack when it is already due.
- const t=Math.max(now,gesture?.nextPreview??now);
+ // A fast/coalesced stroke still writes every cell, but must not leave seconds
+ // of audition notes queued after the finger has stopped moving.
+ const t=Math.max(now+.008,gesture?.nextPreview??now);
  if(gesture)gesture.nextPreview=t+.04;
  if(queue.some(event=>event.column===n.s && event.voices.has(n.p) && event.t>=now && Math.abs(event.t-t)<.06))return;
  if(!playNote(world,n,t,.82))return;
@@ -3241,13 +3329,27 @@ window.addEventListener('resize',resize);
 // Browsers may throttle timers while hidden. Give the audio thread more of
 // the score before yielding. Camera capture has its own visibility cleanup.
 function tickPlayback(){
- if(document.hidden)syncLights(performance.now()/1000);
+ if(backgroundLoop)revealWhenDue(engine.c.currentTime);
+ else if(document.hidden)syncLights(performance.now()/1000);
  else schedule();
 }
 document.addEventListener('visibilitychange',()=>{
- if(playing && !document.hidden && engine.c.state!=='running')audio();
+ if(playing){
+  if(engine.c.state!=='running')audio();
+  if(document.hidden){
+   endStroke();
+   if(!startBackgroundPlayback())prepareBackgroundPlayback(true);
+  }else if(backgroundLoop){revealWhenDue(engine.c.currentTime);begin(position())}
+ }
  tickPlayback();
 });
+function recoverAudio(){
+ if(playing && engine.c.state!=='running')audio();
+ tickPlayback();
+}
+window.addEventListener('focus',recoverAudio);
+window.addEventListener('pageshow',recoverAudio);
+document.addEventListener('pointerdown',recoverAudio,{capture:true});
 window.addEventListener('pagehide',pause);
 refresh();paintScene();setupGlassFinish();setInterval(tickPlayback,25);requestAnimationFrame(frame);
 

@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sky audio regression checks</title>
+<style>body{margin:20px;background:#101827;color:#edf4ff;font:14px system-ui}button{padding:12px;margin-right:12px}pre{white-space:pre-wrap}iframe{width:1200px;height:700px;border:1px solid #536478;max-width:100%}</style>
+<h1>Sky audio regression checks</h1>
+<p>Uses a separate test player. Run with sound enabled. The background test deliberately blocks this page for eight seconds.</p>
+<button id="run" disabled>Run audio checks</button><button id="stop">Stop test player</button>
+<pre id="result">Loading player…</pre><iframe id="player" title="Test player" allow="autoplay"></iframe>
+<script>
+const player=document.querySelector('iframe'),result=document.querySelector('pre');
+window.addEventListener('message',e=>{if(e.source===player.contentWindow){result.textContent+=e.data+'\n'}});
+const checks=async()=>{
+ const report=s=>parent.postMessage(s,'*'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const assert=(ok,message)=>{if(!ok)throw Error(message);report('PASS '+message)};
+ const rms=()=>{const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);return Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length)};
+ let analyser;
+ try{
+  pause();received=null;pair=null;notes=[];bpm=80;world=0;wideDraft=true;sampleBank.clear();
+  const began=performance.now();begin();
+  gesture={edited:false};
+  for(let s=0;s<32;s++)put({s,p:s%13});
+  assert(gesture.nextPreview-engine.c.currentTime<.18,'fast stroke audition backlog stays below 180 ms');
+  report('Cold 32-cell stroke: '+(performance.now()-began).toFixed(1)+' ms');
+  endStroke();refresh();
+  analyser=engine.c.createAnalyser();analyser.fftSize=2048;engine.out.connect(analyser);
+  await engine.c.resume();await wait(450);
+  assert(rms()>.0001,'foreground graph produces nonzero audio');
+  for(let w=0;w<3;w++){
+   const buffer=await renderBackgroundLoop({world:w,bpm:144,notes});
+   const samples=buffer.getChannelData(0);
+   assert(samples.every(Number.isFinite)&&samples.some(n=>Math.abs(n)>.001),'world '+w+' renders finite, audible loop data');
+   assert(Math.abs(buffer.duration-480/144)<1/24000,'world '+w+' native loop has the correct duration');
+  }
+  // Let the real lifecycle listener hand off, without relying on a browser's
+  // particular tab-throttling thresholds. Restore the native property below.
+  await wait(200);
+  setDedication('Background dedication',true);
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  for(let i=0;i<100&&!backgroundLoop;i++)await wait(50);
+  assert(!!backgroundLoop&&backgroundLoop.loop,'hidden page hands playback to a native looping source');
+  await wait(200);
+  const until=performance.now()+8000;while(performance.now()<until){}
+  const afterStall=rms();report('Audio RMS immediately after 8-second timer starvation: '+afterStall.toFixed(5));
+  assert(afterStall>.0001,'audio continues when all JavaScript timers miss eight seconds');
+  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  await wait(300);
+  assert(!backgroundLoop&&playing,'returning to the page restores the editable transport');
+  assert(!dedication.sealed&&$('dedicationReveal').textContent==='Background dedication','a hidden last note still reveals its dedication on return');
+  assert(rms()>.0001,'foreground return still produces audio');
+  await engine.c.suspend();recoverAudio();await wait(300);
+  assert(engine.c.state==='running'&&playing,'suspended context resumes without losing the score');
+  assert(rms()>.0001,'resumed context produces audio');
+  // A completed hidden render must not resurrect a stopped transport.
+  pause();await wait(150);assert(!playing&&!backgroundLoop&&engine.voices.size===0,'pause retires every live source');
+  const noteCount=notes.length;
+  begin();Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));await wait(100);pause();await wait(100);
+  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  assert(!playing&&!backgroundLoop&&notes.length===noteCount,'pause while hidden stays paused and preserves notes');
+  pair=[{world:0,bpm:144,notes:[{s:0,p:6},{s:31,p:9}]},{world:1,bpm:48,notes:[{s:0,p:2},{s:31,p:7}]}];
+  partIndex=0;loadScore(pair[0]);begin();
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));
+  assert(stepNo===64&&queue.some(event=>event.part===1&&event.world===1),'finite replies schedule both complete parts before hidden timers can stop');
+  pause();pair=null;delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  muted=true;await engine.c.close();engine=null;audio();
+  assert(engine.out.gain.value===0,'reconnecting the device preserves mute');
+  $('sound').click();begin();await wait(300);
+  const wav=await bounce(score()),header=new DataView(await wav.arrayBuffer());
+  assert(header.getUint32(0)===0x52494646&&header.getUint32(40,true)>0,'WAV export still contains a stereo PCM payload');
+  pause();
+  analyser.disconnect();report('ALL SKY AUDIO CHECKS PASSED');
+ }catch(error){delete document.hidden;pause();report('FAIL '+error.stack)}
+};
+(async()=>{
+ let html=await(await fetch('../index.html')).text();
+ html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
+ const diagnostic='window.runSkyAudioChecks='+checks.toString()+';window.stopSkyAudioChecks=()=>pause();';
+ const bodyEnd=html.lastIndexOf('</body>');
+ player.srcdoc=html.slice(0,bodyEnd)+'<script>'+diagnostic+'<\/script>'+html.slice(bodyEnd);
+ player.onload=()=>{result.textContent='Ready.\n';document.querySelector('#run').disabled=false};
+})();
+document.querySelector('#run').onclick=async function(){this.disabled=true;try{await player.contentWindow.runSkyAudioChecks()}finally{this.disabled=false}};
+document.querySelector('#stop').onclick=()=>player.contentWindow.stopSkyAudioChecks();
+</script>
