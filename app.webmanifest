@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Moonwake",
+  "short_name": "Moonwake",
+  "description": "Draw music in the sky, arrange it in Studio and play it offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#061428",
+  "theme_color": "#061428",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    {"src": "icons/moonwake-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "icons/moonwake-512.png", "type": "image/png", "sizes": "512x512"},
+    {"src": "icons/moonwake-maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
+  ]
+}

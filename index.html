@@ -529,6 +529,57 @@ header:has(#tintMenu:not([hidden])){z-index:3}
  background:linear-gradient(180deg,#ffdc8210,transparent 70%)}
 .beatMarks span.sounding::before{width:min(24px,80%);background:#fff4d5}
 
+/* The toolbar and the score share a measured boundary at every viewport size. */
+#skyTools{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+ gap:3px;padding:4px 6px;border:1px solid #dbebff48;border-radius:26px;background:#07172bdb;
+ box-shadow:inset 0 1px #ffffff1f,0 3px 14px #020c1b38;color:#fff6e7;max-width:calc(100% - 12px)}
+#skyTools button{min-width:0;width:36px;height:34px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+#skyTools svg{width:18px;height:18px}
+#skyTools i{height:18px;width:1px;flex:none;background:#fff3;margin:0 3px}
+#skyTools #pitch{width:auto;min-width:0;flex:1 1 auto;gap:7px;padding:0 10px;color:var(--gold);
+ font:550 13px/1.2 system-ui,sans-serif;white-space:nowrap}
+#pitchLabel{overflow:hidden;text-overflow:ellipsis}
+#skyTools button[aria-pressed=true]{background:var(--gold);color:#0b213a}
+#instrument[data-exchange=listen] #skyTools{display:none}
+#scorePlane.grid{background-image:linear-gradient(90deg,#deefff2b 1px,transparent 1px),
+ linear-gradient(#deefff3d 1px,transparent 1px),linear-gradient(#05132a55,#05132a77);
+ background-size:calc(100% / 32) 100%,100% calc(100% / 13),100% 100%}
+#scoreCount{right:12px}
+.tuneFields{display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;gap:9px;margin:17px 0}
+.tuneFields label{display:grid;gap:6px;color:var(--gold);font:550 13px system-ui}
+.tuneFields select{font:500 14px system-ui;border:1px solid #f5faff52;border-radius:10px;background:#12263e;
+ color:#fff8ea;width:100%;min-width:0;height:42px;padding-inline:8px;color-scheme:dark}
+#scaleNotes{font-variant-numeric:tabular-nums;line-height:1.9}
+#scaleActions{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#scaleActions button{padding:0 12px;min-height:40px;font-size:14px}
+@media(max-width:560px),(max-height:480px){
+ #skyTools{gap:1px;padding:3px 4px}
+ #skyTools button{width:33px;height:32px}
+ #skyTools #pitch{padding:0 6px;font-size:12px}
+ #skyTools #pitch svg{display:none}
+ #skyTools i{margin:0 2px}
+ #scoreCount{bottom:auto;top:4px;right:6px}
+ .tuneFields{grid-template-columns:1fr 1fr}
+ .tuneFields label:nth-child(2){grid-row:2;grid-column:1/-1}
+}
+@media(max-width:355px){#skyTools button{width:30px}}
+@media(forced-colors:active){#skyTools button[aria-pressed=true]{outline:1px solid Highlight}}
+
+#instrument.expanded :is(header,footer,#skyTools,#exchangeTools,#intro,#caption,#scoreCount){display:none}
+#restoreTools{position:absolute;top:calc(6px + env(safe-area-inset-top));left:50%;translate:-50% 0;
+ min-width:34px;width:34px;height:34px;opacity:.74;background:#07172bdf}
+#restoreTools:is(:hover,:focus-visible){opacity:1}
+#restoreTools svg{width:17px;height:17px}
+#instrument.expanded #toast{bottom:12%}
+@media(max-height:480px) and (min-width:520px){
+ dialog:has(.tuneFields){width:min(520px,94vw);padding:19px 24px}
+ dialog:has(.tuneFields) :is(h2,p){margin-block:6px;font-size:14px}
+ dialog:has(.tuneFields) h2{font-size:24px}
+ .tuneFields{grid-template-columns:1fr minmax(0,2fr) 1fr;margin:8px 0}
+ .tuneFields label:nth-child(2){grid-column:2;grid-row:1}
+ #scaleNotes{line-height:1.45}
+}
+
 #instrument header .studioActions,#studioPanel header :is(nav,#liquidGlass,#openTint){display:none}
 header{min-height:44px}
 @media(max-width:730px){header{min-height:36px}}
@@ -653,10 +704,24 @@ header{min-height:44px}
 #studioTracks .studioTrackSelect{justify-content:flex-start;min-height:42px;text-align:left;padding:6px 8px}
 #studioTracks small{display:block;color:var(--studio-text);font-size:10px;margin-top:3px}
 #studioTracks i{width:8px;height:8px;flex:none;border-radius:50%;background:var(--track-color)}
-#studioTracks .studioTrackMute,#studioMuteDrums,#studioUndo,#studioClear{font-size:11px}
+#studioTracks .studioTrackMute,#studioMuteDrums,#studioUndo,#studioRedo,#studioClear{font-size:11px}
 #studioPanel .studioSections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 #studioPanel .studioSections button{padding-inline:4px}
-#studioPanel .studioEdits button{min-height:29px}
+#studioPanel .studioEdits button{min-height:32px;padding-inline:7px;flex:auto}
+#studioPanel :is(.studioBridge,.studioProjectFiles){
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;
+ color:var(--studio-text);font-size:12px;line-height:1.45;
+}
+#studioPanel .studioBridge{
+ border-bottom:1px solid var(--studio-edge);padding:0 0 10px;
+}
+#studioPanel :is(.studioBridge,.studioProjectFiles) button{font-size:12px;min-height:34px}
+#studioPanel .studioBridge button[hidden]{display:none}
+#studioSyncDetail{flex:1 1 210px}
+#studioSaveWarning,#studioPanel #studioAudioError{color:var(--studio-gold)}
+#studioPanel #studioAudioError:not(:empty){margin-bottom:10px;font-size:13px}
+#studioPanel .studioProjectFiles{padding-top:4px}
+#studioPanel .studioProjectFiles button{background:transparent;color:var(--studio-text)}
 #studioPanel .studioArrangement{
  margin-top:10px;display:grid;grid-template-columns:100px minmax(0,1fr);gap:7px;align-items:center;
 }
@@ -674,6 +739,7 @@ header{min-height:44px}
  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;
  height:107px;padding:0 2px 3px;background:#070e19;border:1px solid #354055;border-radius:7px;overflow:hidden;
 }
+#studioKeys.studioBlackEdges{grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:6.25%}
 #studioKeys button.studioKey{
  display:flex;flex-direction:column;justify-content:end;gap:1px;padding:0 0 7px;min-height:0;
  border:1px solid #b8aea6;border-radius:0 0 5px 5px;background:linear-gradient(#c5c1bd,#faf2e5 44%,#e8d9c2);
@@ -719,6 +785,8 @@ header{min-height:44px}
 }
 @media(max-width:520px){
  #studioPanel .studioArrangement{grid-template-columns:minmax(0,1fr);gap:5px}
+ #studioSyncDetail{flex-basis:100%}
+ #studioPanel .studioBridge button{flex:1}
 }
 @media(max-width:520px),(pointer:coarse){
  #studioPanel .studioBeatPicker{display:flex}
@@ -728,7 +796,36 @@ header{min-height:44px}
 @media(pointer:coarse){
  #studioPanel :is(.studioPad,.studioTrackSelect,.studioStep){min-height:42px}
 }
+
+#installMoonwake {
+ width:100%;justify-content:space-between;padding:0 4px;color:var(--gold);
+ border-radius:0;border-top:1px solid #ffffff2e;margin-top:10px;font-size:14px;
+}
+#installMoonwake svg {width:17px;height:17px}
+#installDetails {display:flex;gap:14px;align-items:center;margin:8px 0 16px}
+#installDetails img {width:64px;height:64px;border-radius:15px}
+#installDetails p {font-size:14px;line-height:1.45;margin:0}
+#installDetails small {display:block;color:#bcd6ed;margin-top:4px;font-size:12px}
+#desktopApps {border-top:1px solid var(--edge);margin-top:16px;padding-top:6px}
+#desktopApps summary {line-height:44px;cursor:pointer}
+#desktopApps div {display:flex;gap:8px;flex-wrap:wrap}
+#desktopApps a {color:var(--gold)}
+#desktopApps div a {
+ display:flex;align-items:center;justify-content:center;flex:1 1 120px;
+ min-height:44px;font-size:14px;border:1px solid var(--edge);border-radius:14px;text-decoration:none;
+}
+#desktopApps div a:hover {border-color:var(--gold)}
+#desktopApps p.fine {margin-top:10px;margin-bottom:0}
+#installDownload {
+ display:flex;align-items:center;min-height:44px;justify-content:center;gap:8px;
+ color:var(--gold);font-size:14px;border-top:1px solid var(--edge);margin-top:18px;padding-top:10px;
+}
+#installDownload:focus-visible,#desktopApps :focus-visible {outline:2px solid var(--gold);outline-offset:3px}
 </style>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icons/moonwake-180.png">
+<meta name="apple-mobile-web-app-title" content="Moonwake">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <main id="instrument">
@@ -804,6 +901,18 @@ header{min-height:44px}
       <button id="studioWav" type="button" data-icon="download"><span>WAV</span></button>
     </div>
   </header>
+  <div id="skyTools" role="group" aria-label="Sky tools">
+    <button id="pitch" aria-label="Key, scale and octave" data-icon="music"><span id="pitchLabel"></span></button>
+    <i></i>
+    <button id="drawTool" aria-label="Draw stars" aria-pressed="true" data-icon="pencil"></button>
+    <button id="eraseTool" aria-label="Erase stars" aria-pressed="false" data-icon="eraser"></button>
+    <button id="moveTool" aria-label="Move a star" aria-pressed="false" data-icon="move"></button>
+    <i></i>
+    <button id="gridTool" aria-label="Show pitch grid" aria-pressed="false" data-icon="grid"></button>
+    <button id="redo" aria-label="Redo" data-icon="redo" disabled></button>
+    <button id="expandSky" aria-label="Draw on the full canvas" data-icon="expand"></button>
+  </div>
+  <button id="restoreTools" class="pill" aria-label="Show Sky tools" data-icon="exit" hidden></button>
   <span class="srOnly" id="skyInstructions">Arrow keys select time and pitch. Enter adds or erases a star. Delete erases. Space plays or pauses.</span>
   <span class="srOnly" id="cellStatus" role="status"></span>
   <div id="exchangeTools" hidden>
@@ -815,7 +924,7 @@ header{min-height:44px}
   <div id="intro">
     <div class="ornament"><i></i><svg viewBox="0 0 64 22"><path fill="currentColor" d="M32 0Q33 10 41 11Q33 12 32 22Q31 12 23 11Q31 10 32 0 M11 6L15 11L11 16L7 11Z M53 6L57 11L53 16L49 11Z"/></svg><i></i></div>
     <h1>Draw music in the <em>sky</em></h1>
-    <p>Draw above the shoreline. Go higher for pitch, right for time.</p>
+    <p>Draw on sky or water. Up for pitch, right for time.</p>
   </div>
   <div id="caption"></div>
   <div id="dedicationReveal" dir="auto" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -911,7 +1020,7 @@ const worlds=[
 ];
 const freq=m=>440*Math.pow(2,(m-69)/12);
 const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);return n};
-// Sky has only 39 fixed pitches. Reuse their PCM across device reconnects,
+// Reuse a bounded set of pitched samples across device reconnects,
 // offline renders and the live player. Studio keeps its own chromatic cache.
 const skySamples=new Map();
 let reflectionLevel=.5;
@@ -987,6 +1096,7 @@ function synthSample(engine,w,key,midi,levelScale){
  const rate=24000,end=Math.max(...partials.map(part=>part[3]))+.02;
  const buffer=engine.c.createBuffer(1,Math.ceil(end*rate)+1,rate),samples=buffer.getChannelData(0);
  for(const [ratio,level,attack,length,shape] of partials){
+  if(frequency*ratio>=rate/2)continue; // Avoid folding high overtones back into the audible range.
   const peak=levelScale*level,attackEnd=Math.round(attack*rate),decayEnd=Math.round(length*rate);
   const decay=(.00002/peak)**(1/(decayEnd-attackEnd)),tail=Math.round(.02*rate);
   const increment=frequency*ratio/rate;
@@ -1008,33 +1118,59 @@ function synthSample(engine,w,key,midi,levelScale){
  engine.samples.set(key,buffer);
  return buffer;
 }
-function scaleMidi(w,pitch){
- const {base,scale}=worlds[w];
- return base+12*Math.floor(pitch/5)+scale[pitch%5];
+const scaleCatalog={
+ majorPent:{label:'Major pentatonic',steps:[0,2,4,7,9]},
+ minorPent:{label:'Minor pentatonic',steps:[0,3,5,7,10]},
+ suspended:{label:'Suspended pentatonic',steps:[0,2,5,7,9]},
+ major:{label:'Major',steps:[0,2,4,5,7,9,11]},
+ minor:{label:'Natural minor',steps:[0,2,3,5,7,8,10]},
+ dorian:{label:'Dorian',steps:[0,2,3,5,7,9,10]},
+ mixolydian:{label:'Mixolydian',steps:[0,2,4,5,7,9,10]},
+ harmonicMinor:{label:'Harmonic minor',steps:[0,2,3,5,7,8,11]},
+ blues:{label:'Blues',steps:[0,3,5,6,7,10]},
+ chromatic:{label:'Chromatic',steps:[0,1,2,3,4,5,6,7,8,9,10,11]}
+};
+const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const midiLabel=midi=>pitchNames[midi%12]+(Math.floor(midi/12)-1);
+function defaultTuning(w){
+ const {base}=worlds[w];
+ return {root:base%12,scale:['majorPent','minorPent','suspended'][w],octave:Math.floor(base/12)-1};
 }
-function noteSample(engine,w,pitch){
- return synthSample({c:engine.c,samples:skySamples},w,w*13+pitch,scaleMidi(w,pitch),.27*(1-pitch*.024));
+function tuningValid(t){
+ return t===undefined || !!t && Number.isInteger(t.root) && t.root>=0 && t.root<12 &&
+  Number.isInteger(t.octave) && t.octave>=2 && t.octave<=5 && typeof t.scale==='string' && Object.hasOwn(scaleCatalog,t.scale);
+}
+function scaleMidi(w,pitch,t=defaultTuning(w)){
+ const steps=scaleCatalog[t.scale].steps;
+ return 12*(t.octave+1+Math.floor(pitch/steps.length))+t.root+steps[pitch%steps.length];
+}
+const skySampleKey=(w,p,midi)=>(w*13+p)*128+midi;
+function noteSample(engine,w,pitch,tuning){
+ const midi=scaleMidi(w,pitch,tuning),key=skySampleKey(w,pitch,midi);
+ const buffer=synthSample({c:engine.c,samples:skySamples},w,key,midi,.27*(1-pitch*.024));
+ if(skySamples.size>78)skySamples.delete(skySamples.keys().next().value);
+ return buffer;
 }
 let warmRequest;
-function warmInstrument(w){
- if(!window.AudioBuffer || warmRequest?.world===w)return;
- const request=warmRequest={world:w};
+function warmInstrument(w,tuning){
+ if(!window.AudioBuffer || warmRequest?.world===w && warmRequest.tuning===tuning)return;
+ const request=warmRequest={world:w,tuning};
  const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:250}):setTimeout(fn,24);
  // Preparing one pitch at a time needs no autoplay permission or audio device.
  const cache={c:{createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})}};
  let pitch=0;
  function next(){
   if(request!==warmRequest)return;
-  while(pitch<13 && skySamples.has(w*13+pitch))pitch++;
+  while(pitch<13 && skySamples.has(skySampleKey(w,pitch,scaleMidi(w,pitch,tuning))))pitch++;
   if(pitch===13)return;
-  try{noteSample(cache,w,pitch++)}catch{return} // Older browsers synthesize on demand.
+  try{noteSample(cache,w,pitch++,tuning)}catch{return} // Older browsers synthesize on demand.
   if(pitch<13)idle(next);
  }
  idle(next);
 }
-function strike(engine,w,pitch,t,volume=1){
+function strike(engine,w,pitch,t,volume=1,tuning){
  const {c,bus}=engine,source=c.createBufferSource();
- source.buffer=noteSample(engine,w,pitch);
+ source.buffer=noteSample(engine,w,pitch,tuning);
  const pan=c.createStereoPanner?c.createStereoPanner():c.createGain();
  if(pan.pan)pan.pan.value=(pitch-6)*.065;
  pan.connect(bus);
@@ -1048,16 +1184,18 @@ function strike(engine,w,pitch,t,volume=1){
 function chordAttacks(w,notes,column,t,step){
  const chord=notes.filter(n=>n.s===column);
  if(w===1)chord.sort((a,b)=>a.p-b.p);
- return chord.map((n,i)=>({n,time:t+(w===1?i*Math.min(.032,step*.23):0)}));
+ return chord.map((n,i)=>({n,time:t+(w===1?i*Math.min(.032,step*.23,.8*step/Math.max(1,chord.length-1)):0)}));
 }
-function harmony(engine,w,column,t,step){
- const root=freq(worlds[w].base-24);
+function harmony(engine,w,column,t,step,tuning){
+ const tonic=scaleMidi(w,0,tuning);
+ const root=freq(tonic-(tonic<41?12:24));
  if(w===0 && column%16===0){
   const hz=column===0?root:root*1.5;
   return [partial(engine,engine.bus,hz,t,.14,.06,step*8),partial(engine,engine.bus,2*hz,t,.05,.09,step*7)];
  }
  if(w===1 && [0,6,12].includes(column%16)){
-  const ratio=column%16===0?1:column%16===6?2**(.25):1.5;
+  const third=tuning && scaleCatalog[tuning.scale].steps.includes(4)?4:3;
+  const ratio=column%16===0?1:column%16===6?2**(third/12):1.5;
   return [partial(engine,engine.bus,root*ratio,t,.14,.008,step*3.5)];
  }
  if(w===2 && (column===0 || column===24)){
@@ -1079,15 +1217,15 @@ function waveFile(buffer,frames){
  }
  return new Blob([data],{type:'audio/wav'});
 }
-async function renderSkyLoop({notes,world,bpm},dry=false){
+async function renderSkyLoop({notes,world,bpm,tuning},dry=false){
  const rate=dry?24000:44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
  // Pre-roll two cycles so the last cycle includes the reverb and delay from its own ending.
  const offline=new OfflineAudioContext(2,frames*3,rate);
  const eng=dry?{c:offline,bus:offline.destination}:studio(offline);
  if(!dry)eng.echo.delayTime.value=2*step;
  for(let i=0;i<96;i++){
-  harmony(eng,world,i%32,i*step,step);
-  for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time);
+  harmony(eng,world,i%32,i*step,step,tuning);
+  for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time,1,tuning);
  }
  const rendered=await offline.startRendering();
  if(!dry)return waveFile(rendered,frames);
@@ -1106,8 +1244,6 @@ const sky=$('sky'),ctx=sky.getContext('2d'),water=$('water');
 const paintings=worlds.map(()=>{const pic=new Image();pic.alt='';$('scene').append(pic);return pic});
 let portrait;
 let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop,srcY;
-let layoutNoteLimit=22,wideDraft=false;
-const noteLimit=()=>wideDraft?64:layoutNoteLimit;
 let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,sceneAlpha=0,lastFrame=0;
 let starDensity = 50, starPulseStrength = 1;
 let customStarGlow = null, starGlowColor;
@@ -1208,6 +1344,8 @@ motionPreference.addEventListener('change',e=>{
  loadWater();
 });
 function resize(){
+ if($('instrument').hidden)return;
+ const oldW=W,oldTop=topEdge,oldBottom=bottomEdge;
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
  // Bound fill cost on large Retina displays; score positions stay in CSS pixels.
  D=Math.min(devicePixelRatio,2,Math.sqrt(6000000/(W*H)));
@@ -1218,7 +1356,7 @@ function resize(){
  const resolution=Math.min(D,1280/W,900/H);
  if(water.width!==Math.floor(W*resolution))water.width=Math.floor(W*resolution);
  if(water.height!==Math.floor(H*resolution))water.height=Math.floor(H*resolution);
- margin=Math.min(W*.05,78);
+ margin=0;
  const tall=W/H<.96;
  const painting=paintings[world],source=tall?worlds[world].tall:worlds[world].file;
  portrait=tall;
@@ -1239,24 +1377,26 @@ function resize(){
  scene.style.backgroundPosition='50% '+(srcTop<1?100*srcY/(1-srcTop):50)+'%';
  painting.style.cssText='width:'+100/srcScale+'%;height:'+100/srcTop+'%;left:'+(50-50/srcScale)+'%;top:'+(-100*srcY/srcTop)+'%';
  const plane=$('scorePlane');
+ const tools=$('skyTools');
  const headerBottom=Math.max(document.querySelector('header').getBoundingClientRect().bottom,
   $('liquidGlass').getBoundingClientRect().bottom,$('exchangeTools').getBoundingClientRect().bottom);
- topEdge=headerBottom+(H<480?16:27);
- bottomEdge=Math.min(H*horizon-10,document.querySelector('footer').getBoundingClientRect().top-6);
+ tools.style.top=headerBottom+(H<480?2:8)+'px';
+ topEdge=Math.max(headerBottom,tools.getBoundingClientRect().bottom)+(H<480?4:8);
+ bottomEdge=document.querySelector('footer').getBoundingClientRect().top-4;
+ if($('instrument').classList.contains('expanded')){topEdge=0;bottomEdge=H}
  plane.style.left=margin+'px';plane.style.right=margin+'px';plane.style.top=topEdge+'px';
  plane.style.height=Math.max(0,bottomEdge-topEdge)+'px';
  plane.hidden=bottomEdge-topEdge<32;
- layoutNoteLimit=W-2*margin>=32*28 && bottomEdge-topEdge>=13*12?64:22;
  updateScoreCount();
  playheadInk=ctx.createLinearGradient(0,topEdge,0,Math.max(topEdge+1,bottomEdge));
  playheadInk.addColorStop(0,'#fff2d760');playheadInk.addColorStop(.8,'#ffe7b3a8');playheadInk.addColorStop(1,'#ffe7b338');
  hover=null;
- if(gesture)endStroke();
+ if(gesture && (W!==oldW||oldTop!==topEdge||oldBottom!==bottomEdge))endStroke();
  layOutStarDust();
  ripples=[];sparks=[];dust=[];
 }
 function paintScene(){
- warmInstrument(world);
+ warmInstrument(world,tuning);
  updateStarGlow();
  resize();paintings.forEach((p,i)=>p.classList.toggle('active',i===world));
  document.documentElement.style.setProperty('--gold',worlds[world].color);
@@ -1459,7 +1599,16 @@ function frame(ms){
  }
  ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeStyle=noteLine;ctx.shadowColor='#331b00';ctx.shadowBlur=4;
  ctx.beginPath();
- ordered.forEach((n,i)=>{const [x,y]=pos(n);if(!i||n.s-ordered[i-1].s>8)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();
+ // Connect adjacent chords by pitch, without drawing through every note of a chord.
+ let last=[],next=[];
+ for(const n of ordered){
+  if(next.length&&next[0].s!==n.s){last=next;next=[]}
+  next.push(n);
+  if(!last.length||n.s-last[0].s>8)continue;
+  const from=last.reduce((best,q)=>Math.abs(n.p-q.p)<Math.abs(n.p-best.p)?q:best);
+  ctx.moveTo(...pos(from));ctx.lineTo(...pos(n));
+ }
+ ctx.stroke();
  ctx.shadowBlur=0;
  noteBrightness.fill(0);
  for(const light of lights){
@@ -1467,10 +1616,11 @@ function frame(ms){
   const key=light.s*13+light.p;
   noteBrightness[key]=Math.max(noteBrightness[key],clamp(1-(t-light.t)*1.32,0,1));
  }
+ const density=ordered.length>60?Math.min(1,W/575,(bottomEdge-topEdge)/210):1;
  for(const n of ordered){
   const [x,y]=pos(n),a=noteBrightness[n.s*13+n.p];
-  ctx.globalAlpha=1;ctx.fillStyle='#162139a8';ctx.beginPath();ctx.arc(x,y,5.6+3*a,0,tau);ctx.fill();
-  glow(x,y,20+28*a,.73,noteLight);gleam(x,y,10+a*9,.99,noteCore);
+  ctx.globalAlpha=1;ctx.fillStyle='#162139a8';ctx.beginPath();ctx.arc(x,y,Math.max(.5,(5.6+3*a)*density),0,tau);ctx.fill();
+  glow(x,y,(20+28*a)*density,.73,noteLight);gleam(x,y,(10+a*9)*density,.99,noteCore);
   if(world===1){
    ctx.fillStyle=noteCore;ctx.globalAlpha=.86;
    for(let i=0;i<4;i++){
@@ -1486,6 +1636,12 @@ function frame(ms){
  if(selected && !isListening() && bottomEdge>topEdge){
   const [x,y]=pos(selected);
   ctx.strokeStyle=noteCore;ctx.globalAlpha=.85;ctx.lineWidth=1;ctx.strokeRect(x-8,y-8,16,16);glow(x,y,19,.6,noteLight);gleam(x,y,8,.96,noteCore);
+ }
+ if(selected && !isListening() && $('scorePlane').classList.contains('grid')){
+  const [x,y]=pos(selected),label=midiLabel(scaleMidi(world,selected.p,tuning));
+  const left=clamp(x-19,1,W-40),top=y<topEdge+27?y+10:y-30;
+  ctx.globalAlpha=.96;ctx.fillStyle='#07172b';ctx.fillRect(left,top,38,19);
+  ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillStyle=noteCore;ctx.fillText(label,left+19,top+14);
  }
  if(dust.length){
   const age=t-letterTime;
@@ -1540,28 +1696,41 @@ const melodyLinks = (() => {
   }
 
   const invalid = () => { throw new Error('Invalid melody link'); };
-  function validate({world,bpm,notes,wish='',dedication=''}) {
+  // These identifiers are persisted in #x. Only append new scales.
+  const scales=['majorPent','minorPent','suspended','major','minor','dorian','mixolydian','harmonicMinor','blues','chromatic'];
+  function validate({world,bpm,notes,wish='',dedication='',tuning}) {
     if (!Number.isInteger(world) || world<0 || world>2 || !Number.isInteger(bpm) || bpm<48 || bpm>144 ||
-        !Array.isArray(notes) || !notes.length || notes.length>96 || typeof wish!=='string' || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
+        !Array.isArray(notes) || !notes.length || notes.length>416 || typeof wish!=='string' || wish.length>28 || /[\x00-\x1f\x7f]/.test(wish)) invalid();
     if(typeof dedication!=='string' || dedication.length>64 || /[\x00-\x1f\x7f]/.test(dedication)) invalid();
-    const seen = new Set(), columns = new Uint8Array(32);
+    const seen = new Set();
     for(const {s,p} of notes){
       if(!Number.isInteger(s) || !Number.isInteger(p) || s<0 || s>31 || p<0 || p>12 ||
-         ++columns[s]>3 || seen.has(s*16+p)) invalid();
+         seen.has(s*16+p)) invalid();
       seen.add(s*16+p);
     }
-    return dedication ? {world,bpm,notes,wish,dedication} : {world,bpm,notes,wish};
+    const song={world,bpm,notes,wish};
+    if(dedication)song.dedication=dedication;
+    if(tuning!==undefined){
+      const {root,scale,octave}=tuning||{};
+      if(!Number.isInteger(root) || root<0 || root>11 || !Number.isInteger(octave) || octave<2 || octave>5 || !scales.includes(scale))invalid();
+      song.tuning={root,scale,octave};
+    }
+    return song;
   }
 
   // Compact format. The first two bytes hold the world, tempo offset and count.
   // 0 means the exact wish recipe, 97 means the built-in sample. Other notes
   // need five bits for the time step and four for pitch, in original edit order.
   function create(song) {
-    const {world,bpm,notes,wish,dedication}=validate(song);
+    const {world,bpm,notes,wish,dedication,tuning}=validate(song);
+    const columns=new Uint8Array(32);
+    const extended=!!tuning || notes.length>96 || notes.some(({s})=>++columns[s]>3);
     const matches=pattern=>notes.length===pattern.length && notes.every(({s,p},i)=>s===pattern[i].s && p===pattern[i].p);
-    const count=wish && matches(compose(wish)) ? 0 : matches(tune) ? 97 : notes.length;
-    const bytes=[(world<<6)|((bpm-48)>>1), ((bpm&1)<<7)|count];
-    if(count>0 && count<=96){
+    const count=extended ? notes.length : wish && matches(compose(wish)) ? 0 : matches(tune) ? 97 : notes.length;
+    const bytes=extended ?
+      [world,bpm,tuning?.root??255,tuning?scales.indexOf(tuning.scale):0,tuning?.octave??0,count>>8,count&255] :
+      [(world<<6)|((bpm-48)>>1), ((bpm&1)<<7)|count];
+    if(extended || count>0 && count<=96){
       let bits=0,buffer=0;
       for(const {s,p} of notes){
         buffer=(buffer<<9)|(s<<4)|p;
@@ -1575,31 +1744,35 @@ const melodyLinks = (() => {
     }
     const encoder=new TextEncoder(), wishBytes=encoder.encode(wish);
     // Dedicated cards prefix the UTF-8 wish with its byte length.
-    if(dedication)bytes.push(wishBytes.length);
+    if(extended || dedication)bytes.push(wishBytes.length);
     bytes.push(...wishBytes);
     if(dedication)bytes.push(...encoder.encode(dedication));
     const crc=checksum(bytes);
-    return base+'lre'[world]+(dedication?'/#d':'/#s')+pack([...bytes,crc>>8,crc&255]);
+    return base+'lre'[world]+(extended?'/#x':dedication?'/#d':'/#s')+pack([...bytes,crc>>8,crc&255]);
   }
 
-  function compact(data, dedicated){
-    const world=data[0]>>6, bpm=48+((data[0]&63)<<1)+(data[1]>>7), count=data[1]&127;
-    if(count>97)invalid();
-    const end=2+(count===97?0:Math.ceil(count*9/8));
+  function compact(data,dedicated,extended){
+    const world=extended?data[0]:data[0]>>6, bpm=extended?data[1]:48+((data[0]&63)<<1)+(data[1]>>7);
+    const count=extended?(data[5]<<8)|data[6]:data[1]&127, header=extended?7:2;
+    const sample=!extended && count===97;
+    if(extended ? !count || count>416 : count>97)invalid();
+    const tuning=extended && data[2]!==255?{root:data[2],scale:scales[data[3]],octave:data[4]}:undefined;
+    if(extended && !tuning && (data[3]||data[4]))invalid();
+    const end=header+(sample?0:Math.ceil(count*9/8));
     if(end>data.length)invalid();
     const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
-    const split=dedicated ? end+1+data[end] : data.length;
-    if(dedicated && !(split<data.length))invalid();
-    const wish=decoder.decode(data.subarray(end+Number(dedicated),split));
-    const dedication=dedicated ? decoder.decode(data.subarray(split)) : '';
+    const split=dedicated || extended ? end+1+data[end] : data.length;
+    if(extended ? !(split<=data.length) : dedicated && !(split<data.length))invalid();
+    const wish=decoder.decode(data.subarray(end+Number(dedicated||extended),split));
+    const dedication=dedicated || extended ? decoder.decode(data.subarray(split)) : '';
     if(!count && !wish)invalid();
-    const notes=count===97?tune.slice():count===0?compose(wish):[];
-    for(let i=0;i<count && count!==97;i++){
-      const start=2+Math.floor(i*9/8), offset=(i*9)%8;
+    const notes=sample?tune.slice():count===0?compose(wish):[];
+    for(let i=0;i<count && !sample;i++){
+      const start=header+Math.floor(i*9/8), offset=(i*9)%8;
       const n=(((data[start]<<8)|data[start+1])>>(7-offset))&511;
       notes.push({s:n>>4,p:n&15});
     }
-    return validate({world,bpm,notes,wish,dedication});
+    return validate({world,bpm,notes,wish,dedication,tuning});
   }
 
   function createPair(original,reply){
@@ -1609,19 +1782,19 @@ const melodyLinks = (() => {
   }
   function read(hash) {
     if(hash.startsWith('#p')){
-      if(hash.length>1061)invalid();
+      if(hash.length>2053)invalid();
       const tokens=hash.slice(2).split('.');
-      if(tokens.length!==2 || tokens.some(token=>!/^([sd])[A-Za-z0-9_-]+$/.test(token)))invalid();
+      if(tokens.length!==2 || tokens.some(token=>!/^([sdx])[A-Za-z0-9_-]+$/.test(token)))invalid();
       return {parts:tokens.map(token=>read('#'+token))};
     }
-    const dedicated=hash.startsWith('#d'), short=dedicated || hash.startsWith('#s');
+    const extended=hash.startsWith('#x'), dedicated=hash.startsWith('#d'), short=extended || dedicated || hash.startsWith('#s');
     if (!short && !hash.startsWith('#m=')) return null;
     const token=hash.slice(short?2:3);
-    if (token.length>(dedicated?528:376) || !/^[A-Za-z0-9_-]{6,}$/.test(token)) invalid();
+    if (token.length>(extended?1024:dedicated?528:376) || !/^[A-Za-z0-9_-]{6,}$/.test(token)) invalid();
     const bytes=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
     const data=bytes.subarray(0,-2);
     if(pack(bytes)!==token || checksum(data)!==(bytes.at(-2)<<8 | bytes.at(-1)))invalid();
-    if(short)return compact(data,dedicated);
+    if(short)return compact(data,dedicated,extended);
     const [v,world,bpm,count]=data;
     if(v!==version || data.length<4+2*count)invalid();
     const notes=Array.from({length:count},(_,i)=>({s:data[4+2*i],p:data[5+2*i]}));
@@ -1671,7 +1844,7 @@ const chart=(()=>{
 
 function submitMelody(){
  if(isListening())return;
- const {world,bpm,notes}=score();
+ const {world,bpm,notes,tuning}=score();
  if(!notes.length){
   openBox('Enter a melody','<p>Draw some stars or play a sample. Open the trophy again when your tune is ready.</p><button id="tryTune" class="primary">Play a sample</button>');
   $('tryTune').onclick=()=>{panel.close();replace(tune.slice())};
@@ -1702,7 +1875,7 @@ function submitMelody(){
   }
   error.textContent='';publish.disabled=field.disabled=credit.disabled=back.disabled=true;publish.textContent='Publishing…';
   try{
-   const song={world,bpm,notes:notes.map(({s,p})=>({s,p}))};
+   const song={world,bpm,tuning,notes:notes.map(({s,p})=>({s,p}))};
    const {id,code}=await chart.request('publish',{title,artist,song});
    if(form.isConnected&&panel.open)showEntry({title,artist,song,id,code,mine:true,hearts:0,voted:false},'mine','Published');
   }catch(err){
@@ -1715,11 +1888,11 @@ function submitMelody(){
 function listenToEntry(entry){
  if(!boardDraft){
   boardDraft={song:score(),received,replyingTo,pair,partIndex,pairFinished,held:position(),playing,cardReady,
-   history:undoStack.slice(),dedication:{...dedication}};
+   history:undoStack.slice(),redo:redoStack.slice(),dedication:{...dedication}};
  }
  pause();pair=null;partIndex=0;pairFinished=false;replyingTo=null;received={...entry.song,wish:''};
  entryCredit=entry.title+' · '+artistLabel(entry);
- loadScore(received);undoStack=[];held=0;cardReady=true;
+ loadScore(received);undoStack=[];redoStack=[];held=0;cardReady=true;
  refresh();paintScene();
 }
 function returnToDraft(){
@@ -1727,7 +1900,7 @@ function returnToDraft(){
  const draft=boardDraft;
  pause();boardDraft=null;entryCredit='';
  received=draft.received;replyingTo=draft.replyingTo;pair=draft.pair;partIndex=draft.partIndex;pairFinished=draft.pairFinished;
- loadScore(draft.song);dedication=draft.dedication;undoStack=draft.history;held=draft.held;cardReady=draft.cardReady;
+ loadScore(draft.song);dedication=draft.dedication;undoStack=draft.history;redoStack=draft.redo;held=draft.held;cardReady=draft.cardReady;
  refresh();paintScene();if(draft.playing)begin(held);sky.focus();
 }
 $('returnDraft').onclick=returnToDraft;
@@ -2465,7 +2638,7 @@ function openPalm(){
   if(started)begin(held);
   else{
    draft={score:score(),dedication:{...dedication},held:position(),playing,cardReady};
-   pause();loadScore({world,bpm,notes:song.notes});held=0;cardReady=false;started=true;begin();
+   pause();loadScore({world,bpm,tuning,notes:song.notes});held=0;cardReady=false;started=true;begin();
   }
   handTrace=false;overlay.classList.remove('tracing');exit.hidden=false;
   lightNotes();
@@ -2474,17 +2647,23 @@ function openPalm(){
   if(!started||!draft)return;
   undoStack.push({...draft.score,dedication:draft.dedication});
   if(undoStack.length>60)undoStack.shift();
-  draft=null;refresh();
+  draft=null;redoStack=[];refresh();
   if(!beatMotion.matches){
    const box=overlay.getBoundingClientRect();
    palmFlight={start:performance.now(),origins:new Map(song.notes.map((n,i)=>
     [n,[box.left+song.points[i][0]*box.width,box.top+song.points[i][1]*box.height]]))};
   }
-  dispose();panel.close();
+  dispose();panel.close();saveSkyDraft();
  };
 }
 
 const icons={
+ expand:'<path d="M14 3h7v7M10 21H3v-7M21 3l-7 7M3 21l7-7"/>',
+ pencil:'<path d="m3 21 5-1L21 7l-4-4L4 16Zm11-15 4 4M4 16l4 4"/>',
+ eraser:'<path d="M4 17q-2-2 0-4l10-10 8 8-10 10H8Zm3-7 8 8m-5 3h12"/>',
+ move:'<path d="M12 2v20M2 12h20M8 6l4-4 4 4m0 12-4 4-4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>',
+ grid:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>',
+ redo:'<path d="M20 8H10a6 6 0 0 0 0 12h3M15 3l5 5-5 5"/>',
  trophy:'<path d="M6 3h12v5c0 4-2 7-6 7s-6-3-6-7V3ZM6 5H2c0 5 2 7 6 7m10-7h4q0 7-6 7M12 15v5m-5 1h10"/>',
  reload:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
@@ -2588,15 +2767,31 @@ let notice;
 const incomingCard=linkedScore()??embeddedScore();
 let pair=incomingCard?.parts??null, partIndex=0, pairStart=0, pairFinished=false;
 let received=pair?null:incomingCard, replyingTo=null;
-const seed=pair?.[0]??received;
+// Shared postcards and board entries must never overwrite a local composing session.
+const skyDraftKey='moonwake.sky.v1';
+let draftRevision=null,draftDirty=false,draftBlocked=false;
+function readSkyDraft(){
+ try{
+  draftRevision=localStorage.getItem(skyDraftKey);
+  if(!draftRevision)return null;
+  const draft=JSON.parse(draftRevision);
+  if(draft.notes?.length===0){
+   const checked=melodyLinks.validate({...draft,notes:[{s:0,p:0}]});
+   return {...checked,notes:[]};
+  }
+  return melodyLinks.validate(draft);
+ }catch{return null}
+}
+const seed=pair?.[0]??received??readSkyDraft();
+let tuning=seed?.tuning,skyTool='draw';
 let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes.slice()??[],wish=seed?.wish??'';
 let dedication={text:seed?.dedication || '', sealed:!!seed?.dedication}, revealAt=Infinity;
 function setDedication(text='',sealed=false){
  dedication={text,sealed};revealAt=Infinity;
  $('dedicationReveal').textContent='';
 }
-let playing=false,engine=null,muted=false,origin=0,stepNo=0,held=0,queue=[],undoStack=[],hover=null,gesture=null,cardReady=!!seed;
-const panel=$('panel'),score=()=>({world,bpm,notes:notes.map(n=>({...n})),wish,...(dedication.text?{dedication:dedication.text}:{})});
+let playing=false,engine=null,muted=false,origin=0,stepNo=0,held=0,queue=[],undoStack=[],redoStack=[],hover=null,gesture=null,cardReady=!!incomingCard;
+const panel=$('panel'),score=()=>({world,bpm,...(tuning?{tuning}:{}),notes:notes.map(n=>({...n})),wish,...(dedication.text?{dedication:dedication.text}:{})});
 for(const button of document.querySelectorAll('[data-icon]')){
  button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
  if(!button.querySelector('span')&&button.id!=='close')button.dataset.tip='';
@@ -2608,7 +2803,7 @@ let boardDraft=null,entryCredit='';
 function isListening(){return !!(received||pair)}
 function describeCell(){
  const occupied=notes.some(n=>n.s===cursor.s && n.p===cursor.p);
- const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, pitch '+(cursor.p+1)+' of 13, '+(occupied?'star':'empty')+'.';
+ const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, '+midiLabel(scaleMidi(world,cursor.p,tuning))+', pitch '+(cursor.p+1)+' of 13, '+(occupied?'star':'empty')+'.';
  if($('cellStatus').textContent!==description)$('cellStatus').textContent=description;
 }
 sky.onfocus=describeCell;
@@ -2617,7 +2812,7 @@ function announce(s){
  notice=setTimeout(()=>$('toast').classList.remove('show'),2050);
 }
 function loadScore(song){
- world=song.world;bpm=song.bpm;notes=song.notes.slice();wideDraft=notes.length>22;wish=song.wish||'';
+ world=song.world;bpm=song.bpm;notes=song.notes.slice();tuning=song.tuning;wish=song.wish||'';
  setDedication(song.dedication,!!song.dedication);
  lights=[];dust=[];hover=null;gesture=null;sky.style.cursor='default';
 }
@@ -2626,8 +2821,8 @@ function startReply(original){
  entryCredit='';boardDraft=null;
  pause();if(panel.open)panel.close();
  replyingTo=original;pair=null;received=null;pairFinished=false;partIndex=0;
- loadScore({world:original.world,bpm:original.bpm,notes:[]});
- held=0;undoStack=[];cardReady=false;
+ loadScore({world:original.world,bpm:original.bpm,tuning:original.tuning,notes:[]});
+ held=0;undoStack=[];redoStack=[];cardReady=false;
  refresh();paintScene();sky.focus();
 }
 $('replyAction').onclick=()=>startReply(pair?pair[1]:received);
@@ -2636,7 +2831,7 @@ function editCopy(){
  if(!source)return;
  pause();if(panel.open)panel.close();
  pair=null;received=null;replyingTo=null;pairFinished=false;partIndex=0;boardDraft=null;entryCredit='';
- loadScore(source);held=0;cardReady=false;undoStack=[];
+ loadScore(source);held=0;cardReady=false;undoStack=[];redoStack=[];
  refresh();paintScene();sky.focus();announce('Editing a copy in the sky.');
 }
 $('editCopy').onclick=editCopy;
@@ -2661,14 +2856,16 @@ function refreshExchange(){
  if($('skyInstructions').textContent!==instructions)$('skyInstructions').textContent=instructions;
 }
 function updateScoreCount(){
- if(notes.length>22)wideDraft=true;
- if(!notes.length)wideDraft=false;
- const limit=noteLimit();
- const count=isListening()||notes.length>limit?notes.length+' notes':notes.length+' / '+limit+' notes';
+ const count=notes.length+(notes.length===1?' note':' notes');
  if($('scoreCount').textContent!==count)$('scoreCount').textContent=count;
 }
 function refresh(){
  refreshExchange();updateScoreCount();
+ const key=tuning??defaultTuning(world);
+ const label=pitchNames[key.root]+key.octave+' · '+scaleCatalog[key.scale].label.replace('pentatonic','pent.');
+ if($('pitchLabel').textContent!==label)$('pitchLabel').textContent=label;
+ $('redo').disabled=isListening()||!redoStack.length;
+ if(!gesture && draftDirty)saveSkyDraft();
  $('instrument').dataset.world=world;
  const headline=replyingTo?'Draw your <em>reply</em>':'Draw music in the <em>sky</em>';
  if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
@@ -2686,8 +2883,26 @@ function refresh(){
  Array.from($('worldDots').children).forEach((dot,i)=>dot.classList.toggle('on',i===world));
  $('bpm').textContent=bpm;
 }
+function saveSkyDraft(){
+ draftDirty=false;
+ if(isListening()||replyingTo||disposePalm||draftBlocked)return;
+ try{
+  if(localStorage.getItem(skyDraftKey)!==draftRevision){
+   draftBlocked=true;announce('Another tab saved a draft. Save this melody separately.');return;
+  }
+  const draft=JSON.stringify({world,bpm,notes,tuning});
+  localStorage.setItem(skyDraftKey,draft);draftRevision=draft;
+ }catch{draftBlocked=true;announce('Local storage unavailable. Save a copy before closing.')}
+}
+function snapshot(){return {...score(),dedication:{...dedication}}}
 function remember(){
- undoStack.push({notes:notes.slice(),wideDraft,wish,world,bpm,dedication});if(undoStack.length>60)undoStack.shift();
+ undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();
+ redoStack=[];draftDirty=true;
+}
+function applyStudioLayer(layer){
+ if(isListening())return;
+ pause();remember();loadScore(layer);held=0;cardReady=false;
+ refresh();paintScene();sky.focus();announce('Studio layer copied to Sky. Undo restores your previous melody.');
 }
 function audio(){
  if(!engine || engine.c.state==='closed'){
@@ -2763,13 +2978,12 @@ function syncPlaybackPulse(now){
 beatMotion.addEventListener('change',()=>paintGlass(0,0));
 // A failed voice must never make the timer retry an entire chord. Use a
 // simple pitched oscillator if the browser cannot start the sampled voice.
-function playNote(w,n,t,volume=1){
+function playNote(w,n,t,volume=1,key=tuning){
  if(!validCell(n))return null;
- try{return strike(engine,w,n.p,t,volume)}
+ try{return strike(engine,w,n.p,t,volume,key)}
  catch(error){
   if(!engine.reportedVoiceError){console.warn('Melody voice unavailable',error);engine.reportedVoiceError=true}
-  const instrument=worlds[w];
-  const hz=freq(instrument.base+12*Math.floor(n.p/5)+instrument.scale[n.p%5]);
+  const hz=freq(scaleMidi(w,n.p,key));
   try{return partial(engine,engine.bus,hz,t,.2*volume,.01,.9)}
   catch{
    if(!engine.reportedSilentNote){announce('A note could not sound on this device.');engine.reportedSilentNote=true}
@@ -2779,12 +2993,13 @@ function playNote(w,n,t,volume=1){
 }
 function soundStep(songWorld,songNotes,s,t,dt,part,audibleFrom=t){
  if(audibleFrom===t && pair && part===1 && s===0)engine.echo.delayTime.setValueAtTime(2*dt,t);
- const bass=audibleFrom===t?harmony(engine,songWorld,s,t,dt):[];
+ const key=pair?pair[part].tuning:tuning;
+ const bass=audibleFrom===t?harmony(engine,songWorld,s,t,dt,key):[];
  const attacks=chordAttacks(songWorld,songNotes,s,t,dt).filter(a=>a.time>=audibleFrom);
  const chord=attacks.map(a=>a.n);
  const voices=new Map();
  for(const {n,time} of attacks){
-  const voice=playNote(songWorld,n,time);if(voice)voices.set(n.p,voice);
+  const voice=playNote(songWorld,n,time,1,key);if(voice)voices.set(n.p,voice);
  }
  return {column:s,chord,attacks,voices,bass,t,dt,part,audibleFrom,world:songWorld};
 }
@@ -2962,7 +3177,8 @@ function changeTempo(value){
 }
 function changeWorld(i){
  if(isListening())return;
- const previous=world;
+ if((i+worlds.length)%worlds.length===world)return;
+ remember();const previous=world;
  world=(i+worlds.length)%worlds.length;
  if(playing){
   const now=engine.c.currentTime;
@@ -2981,7 +3197,7 @@ function changeWorld(i){
 }
 function replace(list,title=''){
  if(isListening())return;
- remember();setDedication();wideDraft=false;notes=list.slice(0,layoutNoteLimit);wish=title;held=0;cardReady=false;dust=[];lights=[];
+ remember();setDedication();notes=list.slice();wish=title;held=0;cardReady=false;dust=[];lights=[];
  if(notes.length)begin();else {pause();held=0}
  refresh();
 }
@@ -2992,12 +3208,17 @@ function toggle(){
  if(!notes.length && isListening())return;
  if(!notes.length)replace(tune.slice());else begin(held);
 }
-function undo(){
- if(isListening())return;
- if(!undoStack.length)return;
- const last=undoStack.pop();setDedication(last.dedication.text,last.dedication.sealed);notes=last.notes;wideDraft=last.wideDraft;wish=last.wish;dust=[];cardReady=false;
- if(!notes.length){pause();held=0}else begin(playing?position():0);refresh();
+function restoreEdit(from,to){
+ if(isListening()||!from.length||gesture)return;
+ const wasPlaying=playing,phase=position();
+ to.push(snapshot());const last=from.pop();
+ pause();loadScore({...last,dedication:''});dedication=last.dedication;cardReady=false;
+ held=notes.length?phase:0;draftDirty=true;
+ if(wasPlaying&&notes.length)begin(held);
+ refresh();paintScene();
 }
+function undo(){restoreEdit(undoStack,redoStack)}
+function redo(){restoreEdit(redoStack,undoStack)}
 function locate(e){
  const x=e.clientX,y=e.clientY;
  if(!(x>=margin && x<W-margin && y>=topEdge && y<bottomEdge))return null;
@@ -3008,7 +3229,7 @@ function preview(n){
  if(!eng || gesture?.nextPreview>eng.c.currentTime+.12)return;
  // Finish cold synthesis before assigning the deadline. playNote still has
  // an oscillator fallback if the browser cannot allocate a sample.
- try{noteSample(eng,world,n.p)}catch{}
+ try{noteSample(eng,world,n.p,tuning)}catch{}
  const now=eng.c.currentTime;
  // Coalesced pointer events can cross several cells in one callback. Keep
  // their attacks distinct, and reuse a loop attack when it is already due.
@@ -3051,20 +3272,6 @@ function put(n,hear=true){
  if(gesture?.erase)return eraseCell(n);
  const column=notes.filter(q=>q.s===n.s);
  if(column.some(q=>q.p===n.p))return;
- const limit=noteLimit();
- if(notes.length>=limit){
-  if(!gesture?.limitShown){
-   const needed=notes.length-limit+1;
-   announce('This sky holds '+limit+' notes. Remove '+(needed===1?'one star':needed+' stars')+' to add another.');
-  }
-  if(gesture)gesture.limitShown=true;
-  return;
- }
- if(column.length>=3){
-  if(!gesture?.full)announce('This chord has three stars. Try the next column.');
-  if(gesture)gesture.full=true;
-  return;
- }
  rememberNoteEdit();notes.push(n);updatePendingColumn(n.s);if(hear)preview(n);return true;
 }
 sky.onpointerdown=e=>{
@@ -3082,7 +3289,10 @@ sky.onpointerdown=e=>{
  if(nearest)n=nearest;
  const existing=notes.some(q=>q.s===n.s && q.p===n.p),onStar=!!nearest;
  Object.assign(cursor,n);
- gesture={id:e.pointerId,last:n,x:e.clientX,y:e.clientY,tapToErase:onStar,erase:e.shiftKey&&onStar};hover=null;
+ const erase=skyTool==='erase'||e.shiftKey,move=skyTool==='move'&&!erase;
+ if(move&&!existing){sky.releasePointerCapture(e.pointerId);return}
+ gesture={id:e.pointerId,last:n,x:e.clientX,y:e.clientY,tapToErase:onStar&&!move,erase,move};hover=null;
+ if(move||erase&&!notes.length)return;
  if(!notes.length)begin(n.s+.04);
  if(!existing||gesture.erase)put(n);
  refresh();
@@ -3095,6 +3305,14 @@ function drawTo(e){
  if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.tapToErase=false;
  if(!validCell(n)||prev.s===n.s&&prev.p===n.p)return false;
  gesture.tapToErase=false;
+ if(gesture.move){
+  if(notes.some(q=>q.s===n.s&&q.p===n.p))return false;
+  const index=notes.findIndex(q=>q.s===prev.s&&q.p===prev.p);
+  if(index<0)return false;
+  rememberNoteEdit();notes[index]=n;gesture.last=n;
+  updatePendingColumn(prev.s);if(prev.s!==n.s)updatePendingColumn(n.s);
+  preview(n);return true;
+ }
  const steps=Math.max(Math.abs(n.s-prev.s),Math.abs(n.p-prev.p));
  let changed=false;
  for(let k=1;k<steps;k++){
@@ -3139,6 +3357,67 @@ function openBox(title,content){
 panel.addEventListener('close',()=>{if(!panel.open && disposePalm)disposePalm()});
 panel.onclick=e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}};
 $('close').onclick=()=>panel.close();
+function expandSky(on){
+ endStroke();$('instrument').classList.toggle('expanded',on);
+ $('restoreTools').hidden=!on;
+ resize();sky.focus({preventScroll:true});
+ if(on)announce('Full canvas · Tap the top button or press Escape to return');
+}
+$('expandSky').onclick=()=>expandSky(true);
+$('restoreTools').onclick=()=>expandSky(false);
+$('redo').onclick=redo;
+for(const mode of ['draw','erase','move']){
+ $(mode+'Tool').onclick=()=>{
+  skyTool=mode;
+  for(const tool of ['draw','erase','move'])$(tool+'Tool').setAttribute('aria-pressed',String(tool===mode));
+  sky.focus({preventScroll:true});
+ };
+}
+$('gridTool').onclick=()=>{
+ const on=$('scorePlane').classList.toggle('grid');
+ $('gridTool').setAttribute('aria-pressed',String(on));
+ $('gridTool').setAttribute('aria-label',on?'Hide pitch grid':'Show pitch grid');
+};
+$('pitch').onclick=()=>{
+ if(isListening())return;
+ const options=items=>items.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('');
+ openBox('Key & scale','<p>Change the pitch of every row. Your stars stay in place.</p>'+
+  '<div class="tuneFields"><label>Key<select id="keyRoot">'+options(Object.entries(pitchNames))+'</select></label>'+
+  '<label>Scale<select id="keyScale">'+options(Object.entries(scaleCatalog).map(([id,s])=>[id,s.label]))+'</select></label>'+
+  '<label>Octave<select id="keyOctave">'+options([2,3,4,5].map(n=>[n,n]))+'</select></label></div>'+
+  '<p id="scaleNotes" aria-live="polite"></p><div id="scaleActions"><button id="worldScale" class="pill">World default</button>'+
+  '<button id="hearKey" class="pill">Preview</button><button id="applyKey" class="primary">Apply</button></div>');
+ let follow=!tuning;
+ const selected=()=>({root:+$('keyRoot').value,scale:$('keyScale').value,octave:+$('keyOctave').value});
+ function showNotes(){
+  const key=selected();
+  $('scaleNotes').textContent=Array.from({length:13},(_,p)=>midiLabel(scaleMidi(world,p,key))).join('  ·  ');
+  $('worldScale').setAttribute('aria-pressed',String(follow));
+  $('worldScale').textContent=follow?'✓ World default':'World default';
+ }
+ function fill(key){
+  $('keyRoot').value=key.root;$('keyScale').value=key.scale;$('keyOctave').value=key.octave;showNotes();
+ }
+ fill(tuning??defaultTuning(world));
+ for(const field of document.querySelectorAll('.tuneFields select'))field.onchange=()=>{follow=false;showNotes()};
+ $('worldScale').onclick=()=>{follow=true;fill(defaultTuning(world))};
+ let previews=[];
+ function stopPreview(){for(const voice of previews)voice?.stop();previews=[]}
+ panel.addEventListener('close',stopPreview,{once:true});
+ $('hearKey').onclick=()=>{
+  const eng=audio();if(!eng)return;
+  stopPreview();const key=selected(),start=eng.c.currentTime+.025;
+  for(let p=0;p<=scaleCatalog[key.scale].steps.length;p++)previews.push(playNote(world,{s:0,p},start+p*.15,.65,key));
+ };
+ $('applyKey').onclick=()=>{
+  const key=follow?undefined:selected();
+  stopPreview();panel.close();
+  if(JSON.stringify(tuning)===JSON.stringify(key))return;
+  remember();tuning=key;warmInstrument(world,tuning);
+  if(playing)begin(position());
+  refresh();sky.focus({preventScroll:true});
+ };
+};
 $('play').onclick=toggle;$('clear').onclick=()=>replace([]);$('undo').onclick=undo;
 $('random').onclick=()=>{replace(compose(String(Math.random())));shower(3)};
 $('prev').onclick=()=>changeWorld(world-1);$('next').onclick=()=>changeWorld(world+1);
@@ -3148,7 +3427,8 @@ $('world').onclick=()=>{
 };
 $('tempo').onclick=()=>{
  openBox('Tempo','<label for="speed" id="speedLabel">'+bpm+' BPM</label><input type="range" min="48" max="144" value="'+bpm+'" id="speed"><button class="primary" id="done">Done</button>');
- $('speed').oninput=e=>{changeTempo(+e.target.value);$('speedLabel').textContent=bpm+' BPM'};
+ let changed=false;
+ $('speed').oninput=e=>{if(!changed)remember();else draftDirty=true;changed=true;changeTempo(+e.target.value);$('speedLabel').textContent=bpm+' BPM'};
  $('done').onclick=()=>panel.close();
 };
 $('sound').onclick=()=>{
@@ -3160,7 +3440,7 @@ $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exi
 document.onfullscreenchange=()=>{setButtonIcon($('full'),document.fullscreenElement?'exit':'full');$('full').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen')};
 function walkthrough(step=0,fromShare=false){
  const steps=[
-  ['Draw a melody','Draw above the shoreline. The eight numbered divisions are beats. This layout holds '+noteLimit()+' notes. The lake reflects the sound. A stroke ends when it leaves the sky. Higher stars play higher notes. Stack up to three stars for a chord, or tap a star again to erase it. Drag from a star to extend the melody. Shift-drag from a star to erase a run. Undo takes back a stroke.'],
+  ['Draw a melody','Draw anywhere between the tools and the player, including on the water. Eight beats contain 32 steps. Each step holds all 13 pitches. Tap a star to erase it, drag to draw, or switch to Erase or Move. Grid shows the cells. Tap the key to change the scale and octave. Undo and redo work one stroke at a time.'],
   ['Listen to your sky','Time runs left to right over eight beats. Gaps leave rests and each instrument sets how long a note rings. Press Play to hear the loop. Use the world arrows to hear the same shape as even piano, rolling harp or spacious bells and BPM to change the tempo. Open Make a wish to turn words into music, or choose Play your palm to play the lines on your hand.'],
   ['Send a dedication','Open Share and enter a short message under Hidden dedication. Copy the link or send it on WhatsApp. Your listener presses Play, and the stars spell the message when the last note sounds. A friend can also choose Reply with a melody to draw an answer and send both parts back.'],
   ['Make it yours','Under Adjust, Lake reflections sends notes into reverb and a tempo-synced echo. Tab to the sky and use arrows to select time and pitch, Enter to toggle a star, Delete to erase, Space to play and Z to undo. Shared melodies open in Listen. Choose Edit a copy to change one.']
@@ -3303,7 +3583,12 @@ $('save').onclick=async()=>{
  }
  if(!notes.length){openBox('Save a loop','<p>Draw some notes first, or start with a sample melody and make it your own.</p><button id="sample" class="primary">Play a sample</button>');$('sample').onclick=()=>{panel.close();toggle()};return}
  const song=score();
- openBox('Save your loop','<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+(480/bpm).toFixed(1)+' seconds</p><button class="option" id="wav">'+icon('music')+'<span><strong>Audio loop</strong><small>Stereo WAV · Seamless playback</small></span></button><button class="option" id="card">'+icon('card')+'<span><strong>Musical postcard</strong><small>Playable offline · HTML file</small></span></button><p id="status" role="status"></p>');
+ openBox('Save your loop','<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+(480/bpm).toFixed(1)+' seconds</p><button class="option" id="wav">'+icon('music')+'<span><strong>Audio loop</strong><small>Stereo WAV · Seamless playback</small></span></button><button class="option" id="skyMidi">'+icon('download')+'<span><strong>MIDI sequence</strong><small>Two bars · Drawn notes only</small></span></button><button class="option" id="card">'+icon('card')+'<span><strong>Musical postcard</strong><small>Playable offline · HTML file</small></span></button><p id="status" role="status"></p>');
+ $('skyMidi').onclick=()=>{
+  const songCopy=studioSong.create(song);
+  download(studioSong.midi(songCopy,studioSong.plan(songCopy).slice(0,32)),'Moonwake - '+worlds[song.world].name+'.mid');
+  $('status').textContent='Your MIDI file is ready.';
+ };
  for(const id of ['wav','card'])$(id).onclick=async()=>{
   const status=$('status'),item=$(id);item.disabled=true;status.textContent=id==='wav'?'Rendering audio…':'Packing the postcard…';
   try{
@@ -3316,6 +3601,7 @@ $('save').onclick=async()=>{
 };
 document.addEventListener('keydown',e=>{
  if($('instrument').hidden||panel.open||e.altKey||!$('tintMenu').hidden||e.target===$('openTint'))return;
+ if(e.key==='Escape'&&!$('restoreTools').hidden){e.preventDefault();expandSky(false);return}
  if(e.target===$('liquidGlass')&&['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
  if(e.code==='Space' && e.target.closest('button'))return;
  if(isListening()){
@@ -3324,7 +3610,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.target===$('replyAction'))return;
  const key=e.key.toLowerCase();
- if(key==='z'&&!e.shiftKey){e.preventDefault();undo();return}
+ if(key==='z'||key==='y'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(e.shiftKey||key==='y')redo();else undo();return}
  if(e.ctrlKey||e.metaKey)return;
  if(e.target===sky && key.startsWith('arrow')){
   e.preventDefault();
@@ -3351,12 +3637,13 @@ document.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('hashchange',()=>{
+ if(!$('restoreTools').hidden)expandSky(false);
  if(openChartLink())return;
  const incoming=linkedScore();
  if(!incoming)return;
  if(disposePalm)disposePalm();
  if(panel.open)panel.close();
- pause();boardDraft=null;entryCredit='';gesture=null;undoStack=[];held=0;dust=[];lights=[];hover=null;
+ pause();boardDraft=null;entryCredit='';gesture=null;undoStack=[];redoStack=[];held=0;dust=[];lights=[];hover=null;
  pair=incoming.parts??null;partIndex=0;pairFinished=false;replyingTo=null;
  received=pair?null:incoming;loadScore(pair?.[0]??incoming);
  cardReady=true;refresh();paintScene();
@@ -3422,6 +3709,45 @@ const studioSong = (() => {
  ];
  const version = 1;
  const integerIn = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+ const rows = 13;
+
+ // Keep the scale per layer, but store each note as an absolute pitch so
+ // importing a different key never transposes another part or section.
+ function pitches(song,section,track) {
+  const tuning = song.scenes[section].tunings?.[track] ?? song.tuning;
+  return Array.from({length:rows},(_,p) => scaleMidi(song.world,p,tuning));
+ }
+ function skyNotes(source) {
+  return source.notes.map(({s,p}) => ({step:s,midi:scaleMidi(source.world,p,source.tuning)}));
+ }
+ function importLayer(song,section,track,source) {
+  const scene = song.scenes[section];
+  scene.tunings ??= tracks.map(() => null);
+  scene.tunings[track] = source.tuning ?? defaultTuning(source.world);
+  scene.tracks[track] = skyNotes(source);
+  song.bpm = source.bpm;
+ }
+ function exportLayer(song,section,track) {
+  const scene = song.scenes[section], line = scene.tracks[track], scale = pitches(song,section,track);
+  let tuning = scene.tunings?.[track] ?? song.tuning ?? defaultTuning(song.world);
+  let notes = line.map(({step,midi}) => ({s:step,p:scale.indexOf(midi)}));
+  if (notes.some(note => note.p < 0)) {
+   // A one-octave chromatic recording can still transfer with no rounding.
+   // B5 (MIDI 83) is the highest available starting key.
+   const base = Math.min(83,...line.map(note => note.midi));
+   tuning = {scale:'chromatic',root:base%12,octave:Math.floor(base/12)-1};
+   notes = line.map(({step,midi}) => ({s:step,p:midi-base}));
+   if (!tuningValid(tuning) || notes.some(({p}) => p >= rows)) return null;
+  }
+  return {world:track,bpm:song.bpm,tuning,notes};
+ }
+ function matchesSky(song,section,track,source,{matchInstrument=true,matchScale=true}={}) {
+  const line = song.scenes[section].tracks[track];
+  if (song.bpm !== source.bpm || (matchInstrument && track !== source.world) || line.length !== source.notes.length) return false;
+  if (matchScale && pitches(song,section,track).some((midi,p) => midi !== scaleMidi(source.world,p,source.tuning))) return false;
+  const cells = new Set(line.map(({step,midi}) => step*128+midi));
+  return source.notes.every(({s,p}) => cells.has(s*128+scaleMidi(source.world,p,source.tuning)));
+ }
 
  function create(source) {
   const fromMelody = Boolean(source?.notes?.length);
@@ -3430,19 +3756,21 @@ const studioSong = (() => {
   const scenes = demo.map((scene,index) => ({
    tracks:scene.map((line,track) => {
     if (fromMelody) {
-     return index === 0 && track === world ? source.notes.map(({s,p}) => ({step:s,midi:scaleMidi(world,p)})) : [];
+     return index === 0 && track === world ? skyNotes(source) : [];
     }
     return line.map(([step,pitch]) => ({step,midi:scaleMidi(world,pitch)}));
    }),
    drums:demoDrums[index].map(hits => fromMelody ? [] : hits.slice())
   }));
-  return {version, name, world, bpm:fromMelody ? source.bpm : 82,
+  return {version, name, world, followsSky:true, ...(fromMelody && source.tuning ? {tuning:source.tuning} : {}), bpm:fromMelody ? source.bpm : 82,
    reflections:reflectionLevel, order:fromMelody ? [0,0,0] : [0,1,0], muted:[false,false,false,false], scenes};
  }
 
  function validate(song) {
   if (song?.version !== version || typeof song.name !== 'string' || !song.name.trim() || song.name.length > 40 ||
       !integerIn(song.world,0,worlds.length-1) || !integerIn(song.bpm,48,144) ||
+      (song.tuning !== undefined && !tuningValid(song.tuning)) ||
+      (song.followsSky !== undefined && typeof song.followsSky !== 'boolean') ||
       !Number.isFinite(song.reflections) || song.reflections < 0 || song.reflections > 1 ||
       !Array.isArray(song.order) || song.order.length !== 3 || !song.order.every(i => integerIn(i,0,1)) ||
       !Array.isArray(song.muted) || song.muted.length !== 4 || !song.muted.every(value => typeof value === 'boolean') ||
@@ -3450,12 +3778,14 @@ const studioSong = (() => {
   for (const scene of song.scenes) {
    if (!Array.isArray(scene?.tracks) || scene.tracks.length !== tracks.length ||
        !Array.isArray(scene.drums) || scene.drums.length !== kit.length) return null;
+   if (scene.tunings !== undefined && (!Array.isArray(scene.tunings) || scene.tunings.length !== tracks.length ||
+       !scene.tunings.every(t => t === null || tuningValid(t)))) return null;
    for (const line of scene.tracks) {
-    if (!Array.isArray(line) || line.length > steps * 3) return null;
+    if (!Array.isArray(line) || line.length > steps * rows) return null;
     const counts = new Uint8Array(steps), seen = new Set();
     for (const note of line) {
-     if (!integerIn(note?.step,0,steps-1) || !integerIn(note.midi,scaleMidi(song.world,0),scaleMidi(song.world,12)) ||
-         ++counts[note.step] > 3) return null;
+     if (!integerIn(note?.step,0,steps-1) || !integerIn(note.midi,0,127) ||
+         ++counts[note.step] > rows) return null;
      const key = note.step * 128 + note.midi;
      if (seen.has(key)) return null;
      seen.add(key);
@@ -3572,7 +3902,7 @@ const studioSong = (() => {
   return audio;
  }
 
- function voice(audio,event,at,audition=false) {
+ function voice(audio,event,at,audition=false,offset=0) {
   const {c} = audio, {track,drum,midi:pitch} = event;
   const part = track === 3 ? kit[drum] : tracks[track];
   const source = c.createBufferSource();
@@ -3581,9 +3911,13 @@ const studioSong = (() => {
   if (pan.pan) pan.pan.value = part.pan;
   pan.connect(audition ? audio.bus : audio.lanes[track]);
   const level = gain(c,part.level,pan);
+  if (offset) {
+   level.gain.setValueAtTime(0,at);
+   level.gain.linearRampToValueAtTime(part.level,at+.01);
+  }
   source.connect(level);
-  startVoice(audio,source,at,() => { level.disconnect();pan.disconnect(); });
-  return {source,level};
+  startVoice(audio,source,at,() => { level.disconnect();pan.disconnect(); },offset);
+  return {source,level,at};
  }
 
  const tail = 5;
@@ -3596,24 +3930,24 @@ const studioSong = (() => {
   return waveFile(await offline.startRendering(),frames);
  }
 
- return {steps,drumSteps,sections,tracks,kit,tail,create,validate,plan,midi,engine,voice,wav};
+ return {steps,rows,drumSteps,sections,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,plan,midi,engine,voice,wav};
 })();
 
 (() => {
- const {steps,drumSteps,tracks,kit,sections} = studioSong;
+ const {steps,rows,drumSteps,tracks,kit,sections} = studioSong;
  const mode = $('studioPanel'), instrument = $('instrument'), canvas = $('studioSky');
  const header = instrument.querySelector('header');
  const ctx = canvas.getContext('2d'), storageKey = 'moonwake.studio.song.v1';
  const playButton = $('studioPlay'), recordButton = $('studioRecord');
  const shortcuts = ['a','w','s','d','r','f','t','g','y','h','j','i','k'];
- const pitchNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
- const pitchName = midi => pitchNames[midi%12]+(Math.floor(midi/12)-1);
- const history = [], keyButtons = [], padButtons = [], stepButtons = [], beatMarks = [], clips = [], layerButtons = [], sectionButtons = [];
+ const pitchName = midiLabel;
+ const history = [], redo = [], keyButtons = [], padButtons = [], stepButtons = [], beatMarks = [], clips = [], layerButtons = [], sectionButtons = [];
  const previewFlashes = new WeakMap();
  const keyboard = {step:0,midi:0};
  let project, columns, audio, starting, timer, transport;
  let selectedLayer = 0, selectedSection = 0, beatBank = 0, patternFrame = '';
  let recording = false, recordSnapshot = false, gesture, resizeFrame = 0;
+ let diskDraft, skySource, keyBase, shownSection, grids, scale, awaitingImport = false;
 
  function button(label,action,css) {
   const element = document.createElement('button');
@@ -3635,23 +3969,40 @@ const studioSong = (() => {
  function remember() {
   history.push(structuredClone(project));
   if (history.length > 40) history.shift();
+  redo.length = 0;
+  project.followsSky = false;
  }
  function save() {
-  try { localStorage.setItem(storageKey,JSON.stringify(project)); }
-  catch { textStatus('This browser could not save the Studio draft.'); }
+  const warning = $('studioSaveWarning');
+  try {
+   if (localStorage.getItem(storageKey) !== diskDraft) {
+    warning.textContent = 'The saved draft changed or could not be read. Save a project file to keep your edits.';
+    return;
+   }
+   const next = JSON.stringify(project);
+   localStorage.setItem(storageKey,next);
+   diskDraft = next;
+   warning.textContent = '';
+  } catch { warning.textContent = 'Browser storage unavailable. Save a project file to keep your edits.'; }
  }
  function update(saveChanges=true) {
+  awaitingImport = false;
   columns = studioSong.plan(project);
   if (saveChanges) save();
   refresh();
  }
- function undoEdit() {
-  if (!history.length) return;
+ function restore(from,to) {
+  if (!from.length) return;
   endGesture();
   stop();
-  project = history.pop();
+  to.push(project);
+  project = from.pop();
+  syncMixer();
+  updatePainting();
   update();
  }
+ function undoEdit() { restore(history,redo); }
+ function redoEdit() { restore(redo,history); }
  function currentTime() {
   if (!transport) return null;
   const raw = Math.max(0,(audio.c.currentTime-transport.start)/transport.step);
@@ -3673,24 +4024,50 @@ const studioSong = (() => {
   else $('sky').after(header);
   instrument.hidden = studio;
   mode.hidden = !studio;
+  document.body.classList.toggle('studioMode',studio);
+  if (focus && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+   const content = studio ? mode.querySelector('.studioContent') : $('sky');
+   content.animate?.([{opacity:.55},{opacity:1}],{duration:180,easing:'ease-out'});
+  }
   $('closeStudio').setAttribute('aria-pressed',!studio);
   $('openStudio').setAttribute('aria-pressed',studio);
   if (focus) $(studio ? 'openStudio' : 'closeStudio').focus({preventScroll:true});
  }
  function openMode() {
   if (!mode.hidden) return;
-  let fresh = false;
+  skySource = score();
+  let fresh = false, restoreSelection = false;
   if (!project) {
-   try { project = studioSong.validate(JSON.parse(localStorage.getItem(storageKey))); } catch {}
+   try {
+    const saved = localStorage.getItem(storageKey);
+    project = studioSong.validate(JSON.parse(saved));
+    if (!saved || project) diskDraft = saved;
+   } catch {}
    if (!project) {
-    project = studioSong.create(score());
+    project = studioSong.create(skySource);
+    if (isListening() || replyingTo) project.followsSky = false;
     fresh = true;
    }
-   selectedLayer = Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
-   keyboard.midi = scaleMidi(project.world,5);
+   restoreSelection = true;
    buildDeck();
-   columns = studioSong.plan(project);
   }
+  // Only projects we know have never been edited can follow Sky automatically.
+  // In particular, keep pre-upgrade drafts and incoming shared cards separate.
+  if (!fresh && project.followsSky && skySource.notes.length && !isListening() && !replyingTo &&
+      !studioSong.matchesSky(project,0,skySource.world,skySource)) {
+   remember();
+   project = studioSong.create(skySource);
+   fresh = restoreSelection = true;
+  }
+  if (restoreSelection) {
+   selectedSection = 0;
+   selectedLayer = Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
+   keyboard.midi = studioSong.pitches(project,selectedSection,selectedLayer)[5];
+  }
+  columns = studioSong.plan(project);
+  const slot = playing && !muted && !pair && skySource.notes.length && !project.muted[skySource.world] ?
+   project.order.findIndex(section => studioSong.matchesSky(project,section,skySource.world,skySource,{matchScale:false})) : -1;
+  const offset = slot*steps+position();
   pause();
   if (panel.open) panel.close();
   if (!$('tintMenu').hidden) $('openTint').click();
@@ -3699,24 +4076,50 @@ const studioSong = (() => {
   if (fresh) save();
   updatePainting();
   refresh();
+  if (slot >= 0) start(false,offset);
  }
- function closeMode(focus=true) {
+ function closeMode(focus=true,copying=false) {
   if (mode.hidden) return;
   endGesture();
-  stop();
+  const time = currentTime();
+  const resume = focus && time && !time.ended && !pair && !muted && skySource.notes.length &&
+   !project.muted[skySource.world] && studioSong.matchesSky(project,time.section,skySource.world,skySource,{matchScale:false});
+  awaitingImport = false;
+  const tail = resume || (copying && time && !time.ended && !muted);
+  stop(tail);
   if (audio) {
    const previous = audio;
    audio = null;
-   previous.c.close().catch(() => {});
+   const close = () => previous.c.close().catch(() => {});
+   if (tail) setTimeout(close,350);
+   else close();
   }
   showMode(false,focus);
   resize();
+  if (resume) begin(time.position);
  }
 
  async function getAudio() {
-  if (!audio) audio = studioSong.engine(new AudioContext(),project,true);
+  if (!audio || audio.c.state === 'closed') {
+   const context = new (window.AudioContext || window.webkitAudioContext)();
+   audio = studioSong.engine(context,project,true);
+   context.addEventListener('statechange',() => {
+    if (audio?.c !== context || !transport || context.state === 'running') return;
+    stop();
+    $('studioAudioError').textContent = 'Audio was interrupted. Press Play song to reconnect.';
+   });
+  }
   const current = audio;
-  if (current.c.state !== 'running') await current.c.resume();
+  if (current.c.state !== 'running') {
+   // Some in-app browsers never settle resume() until a second gesture.
+   // Keep Play and Record available for that gesture.
+   let timeout;
+   try {
+    const deadline = new Promise(resolve => { timeout = setTimeout(resolve,2500); });
+    await Promise.race([current.c.resume(),deadline]);
+   } finally { clearTimeout(timeout); }
+   if (current.c.state !== 'running' && audio === current) throw new Error('Studio audio suspended');
+  }
   if (mode.hidden || audio !== current) return null;
   return current;
  }
@@ -3724,11 +4127,18 @@ const studioSong = (() => {
   if (!audio) return;
   const now = audio.c.currentTime;
   project.muted.forEach((muted,i) => audio.lanes[i].gain.setTargetAtTime(muted ? 0 : 1,now,.012));
+  audio.send.gain.setTargetAtTime(project.reflections,now,.012);
   audio.echo.delayTime.setTargetAtTime(30/project.bpm,now,.012);
+ }
+ function scheduleVoice(event,at,offset=0) {
+  const {voices} = transport;
+  const note = studioSong.voice(audio,event,at,false,offset);
+  voices.add(note);
+  note.source.addEventListener('ended',() => voices.delete(note),{once:true});
  }
  function schedule() {
   if (!transport) return;
-  const {start,step,voices} = transport, now = audio.c.currentTime;
+  const {start,step} = transport, now = audio.c.currentTime;
   if (now >= start+columns.length*step+studioSong.tail) {
    stop();
    return;
@@ -3738,45 +4148,53 @@ const studioSong = (() => {
    // If rendering ever stalls beyond the lookahead, keep the playhead aligned
    // to the song timeline and avoid firing all overdue notes at once.
    if (time < now-.03) continue;
-   for (const event of columns[index]) {
-    const note = studioSong.voice(audio,event,Math.max(time,now));
-    voices.add(note);
-    note.source.addEventListener('ended',() => voices.delete(note),{once:true});
-   }
+   for (const event of columns[index]) scheduleVoice(event,Math.max(time,now));
   }
  }
- async function start(armed=false) {
+ async function start(armed=false,offset=0) {
   if (starting || transport) return;
   const attempt = {};
   starting = attempt;
+  $('studioAudioError').textContent = '';
   refresh();
   try {
    const engine = await getAudio();
    if (starting !== attempt || !engine) return;
    const step = 15/project.bpm;
    syncMixer();
-   transport = {start:engine.c.currentTime+.045,step,next:0,voices:new Set()};
+   const at = engine.c.currentTime+.025;
+   transport = {start:at-offset*step,step,next:Math.ceil(offset),voices:new Set()};
+   // Resume the last chord at its sample offset when switching mid-note.
+   // Never replay its attack or invent a preceding loop at the beginning.
+   const first = Math.floor(offset/steps)*steps;
+   for (let i=transport.next-1;i>=first && (offset-i)*step<2;i--) {
+    const chord = columns[i].filter(event => event.track === skySource.world);
+    if (!chord.length) continue;
+    for (const event of chord) scheduleVoice(event,at,(offset-i)*step);
+    break;
+   }
    recording = armed;
    recordSnapshot = false;
    timer = setInterval(schedule,25);
    schedule();
-  } catch (error) {
-   console.error(error);
+  } catch {
+   if (starting !== attempt || mode.hidden) return;
    stop();
-   textStatus('Audio could not start. Press Play to try again.');
+   $('studioAudioError').textContent = 'Audio could not start. Press Play song to try again.';
   } finally {
    if (starting === attempt) starting = null;
    refresh();
   }
  }
- function stop() {
+ function stop(fade=false) {
   starting = null;
   clearInterval(timer);
   if (transport) {
    const now = audio.c.currentTime;
-   for (const {source,level} of transport.voices) {
-    level.gain.setTargetAtTime(0,now,.005);
-    source.stop(now+.02);
+   for (const {source,level,at} of transport.voices) {
+    const tail = fade && at <= now;
+    level.gain.setTargetAtTime(0,now,tail ? .075 : .005);
+    source.stop(now+(tail ? .32 : .02));
    }
   }
   transport = null;
@@ -3787,9 +4205,12 @@ const studioSong = (() => {
  async function audition(event) {
   try {
    const engine = await getAudio();
-   if (engine) studioSong.voice(engine,event,engine.c.currentTime,true);
+   if (engine) {
+    $('studioAudioError').textContent = '';
+    studioSong.voice(engine,event,engine.c.currentTime,true);
+   }
   } catch {
-   if (!mode.hidden) textStatus('Audio preview is unavailable in this browser.');
+   if (!mode.hidden) $('studioAudioError').textContent = 'Audio preview is unavailable. Tap a key to try again.';
   }
  }
  function flash(control) {
@@ -3804,7 +4225,7 @@ const studioSong = (() => {
   }
  }
  function playKey(index) {
-  const midi = scaleMidi(project.world,0)+12+index, track = selectedLayer;
+  const midi = keyBase+index, track = selectedLayer;
   flash(keyButtons[index]);
   audition({track,midi});
   const time = currentTime();
@@ -3848,24 +4269,29 @@ const studioSong = (() => {
  }
 
  function drawingArea(width,height) {
-  const x = Math.max(12,width*.055);
-  return {x,y:height*.14,w:width-2*x,h:height*.43};
+  return {x:0,y:38,w:width,h:height-76};
  }
- function place(note,area) {
-  const low = scaleMidi(project.world,0), high = scaleMidi(project.world,12);
-  return [area.x+(note.step+.5)*area.w/steps,area.y+area.h*(1-(note.midi-low)/(high-low))];
+ function place(note,area,grid=scale) {
+  // Non-uniform scales get equal-height targets. Accidentals still appear at
+  // their actual fractional position between the adjacent scale notes.
+  const above = grid.findIndex(midi => midi >= note.midi);
+  const row = above < 0 ? rows-1 : above === 0 ? 0 :
+   above-(grid[above]-note.midi)/(grid[above]-grid[above-1]);
+  return [area.x+(note.step+.5)*area.w/steps,area.y+area.h*(1-row/(rows-1))];
  }
  function pointerCell(event) {
   const box = canvas.getBoundingClientRect(), area = drawingArea(box.width,box.height);
   const x = event.clientX-box.left, y = event.clientY-box.top;
   const time = (x-area.x)/area.w, pitch = (y-area.y)/area.h;
-  if (time < 0 || time >= 1 || pitch < -.045 || pitch >= 1.045) return null;
-  return {step:Math.floor(time*steps),midi:scaleMidi(project.world,Math.round(clamp(1-pitch,0,1)*12)),x,y,area};
+  if (time < 0 || time >= 1 || y < 0 || y > box.height) return null;
+  const row = Math.round(clamp(1-pitch,0,1)*(rows-1));
+  return {step:Math.floor(time*steps),row,midi:scale[row],x,y,area};
  }
  function hitNote(notes,cell) {
-  let distance = 12, nearest;
+  let distance = Math.min(12,cell.area.h/(rows-1)*.48), nearest;
   for (const note of notes) {
    if (note.step !== cell.step) continue;
+   if (note.midi === cell.midi) return note;
    const [x,y] = place(note,cell.area), gap = Math.hypot(cell.x-x,cell.y-y);
    if (gap < distance) { distance = gap; nearest = note; }
   }
@@ -3878,7 +4304,7 @@ const studioSong = (() => {
    before();
    notes.splice(index,1);
   } else {
-   if (index >= 0 || notes.filter(note => note.step === step).length >= 3) return false;
+   if (index >= 0 || notes.filter(note => note.step === step).length >= rows) return false;
    before();
    notes.push({step,midi});
   }
@@ -3889,7 +4315,7 @@ const studioSong = (() => {
   const target = erase ? hitNote(notes,cell) ?? cell : cell;
   if (!changeNote(notes,target,erase,() => { if (!gesture.changed) remember(); })) return;
   gesture.changed = true;
-  update(false);
+  gesture.dirty = true;
   if (hear && !erase && !transport) audition({track:selectedLayer,midi:target.midi});
  }
  function endGesture(event) {
@@ -3900,7 +4326,7 @@ const studioSong = (() => {
   }
   const changed = gesture.changed;
   gesture = null;
-  if (changed) save();
+  if (changed) update();
  }
 
  canvas.onpointerdown = event => {
@@ -3910,7 +4336,7 @@ const studioSong = (() => {
   const section = visibleSection(), notes = project.scenes[section].tracks[selectedLayer], hit = hitNote(notes,cell);
   gesture = {id:event.pointerId,notes,section,last:cell,tap:Boolean(hit && !event.shiftKey),erase:event.shiftKey,changed:false};
   canvas.setPointerCapture(event.pointerId);
-  if (!gesture.tap) drawCell(cell,true);
+  if (!gesture.tap) { drawCell(cell,true); if (gesture.dirty) update(false); }
  };
  canvas.onpointermove = event => {
   if (gesture?.id !== event.pointerId) return;
@@ -3918,14 +4344,16 @@ const studioSong = (() => {
   if (!cell || gesture.section !== visibleSection()) { endGesture(); return; }
   if (cell.step === prior.step && cell.midi === prior.midi) return;
   gesture.tap = false;
-  const count = Math.abs(cell.step-prior.step);
+  gesture.dirty = false;
+  const count = Math.max(Math.abs(cell.step-prior.step),Math.abs(cell.row-prior.row));
   for (let i=1;i<count;i++) {
-   const fraction = i/count, step = prior.step+Math.sign(cell.step-prior.step)*i;
-   drawCell({...cell,step,midi:Math.round(prior.midi+(cell.midi-prior.midi)*fraction),
+   const fraction = i/count, step = Math.round(prior.step+(cell.step-prior.step)*fraction);
+   drawCell({...cell,step,midi:scale[Math.round(prior.row+(cell.row-prior.row)*fraction)],
     x:prior.x+(cell.x-prior.x)*fraction,y:prior.y+(cell.y-prior.y)*fraction},false);
   }
   drawCell(cell,true);
   gesture.last = cell;
+  if (gesture.dirty) update(false);
  };
  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endGesture;
  canvas.onfocus = () => { describeCursor(); requestDraw(); };
@@ -3937,11 +4365,12 @@ const studioSong = (() => {
  document.addEventListener('keydown',event => {
   if (mode.hidden || event.altKey || event.target.closest?.('input,select,textarea')) return;
   const key = event.key.toLowerCase();
-  if (key === 'z' && !event.shiftKey) { event.preventDefault(); undoEdit(); return; }
+  if (key === 'z') { event.preventDefault(); if (event.shiftKey) redoEdit(); else undoEdit(); return; }
+  if (key === 'y' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); redoEdit(); return; }
   if (event.metaKey || event.ctrlKey) return;
   if (event.target === canvas && key.startsWith('arrow')) {
    keyboard.step = clamp(keyboard.step+(key==='arrowright')-(key==='arrowleft'),0,steps-1);
-   keyboard.midi = clamp(keyboard.midi+(key==='arrowup')-(key==='arrowdown'),scaleMidi(project.world,0),scaleMidi(project.world,12));
+   keyboard.midi = clamp(keyboard.midi+(key==='arrowup')-(key==='arrowdown'),scale[0],scale[rows-1]);
    event.preventDefault();
    describeCursor();
    requestDraw();
@@ -3977,7 +4406,7 @@ const studioSong = (() => {
   context.clearRect(0,0,width,height);
   return {width,height};
  }
- function paintNotes(notes,color,area,strong,time) {
+ function paintNotes(notes,color,area,strong,time,grid) {
   const line = [...notes].sort((a,b) => a.step-b.step || a.midi-b.midi);
   ctx.save();
   ctx.strokeStyle = ctx.fillStyle = color;
@@ -3985,12 +4414,12 @@ const studioSong = (() => {
   ctx.lineWidth = strong ? 1.4 : 1;
   ctx.beginPath();
   line.forEach((note,i) => {
-   const [x,y] = place(note,area);
+   const [x,y] = place(note,area,grid);
    if (i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
   });
   ctx.stroke();
   for (const note of line) {
-   const [x,y] = place(note,area);
+   const [x,y] = place(note,area,grid);
    const active = time && !time.ended && time.position-note.step >= 0 && time.position-note.step < .82;
    ctx.globalAlpha = active || strong ? 1 : .58;
    ctx.shadowColor = color;
@@ -4005,9 +4434,11 @@ const studioSong = (() => {
   const {width,height} = drawing(canvas,ctx), area = drawingArea(width,height);
   ctx.fillStyle = '#d4eaff27';
   for (let beat=0;beat<=8;beat++) ctx.fillRect(area.x+beat*area.w/8,area.y,1,area.h);
+  ctx.fillStyle = '#d4eaff18';
+  for (let row=0;row<rows;row++) ctx.fillRect(area.x,area.y+area.h*row/(rows-1),area.w,1);
   const scene = project.scenes[time?.section ?? selectedSection];
   scene.tracks.forEach((notes,index) => {
-   if (index !== selectedLayer) paintNotes(notes,tracks[index].color,area,false,project.muted[index] ? null : time);
+   if (index !== selectedLayer) paintNotes(notes,tracks[index].color,area,false,project.muted[index] ? null : time,grids[index]);
   });
   paintNotes(scene.tracks[selectedLayer],tracks[selectedLayer].color,area,true,project.muted[selectedLayer] ? null : time);
   if (time && !time.ended) {
@@ -4023,7 +4454,8 @@ const studioSong = (() => {
  function paintClips() {
   for (const [i,{canvas:surface,context}] of clips.entries()) {
    const {width,height} = drawing(surface,context), scene = project.scenes[project.order[i]];
-   const low = scaleMidi(project.world,0), range = scaleMidi(project.world,12)-low;
+   const pitches = scene.tracks.flat().map(note => note.midi);
+   const low = Math.min(...pitches), range = Math.max(1,Math.max(...pitches)-low);
    for (const [track,notes] of scene.tracks.entries()) {
     context.fillStyle = tracks[track].color;
     context.globalAlpha = project.muted[track] ? .23 : .9;
@@ -4055,6 +4487,7 @@ const studioSong = (() => {
   resizeFrame = 0;
   if (mode.hidden) return;
   const time = currentTime(), section = time?.section ?? selectedSection;
+  if (section !== shownSection) showSection(section);
   const label = $('studioSection'), position = $('studioPosition');
   const bars = time ? time.ended ? 'Letting the last notes ring' :
    'Bar '+(time.slot*2+1+Math.floor(time.position/16))+' of 6 · Beat '+(1+Math.floor(time.position/4)%4) : '6 bars · 4/4';
@@ -4076,14 +4509,14 @@ const studioSong = (() => {
   if (mode.hidden) return;
   $('studioTitle').textContent = project.name;
   $('studioTempo').value = project.bpm;
-  $('studioDrawHint').textContent = 'Draw on '+tracks[selectedLayer].name;
-  $('studioKeyRange').textContent = pitchName(scaleMidi(project.world,0)+12)+'–'+pitchName(scaleMidi(project.world,0)+24)+' · '+tracks[selectedLayer].name;
+  showSection(visibleSection());
   $('studioKeyHelp').textContent = recording ? 'Keys and pads record into the playing section.' : 'Tap a key or play A–K.';
   playButton.disabled = recordButton.disabled = Boolean(starting);
   playButton.textContent = starting ? 'Starting…' : transport ? 'Stop' : 'Play song';
   recordButton.setAttribute('aria-pressed',recording);
   recordButton.querySelector('span').textContent = recording ? 'Recording' : 'Record';
   $('studioUndo').disabled = history.length === 0;
+  $('studioRedo').disabled = redo.length === 0;
   const muteDrums = $('studioMuteDrums');
   muteDrums.setAttribute('aria-pressed',project.muted[3]);
   muteDrums.textContent = project.muted[3] ? 'Unmute drums' : 'Mute drums';
@@ -4092,19 +4525,131 @@ const studioSong = (() => {
    mute.setAttribute('aria-pressed',project.muted[i]);
    mute.textContent = project.muted[i] ? 'Off' : 'Mute';
   });
-  sectionButtons.forEach((choose,i) => choose.setAttribute('aria-pressed',i === selectedSection));
   clips.forEach(({select},i) => { select.value = project.order[i]; });
   paintClips();
   updatePattern(visibleSection(),-1,true);
   requestDraw();
  }
 
+ function showSection(section) {
+  if (section !== shownSection) awaitingImport = false;
+  shownSection = section;
+  sectionButtons.forEach((choose,i) => choose.setAttribute('aria-pressed',i === section));
+  grids = tracks.map((_,track) => studioSong.pitches(project,section,track));
+  scale = grids[selectedLayer];
+  keyboard.midi = clamp(keyboard.midi,scale[0],scale[rows-1]);
+  const base = Math.min(scale[0]+12,scale[rows-1]-12);
+  if (base !== keyBase) buildKeys(base);
+  const name = tracks[selectedLayer].name;
+  $('studioDrawHint').textContent = name+' · '+pitchName(scale[0])+'–'+pitchName(scale[rows-1]);
+  $('studioKeyRange').textContent = pitchName(keyBase)+'–'+pitchName(keyBase+12)+' · '+name;
+  const line = project.scenes[section].tracks[selectedLayer];
+  const same = studioSong.matchesSky(project,section,selectedLayer,skySource,{matchInstrument:false});
+  const layer = studioSong.exportLayer(project,section,selectedLayer);
+  const locked = isListening() || replyingTo;
+  const detail = $('studioSyncDetail');
+  const destination = name+' · '+sections[section];
+  let message = destination+' · '+line.length+' notes';
+  if (awaitingImport) message = 'Replace '+destination+' and set the song to '+skySource.bpm+' BPM? You can undo this.';
+  else if (!layer) message += ' · Pitches outside this scale. Keep them in Studio or export MIDI.';
+  else if (locked) message += ' · Shared Sky is read-only.';
+  else if (same && line.length) message += selectedLayer === skySource.world ? ' · Matches Sky' : ' · Same notes and tempo as Sky';
+  else if (skySource.notes.length) message += ' · Sky has '+skySource.notes.length+' notes at '+skySource.bpm+' BPM';
+  if (detail.textContent !== message) detail.textContent = message;
+  $('studioFromSky').disabled = !skySource.notes.length || same;
+  $('studioFromSky').textContent = awaitingImport ? 'Replace layer' : 'Bring in Sky';
+  $('studioCancelImport').hidden = !awaitingImport;
+  $('studioToSky').hidden = awaitingImport;
+  $('studioToSky').disabled = !line.length || locked || !layer;
+ }
+ function bringInSky() {
+  const section = visibleSection();
+  endGesture();
+  selectedSection = section;
+  stop();
+  if (!awaitingImport && (project.scenes[section].tracks[selectedLayer].length || project.bpm !== skySource.bpm)) {
+   awaitingImport = true;
+   showSection(section);
+   return;
+  }
+  remember();
+  studioSong.importLayer(project,section,selectedLayer,skySource);
+  syncMixer();
+  update();
+  textStatus('Copied Sky into '+tracks[selectedLayer].name+'. Undo restores the previous layer and tempo.');
+ }
+ function copyToSky() {
+  const layer = studioSong.exportLayer(project,visibleSection(),selectedLayer);
+  if (!layer || !layer.notes.length || isListening() || replyingTo) return;
+  const time = currentTime();
+  closeMode(false,true);
+  applyStudioLayer(layer);
+  if (time && !time.ended && !muted) begin(time.position);
+ }
+ function buildBridge() {
+  const notice = element('p');
+  notice.id = 'studioAudioError';
+  notice.setAttribute('role','alert');
+  mode.querySelector('.studioHeading').after(notice);
+  const bridge = element('div','studioBridge'), detail = element('span');
+  detail.id = 'studioSyncDetail';
+  detail.setAttribute('role','status');
+  const from = button('Bring in Sky',bringInSky), to = button('Copy to Sky',copyToSky);
+  const cancel = button('Cancel',() => { awaitingImport = false; showSection(visibleSection()); from.focus(); });
+  from.id = 'studioFromSky';
+  to.id = 'studioToSky';
+  to.title = 'Copy this layer and tempo to Sky. Sky Undo restores your previous notes.';
+  cancel.id = 'studioCancelImport';
+  bridge.append(detail,from,to,cancel);
+  mode.querySelector('.studioWorkspace').after(bridge);
+  const repeat = button('Redo',redoEdit);
+  repeat.id = 'studioRedo';
+  $('studioUndo').after(repeat);
+
+  const files = element('div','studioProjectFiles'), warning = element('span'), input = element('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.hidden = true;
+  warning.id = 'studioSaveWarning';
+  warning.setAttribute('role','alert');
+  const saveFile = button('Save project',() => {
+   const file = new Blob([JSON.stringify(project)],{type:'application/json'});
+   download(file,'Moonwake Studio.json');
+  });
+  const openFile = button('Open project',() => input.click());
+  input.onchange = async () => {
+   const file = input.files[0];
+   input.value = '';
+   if (!file) return;
+   try {
+    if (file.size > 1024*1024) throw new Error();
+    const loaded = studioSong.validate(JSON.parse(await file.text()));
+    if (!loaded) throw new Error();
+    if (mode.hidden) return;
+    endGesture();
+    stop();
+    remember();
+    loaded.followsSky = false;
+    project = loaded;
+    selectedSection = 0;
+    selectedLayer = Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
+    syncMixer();
+    updatePainting();
+    update();
+    textStatus('Project opened. Undo restores your previous draft.');
+   } catch { textStatus('Could not open this file. Choose a Moonwake Studio project.'); }
+  };
+  files.append(saveFile,openFile,input,warning);
+  $('studioStatus').before(files);
+ }
+
  function buildDeck() {
+  buildBridge();
   const layers = $('studioTracks');
   tracks.forEach(({name,role,color},i) => {
    const row = element('div','studioTrack');
    row.style.setProperty('--track-color',color);
-   const choose = button('',() => { endGesture(); selectedLayer = i; refresh(); },'studioTrackSelect');
+   const choose = button('',() => { endGesture(); awaitingImport = false; selectedLayer = i; refresh(); },'studioTrackSelect');
    const label = element('span','',name);
    label.append(element('small','',role));
    choose.append(element('i'),label);
@@ -4117,6 +4662,7 @@ const studioSong = (() => {
   sections.forEach((name,i) => {
    const control = button(name,() => {
     endGesture();
+    awaitingImport = false;
     stop();
     selectedSection = i;
     refresh();
@@ -4140,25 +4686,6 @@ const studioSong = (() => {
    box.append(select,surface);
    $('studioOrder').append(box);
    clips.push({box,select,canvas:surface,context:surface.getContext('2d')});
-  });
-  let whites = 0;
-  shortcuts.forEach((shortcut,i) => {
-   const midi = scaleMidi(project.world,0)+12+i, name = pitchName(midi), black = pitchNames[midi%12].includes('♯');
-   const key = button('',() => playKey(i),'studioKey');
-   key.setAttribute('aria-keyshortcuts',shortcut.toUpperCase());
-   key.setAttribute('aria-label',name+' note');
-   if (black) {
-    key.classList.add('studioBlackKey');
-    key.style.setProperty('--key-left',whites/8*100+'%');
-   } else {
-    whites++;
-    key.append(element('span','',name));
-   }
-   const hint = element('kbd','',shortcut.toUpperCase());
-   hint.setAttribute('aria-hidden','true');
-   key.append(hint);
-   keyButtons.push(key);
-   $('studioKeys').append(key);
   });
   const grid = $('studioPattern');
   grid.append(element('span'));
@@ -4191,6 +4718,33 @@ const studioSong = (() => {
     buttons.push(toggle);
    }
    stepButtons.push(buttons);
+  });
+ }
+
+ function buildKeys(base) {
+  keyBase = base;
+  const keys = $('studioKeys'), blackEdge = pitchNames[base%12].includes('♯');
+  keys.replaceChildren();
+  keys.classList.toggle('studioBlackEdges',blackEdge);
+  keyButtons.length = 0;
+  let whites = blackEdge ? .5 : 0;
+  shortcuts.forEach((shortcut,i) => {
+   const midi = base+i, name = pitchName(midi), black = pitchNames[midi%12].includes('♯');
+   const key = button('',() => playKey(i),'studioKey');
+   key.setAttribute('aria-keyshortcuts',shortcut.toUpperCase());
+   key.setAttribute('aria-label',name+' note');
+   if (black) {
+    key.classList.add('studioBlackKey');
+    key.style.setProperty('--key-left',whites/8*100+'%');
+   } else {
+    whites++;
+    key.append(element('span','',name));
+   }
+   const hint = element('kbd','',shortcut.toUpperCase());
+   hint.setAttribute('aria-hidden','true');
+   key.append(hint);
+   keyButtons.push(key);
+   keys.append(key);
   });
  }
 
@@ -4256,6 +4810,98 @@ const studioSong = (() => {
  document.addEventListener('visibilitychange',() => { if (document.hidden && !mode.hidden) stop(); });
  window.addEventListener('hashchange',() => closeMode(false),true);
  window.addEventListener('pagehide',() => { if (!mode.hidden) { endGesture(); stop(); } });
+})();
+
+// Included only in web editions. Downloaded postcards stay self-contained.
+(() => {
+ const release = 'https://github.com/abhranilp1998/moonwake-play/releases/latest/download/';
+ const ua = navigator.userAgent;
+ const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+ const android = /Android/.test(ua);
+ let promptEvent, installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+ let offline = 'Preparing offline play…';
+ function setStatus(text) {
+  offline = text;
+  if ($('offlineStatus')) $('offlineStatus').textContent = text;
+ }
+ if (isSecureContext && 'serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+   try {
+    const registration = await navigator.serviceWorker.register('./sw.js', {scope:'./',updateViaCache:'none'});
+    const worker = registration.installing;
+    if (worker) worker.addEventListener('statechange', () => {
+     if (worker.state==='redundant' && !registration.active) setStatus('Reconnect and reload to enable offline play.');
+    });
+    await navigator.serviceWorker.ready;
+    setStatus('Ready for offline play');
+   } catch { setStatus('Reload online or download the offline player.'); }
+  }, {once:true});
+ } else setStatus('Download the player for offline use.');
+
+ if (installed) return;
+ window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  promptEvent = event;
+  showPrompt();
+ });
+ window.addEventListener('appinstalled', () => {
+  installed = true;
+  promptEvent = null;
+  $('installMoonwake')?.remove();
+  $('saveInstall')?.remove();
+  if ($('installDetails')) panel.close();
+  announce('Moonwake installed.');
+ });
+ function showPrompt() {
+  const control = $('installNow');
+  if (!control || !promptEvent) return;
+  control.hidden = false;
+  control.onclick = async () => {
+   const prompt = promptEvent;
+   promptEvent = null;
+   control.hidden = true;
+   try { await prompt.prompt(); } catch { /* Manual instructions remain visible. */ }
+  };
+ }
+ function instructions() {
+  if (ios)
+   return 'In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown and tap <b>Add</b>.';
+  if (android)
+   return 'In Chrome, open the <b>⋮</b> menu and choose <b>Add to Home screen</b>, then <b>Install</b>.';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua))
+   return 'In Safari, choose <b>File → Add to Dock</b>, then <b>Add</b>.';
+  return 'Open this page in Chrome or Edge and choose the <b>Install</b> icon in the address bar or the install option in the browser menu.';
+ }
+ function openInstall() {
+  if (!$('tintMenu').hidden) $('openTint').click();
+  openBox('Install Moonwake',
+   '<div id="installDetails"><img src="icons/moonwake-192.png" alt=""><p>Open Sky and Studio from your device.<small id="offlineStatus" role="status"></small></p></div>'+
+   '<p>'+instructions()+'</p><button type="button" id="installNow" class="primary" hidden>Install app</button>'+
+   '<details id="desktopApps"'+(ios||android?'':' open')+'><summary>Desktop installers</summary>'+
+   '<div><a href="'+release+'Moonwake-Setup.exe" target="_blank" rel="noopener">Windows .exe</a>'+
+   '<a href="'+release+'moonwake_all.deb" target="_blank" rel="noopener">Linux .deb</a></div>'+
+   '<p class="fine">Windows uses Edge or Chrome. Debian and Ubuntu use Chromium or Chrome. These installers are unsigned. Check the <a href="'+release+'SHA256SUMS.txt" target="_blank" rel="noopener">SHA-256 checksums</a> before opening.</p></details>'+
+   '<a id="installDownload" href="Moonwake.html" download="Moonwake.html">Download offline player (.html)</a>'+
+   '<p class="fine">Open the file in a browser to play offline. The leaderboard needs internet.</p>');
+  setStatus(offline);
+  showPrompt();
+ }
+ const adjust = document.createElement('button');
+ adjust.type = 'button';
+ adjust.id = 'installMoonwake';
+ adjust.innerHTML = 'Install Moonwake'+icon('download');
+ adjust.onclick = openInstall;
+ $('appearanceSettings').append(adjust);
+ $('save').addEventListener('click', () => {
+  if (installed || !panel.open || !$('card') && !$('sample')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'saveInstall';
+  button.className = 'option';
+  button.innerHTML = icon('download')+'<span><strong>Install Moonwake</strong><small>App or offline player</small></span>';
+  button.onclick = openInstall;
+  $('panelBody').append(button);
+ });
 })();
 
 </script>

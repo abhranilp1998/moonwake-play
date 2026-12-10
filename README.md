@@ -10,7 +10,13 @@
 
 </div>
 
-Moonwake is a musical instrument you play by drawing. A line sweeping upward becomes a rising phrase. Draw above the shoreline. The lake reflects sounding notes. Eight beats run left to right across 32 steps, and higher stars play higher pitches. An empty step leaves a rest in the melody while earlier notes can keep ringing. Stack up to three pitches in one step to write a chord.
+Moonwake is an instrument you play by drawing. Draw across the sky and water. Time runs left to right over eight beats, each split into four steps. Higher stars play higher pitches. Every screen has the same 32 steps and 13 pitches. You can use all 416 positions, including all 13 notes in a chord.
+
+**Install Moonwake** from **Adjust → Install Moonwake** on the [live site](https://abhranilp1998.github.io/moonwake-play/). Wait for **Ready for offline play**. On iPhone, open the link in Safari and use Share → Add to Home Screen. On Android, use Chrome’s Install option. The app works offline after the first complete load. Publishing and voting need internet.
+
+**Desktop downloads** · [Windows installer](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake-Setup.exe) · [Debian / Ubuntu package](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/moonwake_all.deb) · [SHA-256 checksums](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/SHA256SUMS.txt)
+
+Both packages are unsigned and include the offline instrument. Windows uses Edge or Chrome. Debian and Ubuntu use Python 3 and Chrome or Chromium. The desktop editions keep a separate profile. Save a project file before switching editions.
 
 [**Play in your browser**](https://abhranilp1998.github.io/moonwake-play/) or download [Moonwake.html](https://github.com/abhranilp1998/moonwake-play/releases/latest/download/Moonwake.html) and open it in a browser. The paintings, instruments, and effects all fit in that one file. Drawing, playback, and file export work offline. The community board needs an internet connection.
 
@@ -36,13 +42,13 @@ Press **Play** and watch the edge of the dock. It glows on each beat in the curr
 
 ## Send someone a melody
 
-Open a shared melody and choose **Reply with a melody**. Draw your answer in the empty sky, then choose **Create reply link** and send the link back. Press **Play both melodies** on that link to hear the original in gold, then the reply in blue. Each part keeps its own world, tempo and dedication.
+Open a shared melody and choose **Reply with a melody**. Draw your answer in the empty sky, then choose **Create reply link** and send the link back. Press **Play both melodies** on that link to hear the original in gold, then the reply in blue. Each part keeps its own world, tuning, tempo and dedication.
 
 For a surprise at the end, add up to 64 characters under **Share → Hidden dedication**. When your listener plays the last note, stars gather into the message. With reduced motion, it appears as readable text. The **?** in Share explains the reveal, and the toolbar **?** opens the full walkthrough.
 
 Choose **Share** after drawing a melody. Choose **Share on WhatsApp** or **Copy link**. The preview artwork matches your world. Your wish stays out of the preview. [Open this example](https://abhranilp1998.github.io/moonwake-play/r/#sUIBUbyB0aGUgc3RhcnPmcA) and press **Play** to hear *To the stars*.
 
-A link captures the notes, world, and tempo at the moment you share. Shared melodies and populated postcards open in **Listen**. Choose **Edit a copy** to draw, change world or tempo, and share a new version. A two-part link lets you copy the currently displayed part. Later edits leave the first version intact. No account or file download is needed.
+A link captures the notes, world, tuning and tempo at the moment you share. Shared melodies and populated postcards open in **Listen**. Choose **Edit a copy** to draw, change world or tempo, and share a new version. A two-part link lets you copy the currently displayed part. Later edits leave the first version intact. No account or file download is needed.
 
 **Want to keep the words private?** Uncheck **Include my wish** before copying. Anyone with the link can read an included wish. Ordinary Share links store the melody after the `#` in the URL. Publishing to the leaderboard separately saves the public score online.
 
@@ -50,7 +56,7 @@ A link captures the notes, world, and tempo at the moment you share. Shared melo
 
 [Open the leaderboard](https://abhranilp1998.github.io/moonwake-play/#board) or tap the trophy. Listen, publish, and vote right in Moonwake. No account needed.
 
-- **Enter a melody** lets you choose a title and an optional artist name. Leave it blank to appear as **Anonymous**. The title, artist credit, notes, world, and tempo are public. The text of your wish stays private.
+- **Enter a melody** lets you choose a title and an optional artist name. Leave it blank to appear as **Anonymous**. The title, artist credit, notes, world, tuning and tempo are public. The text of your wish stays private.
 - **Share your entry** from the Published screen or the share icon beside any track. Use **Copy link**, your device’s share menu when available, or **Share on WhatsApp**. Friends can play and vote right on the card, even when the track is outside the Top 10.
 - **Top 10** ranks melodies by hearts, with newer entries winning ties. **New** shows the ten latest arrivals. Tap a title to play it, then use **Back to draft** to return to your own loop.
 - **Tap ♡** to vote. Tap **♥** again to take your vote back. Each browser can give a tune one heart.
@@ -78,10 +84,10 @@ The phrase **To the stars** became a melody through **Make a wish**, played here
 
 ## Write your first loop
 
-1. **Draw a hill.** Start low on the left, rise toward the middle, and come back down. Crossing the shoreline ends the stroke. Start a fresh press to draw again.
-2. **Leave some space.** Tap a star to remove it, drag from a star to extend your melody, or hold Shift and drag from a star to erase a run of notes. A wide score holds 64 notes when each time step has at least 28 CSS pixels and each pitch has at least 12. Compact layouts hold 22. The counter above the sky shows the current capacity. A draft with more than 22 notes keeps its larger editing capacity when narrowed. Resizing or opening a shared score preserves every note. Each star in a chord counts as one note, and up to three can share the same horizontal position.
+1. **Draw a hill.** Start low on the left and sweep across the screen. The diagonal arrows beside Redo expand the canvas to the edges. Use the top button or Escape to restore the controls.
+2. **Edit the phrase.** Tap a star again to remove it, drag the eraser across a run, or use Move to reposition a star. A move onto an occupied cell keeps both notes intact. Grid shows the steps and pitches. Select the key beside the pencil to change the root, scale and octave. Preview the scale and choose Apply. World default follows each instrument again.
 3. **Find a tempo.** Select the BPM number and move the slider between 48 and 144. At 80 BPM, the eight-beat loop lasts six seconds.
-4. **Keep a copy.** Copy a link or select the **download icon** before closing the tab. A stereo WAV captures the sound. A musical postcard keeps the message, world, notes, and tempo in an editable HTML file.
+4. **Keep a copy.** The browser remembers your local Sky notes, world, tempo and tuning. Save a link or a musical postcard to keep a wish or dedication. The download button offers stereo WAV, MIDI of the drawn notes, and an editable offline postcard.
 
 ### Turn a name into music
 
@@ -91,11 +97,11 @@ A downloaded postcard includes the message and plays offline. A shared link open
 
 ## Moonwake Studio
 
-Use the **Sky / Studio** switch beside the Moonwake logo to move between the two editors. On a phone, look just below the logo. You can also focus the switch and use the left and right arrow keys. Switching stops playback and keeps both drafts intact.
+Use the **Sky / Studio** switch beside the logo. Matching parts continue from the current step. A different arrangement, a muted part or a two-part reply pauses the handoff so you can choose what to play.
 
-On your first visit, Studio takes a copy of the melody in the sky and turns it into a six-bar song. If the sky is empty, it opens *Paper Moon* so you can play and edit a finished example. Your Studio draft saves in this browser.
+Studio starts from your Sky notes or opens *Paper Moon* when the sky is empty. An untouched local arrangement follows your Sky. Once you edit Studio, **Bring in Sky** copies into the selected layer and section, with confirmation before replacing notes or changing the song tempo. **Copy to Sky** returns one playable layer. You can undo either copy. A line with pitches Sky cannot represent stays in Studio. **Save project** and **Open project** move editable Studio songs between devices.
 
-1. **Layer your song.** Choose Glass piano, Silk harp, or Temple bells and draw above the lake. Tap a star to erase it or hold Shift and drag to erase a run. Choose **A · Verse** or **B · Lift** to edit a section, then set the three slots under **Song order**.
+1. **Layer your song.** Choose Glass piano, Silk harp, or Temple bells and draw in the Studio sky. Tap a star to erase it or hold Shift and drag to erase a run. Choose **A · Verse** or **B · Lift** to edit a section, then set the three slots under **Song order**.
 2. **Play keys and pads.** Use the one-octave keyboard as an instrument or play the letter shortcuts shown on the keys. Tap the drum pads or press **1–4**. Set the 16-step drum pattern for each section, or press **Record** to capture notes and hits as the song plays.
 3. **Take it with you.** **MIDI** downloads editable notes on separate piano, harp, bells, and drum tracks. **WAV** downloads a stereo mix with Moonwake’s sounds and effects. Both exports follow the song order, tempo, and track mutes, and work offline.
 
@@ -109,7 +115,9 @@ Focus the glass switch with **Tab**. Press **Space** or **Enter** to toggle it, 
 | <kbd>1</kbd>–<kbd>9</kbd> | Add a note at the current playback position. |
 | Arrow keys on the focused sky | Move one step or one pitch. The sky announces the selected cell. |
 | Enter / Delete on the sky | Toggle or erase the selected star. Tab to the named world buttons to change arrangement. |
-| <kbd>Z</kbd> | Undo the last edit, including a whole drawing stroke. |
+| <kbd>Z</kbd> or Ctrl / Cmd + Z | Undo the last edit, including a whole drawing stroke. |
+| Ctrl / Cmd + Shift + Z | Redo the edit. |
+| Escape in the expanded canvas | Restore the Sky controls. |
 | <kbd>Esc</kbd> | Close an open dialog. |
 
 ## Offline edition
