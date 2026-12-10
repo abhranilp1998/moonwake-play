@@ -911,6 +911,9 @@ const worlds=[
 ];
 const freq=m=>440*Math.pow(2,(m-69)/12);
 const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);return n};
+// Sky has only 39 fixed pitches. Reuse their PCM across device reconnects,
+// offline renders and the live player. Studio keeps its own chromatic cache.
+const skySamples=new Map();
 let reflectionLevel=.5;
 function studio(c,reflections=reflectionLevel){
  const limiter=c.createDynamicsCompressor();
@@ -949,7 +952,7 @@ function liveStudio(c){
 }
 // Track each live source until its actual end, including voices stopped by
 // pause or a live edit. The offline graph is released with its context.
-function startVoice(engine,source,t,cleanup){
+function startVoice(engine,source,t,cleanup,offset){
  const {voices,bus}=engine;
  if(voices){
   voices.add(source);
@@ -958,7 +961,7 @@ function startVoice(engine,source,t,cleanup){
    if(!voices.size && bus!==engine.bus)bus.disconnect();
   };
  }
- try{source.start(t)}
+ try{if(offset===undefined)source.start(t);else source.start(t,offset)}
  catch(error){
   if(voices)voices.delete(source);
   source.disconnect();cleanup();throw error;
@@ -987,13 +990,19 @@ function synthSample(engine,w,key,midi,levelScale){
   const peak=levelScale*level,attackEnd=Math.round(attack*rate),decayEnd=Math.round(length*rate);
   const decay=(.00002/peak)**(1/(decayEnd-attackEnd)),tail=Math.round(.02*rate);
   const increment=frequency*ratio/rate;
-  let phase=0,envelope=peak;
+  // Rotate a unit vector by one sample instead of evaluating sin per frame.
+  const angle=2*Math.PI*increment,sinStep=Math.sin(angle),cosStep=Math.cos(angle);
+  let phase=0,envelope=peak,sine=0,cosine=1;
   for(let i=0;i<decayEnd+tail;i++){
-   const wave=shape==='triangle'?1-4*Math.abs((phase+.25)%1-.5):Math.sin(2*Math.PI*phase);
+   const wave=shape==='triangle'?1-4*Math.abs((phase+.25)%1-.5):sine;
    const amp=i<attackEnd?peak*i/attackEnd:i<decayEnd?envelope:.00002*(1-(i-decayEnd)/tail);
    samples[i]+=wave*amp;
    if(i>=attackEnd && i<decayEnd)envelope*=decay;
-   phase+=increment;if(phase>=1)phase-=1;
+   if(shape==='triangle'){phase+=increment;if(phase>=1)phase-=1}
+   else{
+    const next=sine*cosStep+cosine*sinStep;
+    cosine=cosine*cosStep-sine*sinStep;sine=next;
+   }
   }
  }
  engine.samples.set(key,buffer);
@@ -1004,7 +1013,24 @@ function scaleMidi(w,pitch){
  return base+12*Math.floor(pitch/5)+scale[pitch%5];
 }
 function noteSample(engine,w,pitch){
- return synthSample(engine,w,w*13+pitch,scaleMidi(w,pitch),.27*(1-pitch*.024));
+ return synthSample({c:engine.c,samples:skySamples},w,w*13+pitch,scaleMidi(w,pitch),.27*(1-pitch*.024));
+}
+let warmRequest;
+function warmInstrument(w){
+ if(!window.AudioBuffer || warmRequest?.world===w)return;
+ const request=warmRequest={world:w};
+ const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:250}):setTimeout(fn,24);
+ // Preparing one pitch at a time needs no autoplay permission or audio device.
+ const cache={c:{createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})}};
+ let pitch=0;
+ function next(){
+  if(request!==warmRequest)return;
+  while(pitch<13 && skySamples.has(w*13+pitch))pitch++;
+  if(pitch===13)return;
+  try{noteSample(cache,w,pitch++)}catch{return} // Older browsers synthesize on demand.
+  if(pitch<13)idle(next);
+ }
+ idle(next);
 }
 function strike(engine,w,pitch,t,volume=1){
  const {c,bus}=engine,source=c.createBufferSource();
@@ -1053,17 +1079,24 @@ function waveFile(buffer,frames){
  }
  return new Blob([data],{type:'audio/wav'});
 }
-async function bounce({notes,world,bpm}){
- const rate=44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
+async function renderSkyLoop({notes,world,bpm},dry=false){
+ const rate=dry?24000:44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
  // Pre-roll two cycles so the last cycle includes the reverb and delay from its own ending.
- const offline=new OfflineAudioContext(2,frames*3,rate),eng=studio(offline);
- eng.echo.delayTime.value=2*step;
+ const offline=new OfflineAudioContext(2,frames*3,rate);
+ const eng=dry?{c:offline,bus:offline.destination}:studio(offline);
+ if(!dry)eng.echo.delayTime.value=2*step;
  for(let i=0;i<96;i++){
   harmony(eng,world,i%32,i*step,step);
   for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time);
  }
- return waveFile(await offline.startRendering(),frames);
+ const rendered=await offline.startRendering();
+ if(!dry)return waveFile(rendered,frames);
+ // Only retain the last pass. The live mixer still supplies echo and reverb.
+ const loop=offline.createBuffer(2,frames,rate);
+ for(let ch=0;ch<2;ch++)loop.copyToChannel(rendered.getChannelData(ch).subarray(frames*2),ch);
+ return loop;
 }
+const bounce=song=>renderSkyLoop(song);
 
 const $=id=>document.getElementById(id);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),tau=Math.PI*2;
@@ -1223,6 +1256,7 @@ function resize(){
  ripples=[];sparks=[];dust=[];
 }
 function paintScene(){
+ warmInstrument(world);
  updateStarGlow();
  resize();paintings.forEach((p,i)=>p.classList.toggle('active',i===world));
  document.documentElement.style.setProperty('--gold',worlds[world].color);
@@ -2657,19 +2691,33 @@ function remember(){
 }
 function audio(){
  if(!engine || engine.c.state==='closed'){
-  engine=liveStudio(new AudioContext());
+  try{engine=liveStudio(new (window.AudioContext||window.webkitAudioContext)())}
+  catch{announce('Audio unavailable. Try opening Moonwake in another browser.');return null}
+  engine.out.gain.value=muted?0:.8;
   const context=engine.c;
   context.addEventListener('statechange',()=>{
    if(context!==engine.c || !playing)return;
    if(context.state==='closed'){pause();announce('Audio disconnected. Press Play to reconnect.')}
-   else if(context.state!=='running' && !document.hidden)audio();
+   else if(context.state!=='running')audio();
   });
  }
  if(engine.c.state!=='running' && !engine.resuming){
   const current=engine;
-  current.resuming=current.c.resume().catch(()=>{
+  // Some embedded browsers leave resume() pending until a new user gesture.
+  const failed=()=>{
+   if(current!==engine || current.c.state==='running')return;
    pause();announce('Audio could not start. Press Play to try again.');
-  }).finally(()=>{current.resuming=null});
+  };
+  const attempt=current.resuming=current.c.resume();
+  const timeout=setTimeout(()=>{
+   if(current.resuming!==attempt)return;
+   current.resuming=null;
+   if(!document.hidden)failed();
+  },2500);
+  attempt.catch(()=>{if(current.resuming===attempt)failed()}).finally(()=>{
+   clearTimeout(timeout);
+   if(current.resuming===attempt)current.resuming=null;
+  });
  }
  return engine;
 }
@@ -2741,14 +2789,78 @@ function soundStep(songWorld,songNotes,s,t,dt,part,audibleFrom=t){
  return {column:s,chord,attacks,voices,bass,t,dt,part,audibleFrom,world:songWorld};
 }
 const partDuration=song=>480/song.bpm;
+// A hidden tab can lose all timer callbacks. Render a dry cycle after edits
+// settle so a native source can loop independently through the live effects.
+let loopJob,backgroundLoop;
+function prepareLoop(){
+ clearTimeout(loopJob?.timer);
+ loopJob=null;
+ if(!playing || pair || !notes.length || !window.OfflineAudioContext)return;
+ const job=loopJob={};
+ job.render=async()=>{
+  clearTimeout(job.timer);
+  job.render=null;
+  try{
+   job.buffer=await renderSkyLoop(score(),true);
+  }catch{
+   // The normal scheduler can still play on browsers without offline rendering.
+   if(job===loopJob)loopJob=null;
+   return;
+  }
+  if(job===loopJob && document.hidden)useBackgroundLoop();
+ };
+ job.timer=setTimeout(job.render,250);
+}
+function useBackgroundLoop(){
+ if(backgroundLoop || !loopJob?.buffer || !playing || pair)return;
+ const {c}=engine,now=c.currentTime,at=Math.max(glowStart,now);
+ const length=32*stepTime();
+ try{
+  const source=c.createBufferSource(),level=c.createGain();
+  source.buffer=loopJob.buffer;source.loop=true;
+  // Correct for rounding to whole PCM frames so even long absences stay in time.
+  source.playbackRate.value=source.buffer.duration/length;
+  const phase=((at-origin)%length+length)%length;
+  level.gain.setValueAtTime(0,now);level.gain.linearRampToValueAtTime(1,now+.015);
+  source.connect(level);
+  engine.releaseVoices();queue=[];
+  level.connect(engine.bus);
+  startVoice(engine,source,at,()=>level.disconnect(),phase*source.playbackRate.value);
+  backgroundLoop={source,level};
+ }catch{
+  // Resume from the next step if the browser rejected the native source.
+  if(!queue.length)stepNo=Math.ceil((at-origin)/stepTime());
+  loopJob=null;schedule();return;
+ }
+ if(dedication.sealed && revealAt===Infinity){
+  const last=Math.max(...notes.map(n=>n.s));
+  revealAt=chordAttacks(world,notes,last,origin+last*stepTime(),stepTime()).at(-1).time;
+  if(revealAt<glowStart)revealAt+=Math.ceil((glowStart-revealAt)/length)*length;
+ }
+}
+function returnToSky(){
+ if(!backgroundLoop)return;
+ const {source,level}=backgroundLoop,now=engine.c.currentTime;
+ backgroundLoop=null;
+ revealWhenDue(now);
+ // Finish the current step (including rolled harp notes) on the native loop.
+ // Keep the original clock and schedule the next column exactly once.
+ stepNo=Math.ceil((Math.max(glowStart,now+.015)-origin)/stepTime());
+ const boundary=origin+stepNo*stepTime();
+ level.gain.setValueAtTime(1,boundary-.015);
+ level.gain.linearRampToValueAtTime(0,boundary);
+ source.stop(boundary);
+}
 // Advance one cursor for both continuous loops and finite two-part scores.
 // If the event loop stalls past the audio horizon, keep the next unsounded
 // column and move its deadline forward. Replaying overdue chords together
 // would lose the spacing of the phrase.
 function schedule(){
- if(!playing)return;
+ if(!playing || backgroundLoop)return;
  const now=engine.c.currentTime;
- const horizon=now+(document.hidden?2:.85);
+ // A reply is finite. Queue the entire remainder before timers can stop.
+ // Cover an immediate tab switch while the first dry render is still pending.
+ const horizon=document.hidden?(pair?Infinity:now+(loopJob?10:4)):now+.85;
  while(!pair || stepNo<64){
   const part=pair && stepNo>=32?1:0;
   const song=pair?.[part],dt=song?15/song.bpm:stepTime();
@@ -2809,7 +2921,9 @@ function syncLights(frameTime){
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
- audio();if(engine.voices.size)engine.releaseVoices();
+ if(!audio())return;
+ backgroundLoop=null;
+ if(engine.voices.size)engine.releaseVoices();
  engine.echo.delayTime.cancelScheduledValues(engine.c.currentTime);
  engine.echo.delayTime.setValueAtTime(2*stepTime(),engine.c.currentTime);
  glowStart=engine.c.currentTime+.025;lastStrike=-Infinity;strikeVoices=0;paintGlass(0,0);
@@ -2825,9 +2939,11 @@ function begin(s=0){
   if(remaining.attacks.length)queue.push(remaining);
  }
  if(cardReady){cardReady=false;skywriting(wish);shower()}
- schedule();refresh();
+ schedule();prepareLoop();refresh();
 }
 function pause(){
+ backgroundLoop=null;
+ clearTimeout(loopJob?.timer);loopJob=null;
  if(playing){
   if(pair){
    const elapsed=Math.max(0,Math.max(glowStart,engine.c.currentTime)-pairStart),join=partDuration(pair[0]);
@@ -2849,7 +2965,7 @@ function changeWorld(i){
  const previous=world;
  world=(i+worlds.length)%worlds.length;
  if(playing){
-  const now=audio().c.currentTime;
+  const now=engine.c.currentTime;
   if(world!==previous)for(let j=0;j<queue.length;j++){
    const event=queue[j];
    // Let attacks already reaching the speakers ring out. Replace future
@@ -2859,6 +2975,7 @@ function changeWorld(i){
    for(const source of event.bass)source.stop(now);
    queue[j]=soundStep(world,notes,event.column,event.t,stepTime(),event.part,event.audibleFrom);
   }
+  if(world!==previous)prepareLoop();
  }
  paintScene();refresh();shower(2);
 }
@@ -2887,19 +3004,25 @@ function locate(e){
  return {s:Math.floor((x-margin)/(W-2*margin)*32),p:12-Math.floor((y-topEdge)/(bottomEdge-topEdge)*13)};
 }
 function preview(n){
- const eng=audio(),now=eng.c.currentTime;
+ const eng=audio();
+ if(!eng || gesture?.nextPreview>eng.c.currentTime+.12)return;
+ // Finish cold synthesis before assigning the deadline. playNote still has
+ // an oscillator fallback if the browser cannot allocate a sample.
+ try{noteSample(eng,world,n.p)}catch{}
+ const now=eng.c.currentTime;
  // Coalesced pointer events can cross several cells in one callback. Keep
  // their attacks distinct, and reuse a loop attack when it is already due.
- const t=Math.max(now,gesture?.nextPreview??now);
+ const t=Math.max(now+.008,gesture?.nextPreview??now);
  if(gesture)gesture.nextPreview=t+.04;
  if(queue.some(event=>event.column===n.s && event.voices.has(n.p) && event.t>=now && Math.abs(event.t-t)<.06))return;
  if(!playNote(world,n,t,.82))return;
- if(t===now){lastStrike=t;strikeVoices=1}
+ if(t<=now+.01){lastStrike=t;strikeVoices=1}
  trigger(n,performance.now()/1000+t-now);
 }
 // A drawn or erased note may already be inside the audio lookahead. Update
 // only that future chord so the edit is audible on this pass through the sky.
 function updatePendingColumn(column){
+ prepareLoop();
  for(const event of queue){
   if(event.column!==column || event.t<=engine.c.currentTime)continue;
   for(const source of event.voices.values())source.stop(engine.c.currentTime);
@@ -3029,7 +3152,8 @@ $('tempo').onclick=()=>{
  $('done').onclick=()=>panel.close();
 };
 $('sound').onclick=()=>{
- const eng=audio();muted=!muted;if(muted)paintGlass(0,0);eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
+ const eng=audio();if(!eng)return;
+ muted=!muted;if(muted)paintGlass(0,0);eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
  setButtonIcon($('sound'),muted?'mute':'sound');$('sound').setAttribute('aria-label',muted?'Unmute':'Mute');
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{announce('Full screen is unavailable in this window')}};
@@ -3241,13 +3365,26 @@ window.addEventListener('resize',resize);
 // Browsers may throttle timers while hidden. Give the audio thread more of
 // the score before yielding. Camera capture has its own visibility cleanup.
 function tickPlayback(){
- if(document.hidden)syncLights(performance.now()/1000);
+ if(backgroundLoop)revealWhenDue(engine.c.currentTime);
+ else if(document.hidden)syncLights(performance.now()/1000);
  else schedule();
 }
+function recoverAudio(){
+ if(playing && engine.c.state!=='running' && engine.c.state!=='closed')audio();
+}
 document.addEventListener('visibilitychange',()=>{
- if(playing && !document.hidden && engine.c.state!=='running')audio();
+ recoverAudio();
+ if(document.hidden){
+  endStroke();
+  if(loopJob?.render)loopJob.render();
+  useBackgroundLoop();
+ }else returnToSky();
  tickPlayback();
 });
+window.addEventListener('focus',recoverAudio);
+window.addEventListener('pageshow',recoverAudio);
+document.addEventListener('pointerdown',recoverAudio,true);
+document.addEventListener('keydown',recoverAudio,true);
 window.addEventListener('pagehide',pause);
 refresh();paintScene();setupGlassFinish();setInterval(tickPlayback,25);requestAnimationFrame(frame);
 
