@@ -1829,9 +1829,9 @@ header:has(#developerCard:not([hidden])){z-index:30}
       <details class="studioModule noteInspector" id="noteInspector">
         <summary>Note editor <span id="noteContext"></span></summary>
         <div class="noteFields">
-          <label>Event<select id="eventPick"><option value="">New note</option></select></label>
+          <label for="eventPick">Event<select id="eventPick" aria-label="Event"><option value="">New note</option></select></label>
           <label>Step<input id="eventStep" type="number" min="1" max="32" value="1" required></label>
-          <label><span>MIDI pitch <output id="eventName" for="eventPitch"></output></span><input id="eventPitch" type="number" min="0" max="127" value="60" required></label>
+          <label for="eventPitch"><span>MIDI pitch <span id="eventName"></span></span><input id="eventPitch" aria-label="MIDI pitch" aria-describedby="eventName" type="number" min="0" max="127" value="60" required></label>
           <label>Velocity<input id="eventVelocity" type="number" min="1" max="127" value="88" required></label>
           <label>Length in steps<input id="eventLength" type="number" min="0.01" max="32" step="any" value="1" required></label>
           <label>Delay in steps<input id="eventOffset" type="number" min="0" max="0.99999999" step="any" value="0" required></label>
