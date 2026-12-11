@@ -4,7 +4,7 @@
 
 The booth owns the microphone, take, key, vocal processing and dry/processed comparison. A singer can record and revise one performance without changing any of the three Starlines. Instruments & mixer still controls the selected instrument. The turntables and master EQ act on the combined song.
 
-Connect a microphone on HTTPS or localhost, wear headphones and check the input meter. **Record vocal** starts at bar 1 with the backing track and stops at the end of the song order or when you stop it. The top **Record** button records keys and pads separately. Connecting the microphone alone enables the meter. **Live monitor** is a separate opt-in switch. The lyrics and karaoke display also work with the microphone off.
+Connect a microphone on HTTPS or localhost, wear headphones and check the input meter. **Record vocal** starts at bar 1 with the backing track and stops at the end of the song order or when you stop it. The top **Record keys + pads** button records keys and pads separately. Connecting the microphone alone enables the meter. **Live monitor** is a separate opt-in switch. The lyrics and karaoke display also work with the microphone off.
 
 **Hear original** and **Hear effects** solo the dry and treated takes through the same master. **Bypass effects** keeps the original in the arrangement. **Mute vocal** leaves the take in the project. Press **Record again** for a replacement. Undo restores the previous take during the editing session.
 
@@ -35,3 +35,9 @@ The controls below are Moonwake choices. Interviews describe techniques on parti
 - Pitch detection uses a [YIN-style normalized difference](https://librosa.org/doc/main/api/generated/librosa.yin.html) every 10 ms. It estimates the period of a single pitched source, skips noise and silence, targets the nearest allowed note and smooths the correction over time. [Pitch-synchronous overlap-add](https://www.fon.hum.uva.nl/praat/manual/overlap-add.html) changes pulse spacing while retaining the length of the performance. The default key comes from the project or world. Choose the correct root and scale for the performance.
 - The processing order is pitch, split-band de-essing, high-pass filter, compression, saturation, high shelf, then parallel filtered reverb and tempo delay. The dry envelope ducks the returns. Solo, song playback and WAV use the same rendered vocal. Timing shifts the vocal in the song by up to 250 ms either way. A positive value plays it later. A tempo edit changes the backing and echo spacing but keeps the original voice at its recorded speed.
 - Both live and offline correction work best with one clean voice, roughly 70–1000 Hz. Backing bleed, simultaneous singers, breathy sounds, rapid vibrato and a mismatched scale can produce wrong notes or audible joins. Compare against the original and reduce correction when needed. Headphone and microphone latency vary by device.
+
+## Saving and placing a take
+
+Studio commits long vocal takes to IndexedDB before updating the draft. Wait for the saving message to clear before closing the tab. If storage fills up or another tab changes the draft, use **Download recovery project**. The JSON includes the original audio. Clearing browser site data also removes local takes.
+
+Use **Vocal starts at** to follow the first occurrence of a section. Removing that section from the order silences its take until it returns. Tempo changes keep the original recording speed. The timing slider adjusts fine alignment.

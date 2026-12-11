@@ -316,7 +316,7 @@ dialog:has(.entryCard) #backBoard{margin-top:2px;color:#c0d3e2}
 @property --contact-alpha{syntax:"<number>";inherits:false;initial-value:0}
 .liquid :is(.dock,nav button,.actions .pill,.place),.liquid #wish,.liquid #save,.liquid #share{
  --contact-light:radial-gradient(ellipse 85px 50px at var(--light-x,50%) var(--light-y,50%),rgb(var(--gleam)/var(--contact-alpha)),transparent);
- --dimming:linear-gradient(rgb(3 12 23 / var(--scene-dim,.12)),rgb(3 12 23 / var(--scene-dim,.12)));
+ --dimming:linear-gradient(rgb(3 12 23 / var(--glass-opacity,.18)),rgb(3 12 23 / var(--glass-opacity,.18)));
  background:var(--contact-light),var(--lens-edge,none) center / 100% 100% no-repeat,var(--dimming),var(--surface);border:1px solid #e4f4ff30;box-shadow:var(--rim);
  -webkit-backdrop-filter:saturate(108%) blur(var(--glass-blur));backdrop-filter:saturate(108%) blur(var(--glass-blur));
  text-shadow:0 1px 3px #001328,0 0 5px #001328a8;
@@ -842,6 +842,15 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 /* Longer Studio arrangements scroll inside the compact Sky map. */
 #mapSlots{position:relative;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 8px) / 3);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
 #mapSlots button{scroll-snap-align:start;min-width:0}
+
+@media (prefers-contrast:no-preference) and (forced-colors:none) {
+ #instrument.liquid :is(#skyTools,#skySongMap,#tintMenu,.lineToolbar,.freeHead,#modeSwitch){
+  background-color:rgb(6 21 37 / var(--glass-opacity,.18));
+  background-image:linear-gradient(155deg,#d4edff18,transparent 48%);
+  backdrop-filter:blur(12px);
+  text-shadow:0 1px 3px #04101f;
+ }
+}
 
 #instrument header .studioActions,#studioPanel header :is(nav,#liquidGlass,#openTint){display:none}
 header{min-height:44px}
@@ -1525,6 +1534,23 @@ header:has(#developerCard:not([hidden])){z-index:30}
 #studioPattern .studioStep[data-playing=true]{background:var(--pad-color);border-color:#fffa;box-shadow:0 0 7px var(--pad-color)}
 #studioKeys button.studioKey[data-playing=true]{box-shadow:inset 0 0 11px #fffb,inset 0 -4px #0003}
 #studioKeys button.studioKey[data-sounding=true]:hover{background:var(--note-fill)}
+
+.draftStatus:empty,.draftStatus:not(:has(#studioSaveWarning:not(:empty))){display:none}
+.draftStatus{position:sticky;top:0;z-index:5;background:#382c22;color:#fff1d6;padding:8px 12px;border-radius:7px}
+.draftStatus button{margin-left:8px}
+.performanceSettings{margin:8px 0;padding:8px;border:1px solid #ffffff2a;border-radius:8px}
+.performanceSettings summary{cursor:pointer}.performanceSettings label{align-items:center}
+#mobileTransport{display:none}
+@media(max-width:730px){
+ #mobileTransport:not([hidden]){position:fixed;display:flex;align-items:center;gap:8px;bottom:max(8px,env(safe-area-inset-bottom));left:10px;right:10px;z-index:7;padding:7px 10px;background:#102437f5;color:#fff;border:1px solid #83a4ac;border-radius:14px;box-shadow:0 3px 20px #0008}
+ #mobilePart{flex:1;font-size:12px;line-height:1.3}
+ #mobilePlay,#mobileRecord{min-height:38px}
+ #mobilePlay{background:#ffdda0;color:#132031}
+ #studioPanel .studioContent{padding-bottom:85px}
+}
+
+#bounceLevels:not(:empty){grid-column:1/-1;color:var(--studio-text);font:12px system-ui}
+#bounceLevels:empty{display:none}
 </style>
 </head>
 <body>
@@ -1533,7 +1559,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
   <canvas id="water" aria-hidden="true"></canvas>
   <div id="shade"></div>
   <div id="scorePlane">
-    <div class="beatMarks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+    <div class="beatMarks" aria-hidden="true"><span>1.1</span><span>1.2</span><span>1.3</span><span>1.4</span><span>2.1</span><span>2.2</span><span>2.3</span><span>2.4</span></div>
     <span id="scoreCount"></span>
   </div>
   <canvas id="sky" role="application" aria-label="Musical sky" aria-describedby="skyInstructions scoreCount cellStatus" tabindex="0"></canvas>
@@ -1557,6 +1583,10 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <label for="glassIntensity">Intensity <span id="intensityValue" aria-hidden="true">50%</span></label>
           <input id="glassIntensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50%">
           <div class="intensityEnds" aria-hidden="true"><span>Low</span><span>High</span></div>
+        </div>
+        <div class="intensityControl glassOnly">
+          <label for="glassOpacity">Glass background opacity <span id="glassOpacityValue">18%</span></label>
+          <input id="glassOpacity" type="range" min="0" max="100" value="18">
         </div>
         <div class="intensityControl">
           <label for="reflections">Lake reflections <span id="reflectionValue" aria-hidden="true">50%</span></label>
@@ -1599,7 +1629,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
       <button id="full" aria-label="Full screen" data-icon="full"></button>
     </nav>
     <div class="studioActions" aria-label="Studio controls">
-      <button id="studioMidi" type="button" data-icon="download"><span>MIDI</span></button>
+      <button id="studioMidi" title="Export mixed MIDI with track levels and pan. Vocals and audio effects are included in WAV." type="button" data-icon="download"><span>MIDI</span></button>
       <button id="studioWav" type="button" data-icon="download"><span>WAV</span></button>
       <button id="studioFull" type="button" aria-label="Full screen" data-icon="full"></button>
     </div>
@@ -1678,7 +1708,10 @@ header:has(#developerCard:not([hidden])){z-index:30}
   </dialog>
 </main>
 <main id="studioPanel" aria-labelledby="studioTitle" hidden>
-  <div class="studioShell">
+  <div id="mobileTransport" role="group" aria-label="Performance transport" hidden>
+      <span id="mobilePart"></span><button id="mobileRecord">Record keys</button><button id="mobilePlay">Play</button>
+    </div>
+    <div class="studioShell">
     <div class="studioContent">
       <div class="studioHeading">
         <div>
@@ -1694,6 +1727,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <button id="studioPlay" type="button">Play song</button>
         </div>
       </div>
+      <p id="vocalTimingHint" hidden>The vocal keeps its recorded speed when BPM changes. Set its starting section in Vocal booth before rearranging.</p>
       <div class="studioWorkspace">
         <div class="studioStage">
           <img id="studioPainting" alt="" decoding="async">
@@ -1736,6 +1770,9 @@ header:has(#developerCard:not([hidden])){z-index:30}
             <div class="keyReadout"><span>C1–C8 · All Starlines</span><span id="keyNotes" aria-label="Playing notes"></span></div>
           </div>
           <div id="keyWindow" tabindex="0" role="region" aria-label="Scrollable piano keyboard"><div id="studioKeys"></div></div>
+          <details class="performanceSettings"><summary>Recording settings</summary>
+           <label><input type="checkbox" id="recordSnap" checked> Snap keys and pads to the nearest sixteenth</label>
+           <div id="performanceSliders" class="faderGrid"></div></details>
           <p id="studioKeyHelp">Tap a key or play A–K.</p>
           <div class="midiFX"><button id="midiReverb" aria-pressed="true">Reverb</button><button id="midiEcho" aria-pressed="true">Echo</button><div id="midiSpace" class="channelMaster"></div></div>
           <div id="layerVolumes" role="group" aria-label="Starline volumes"></div>
@@ -1764,7 +1801,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <div class="toneControls" role="group" aria-label="Tone controls">
             <button id="studioBass" type="button" aria-pressed="false">Bass</button>
             <button id="studioTreble" type="button" aria-pressed="false">Treble</button>
-            <button id="studioLofi" type="button" aria-pressed="false" title="Tape warmth and swung sixteenths">Lo-fi</button>
+            <button id="studioLofi" type="button" aria-pressed="false" title="Soften the high frequencies with tape warmth">Lo-fi</button>
           </div>
           <div id="deckFaders" class="faderGrid"></div>
         </div>
@@ -1773,6 +1810,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <button type="button" id="masterLimiter" aria-pressed="true" aria-describedby="limitHint">Limiter</button>
           <div class="faderGrid" id="limitFader"></div>
           <div class="limitReadout"><span>Gain reduction</span><output id="limitDb" aria-live="off">0.0 dB</output><div class="limitMeter" aria-hidden="true"><i id="limitBar"></i></div></div>
+          <output id="bounceLevels" aria-live="polite"></output>
           <p id="limitHint">Catches peaks in playback and WAV. If reduction stays high, lower the preamp.</p>
         </div>
       </section>
@@ -1790,7 +1828,8 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <div class="boothBody">
             <section class="takePanel">
               <h2>Vocal take</h2>
-              <p>Use headphones. Record one voice from bar 1. The dry take stays in this project.</p>
+              <p>Use headphones. Capture starts at bar 1. Place the take at song start or at a section’s first occurrence. It plays at its recorded speed.</p>
+              <label>Vocal starts at <select id="vocalAnchor"><option value="">Song start</option></select></label>
               <div class="vocalControls"><button id="connectMic">Connect microphone</button><meter id="micLevel" aria-label="Microphone level" min="0" max="1" value="0"></meter></div>
               <span id="micStatus" role="status">Microphone off</span>
               <div class="monitorPanel">
@@ -1967,7 +2006,40 @@ const scaleCatalog={
  chromatic:{label:'Chromatic',steps:[0,1,2,3,4,5,6,7,8,9,10,11]}
 };
 const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-const midiLabel=midi=>pitchNames[midi%12]+(Math.floor(midi/12)-1);
+// Diatonic scales use each letter once. Evaluate enharmonic tonics by the
+// number of accidentals required, including the octave of C-flat or B-sharp.
+const spellingCache=new Map();
+function scaleSpelling(key){
+ const id=key.root+'/'+key.scale;
+ if(spellingCache.has(id))return spellingCache.get(id);
+ const letters='CDEFGAB',natural=[0,2,4,5,7,9,11],intervals=scaleCatalog[key.scale].steps;
+ const degrees=intervals.length===7?[0,1,2,3,4,5,6]:({
+  majorPent:[0,1,2,4,5],minorPent:[0,2,3,4,6],suspended:[0,1,3,4,5],blues:[0,2,3,4,4,6]
+ })[key.scale];
+ const names=new Map();
+ if(degrees){
+  let best=Infinity;
+  for(let root=0;root<7;root++){
+   const spelling=intervals.map((semitones,i)=>{
+    const letter=(root+degrees[i])%7,pc=(key.root+semitones)%12;
+    const accidental=(pc-natural[letter]+18)%12-6;
+    return {letter,pc,accidental};
+   });
+   const cost=spelling.reduce((n,x)=>n+Math.abs(x.accidental)**2,0);
+   if(cost>=best)continue;
+   best=cost;names.clear();
+   for(const {letter,pc,accidental} of spelling)names.set(pc,{
+    name:letters[letter]+(accidental<0?'♭':'♯').repeat(Math.abs(accidental)),
+    writtenPitch:natural[letter]+accidental
+   });
+  }
+ }
+ spellingCache.set(id,names);return names;
+}
+function midiLabel(midi,key){
+ const spelling=key&&scaleSpelling(key).get(midi%12);
+ return spelling?spelling.name+((midi-spelling.writtenPitch)/12-1):pitchNames[midi%12]+(Math.floor(midi/12)-1);
+}
 function defaultTuning(w){
  const {base}=worlds[w];
  return {root:base%12,scale:['majorPent','minorPent','suspended'][w],octave:Math.floor(base/12)-1};
@@ -2044,7 +2116,8 @@ function harmony(engine,w,column,t,step,tuning){
   return [partial(engine,engine.bus,hz,t,.14,.06,step*8),partial(engine,engine.bus,2*hz,t,.05,.09,step*7)];
  }
  if(w===1 && [0,6,12].includes(column%16)){
-  const third=tuning && scaleCatalog[tuning.scale].steps.includes(4)?4:3;
+  const degrees=scaleCatalog[(tuning??defaultTuning(w)).scale].steps;
+  const third=[4,3,5].find(interval=>degrees.includes(interval))??degrees[1];
   const ratio=column%16===0?1:column%16===6?2**(third/12):1.5;
   return [partial(engine,engine.bus,root*ratio,t,.14,.008,step*3.5)];
  }
@@ -2054,17 +2127,23 @@ function harmony(engine,w,column,t,step,tuning){
  }
  return [];
 }
-function waveFile(buffer,frames){
+function waveFile(buffer,frames,onLevels){
  const data=new ArrayBuffer(44+frames*4),dv=new DataView(data);
  const txt=(at,s)=>[...s].forEach((ch,i)=>dv.setUint8(at+i,ch.charCodeAt(0)));
  const u32=(at,n)=>dv.setUint32(at,n,true),u16=(at,n)=>dv.setUint16(at,n,true);
  txt(0,'RIFF');u32(4,36+frames*4);txt(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,2);
  u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*4);u16(32,4);u16(34,16);txt(36,'data');u32(40,frames*4);
  const offset=buffer.length-frames;
+ let peak=0,squares=0;
  for(let ch=0;ch<2;ch++){
   const a=buffer.getChannelData(ch);
-  for(let i=0;i<frames;i++){const v=a[i+offset];dv.setInt16(44+i*4+ch*2,Math.min(1,Math.max(-1,v))*32767,true)}
+  for(let i=0;i<frames;i++){
+   const sample=Math.trunc(Math.min(1,Math.max(-1,a[i+offset]))*32767);
+   dv.setInt16(44+i*4+ch*2,sample,true);
+   if(onLevels){peak=Math.max(peak,Math.abs(sample));squares+=sample*sample}
+  }
  }
+ if(onLevels)onLevels({peak:peak/32768,rms:Math.sqrt(squares/(frames*2))/32768});
  return new Blob([data],{type:'audio/wav'});
 }
 async function renderSkyLoop({notes,world,bpm,tuning,secondOctave,lines},dry=false){
@@ -3227,6 +3306,9 @@ function setupGlassFinish() {
    if (event.key === key || event.key === null) set(event.newValue);
   });
  }
+ bindPercentSlider($('glassOpacity'), $('glassOpacityValue'), 'moonwake.glass.opacity.v1', level => {
+  document.documentElement.style.setProperty('--glass-opacity',String(level/100));
+ });
  bindPercentSlider($('reflections'), $('reflectionValue'), 'moonwake.water.send.v1', level => {
   reflectionLevel=level/100;
   if(engine)engine.send.gain.setTargetAtTime(reflectionLevel,engine.c.currentTime,.02);
@@ -3764,7 +3846,7 @@ let boardDraft=null,entryCredit='';
 function isListening(){return !!(received||pair)}
 function describeCell(){
  const occupied=notes.some(n=>onActiveLine(n) && n.s===cursor.s && n.p===cursor.p);
- const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, '+midiLabel(scaleMidi(world,cursor.p,currentLineKey()))+', pitch '+(cursor.p+1)+' of 13, '+(occupied?'star':'empty')+'.';
+ const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, '+midiLabel(scaleMidi(world,cursor.p,currentLineKey()),currentLineKey())+', pitch '+(cursor.p+1)+' of 13, '+(occupied?'star':'empty')+'.';
  if($('cellStatus').textContent!==description)$('cellStatus').textContent=description;
 }
 sky.onfocus=describeCell;
@@ -3834,7 +3916,7 @@ function refresh(){
  }
  const key=currentLineKey();
  refreshStarlines();
- const label=pitchNames[key.root]+key.octave+' · '+scaleCatalog[key.scale].label.replace('pentatonic','pent.');
+ const label=midiLabel(12*(key.octave+1)+key.root,key)+' · '+scaleCatalog[key.scale].label.replace('pentatonic','pent.');
  if($('pitchLabel').textContent!==label)$('pitchLabel').textContent=label;
  $('redo').disabled=isListening()||!redoStack.length;
  if(!gesture && draftDirty)saveSkyDraft();
@@ -4610,7 +4692,7 @@ function syncToolbars(items){
    const mode=b.dataset.mode, title=mode[0].toUpperCase()+mode.slice(1)+' on '+item.name;
    b.title=title;b.setAttribute('aria-label',title);b.setAttribute('aria-pressed',String((lineTools[i]??'draw')===mode));
   }
-  v.pitch.querySelector('span').textContent=pitchNames[key.root]+key.octave;
+  v.pitch.querySelector('span').textContent=midiLabel(12*(key.octave+1)+key.root,key);
   v.pitch.title='Tune '+item.name;v.pitch.setAttribute('aria-label',v.pitch.title);
   syncStarHead(v,item);
 
@@ -4715,7 +4797,7 @@ function refreshStarlines(){
   v.row.hidden=false;v.row.dataset.selected=i===activeLine;
   v.row.style.setProperty('--line-ink',item.color);
   v.toggle.querySelector('strong').textContent=item.name;
-  v.toggle.querySelector('small').textContent=pitchNames[key.root]+key.octave+' · '+scaleCatalog[key.scale].label;
+  v.toggle.querySelector('small').textContent=midiLabel(12*(key.octave+1)+key.root,key)+' · '+scaleCatalog[key.scale].label;
   v.toggle.setAttribute('aria-expanded',String(i===expandedLine));v.fields.hidden=i!==expandedLine;
   if(document.activeElement!==v.name)v.name.value=item.name;
   v.color.value=item.color;v.root.value=key.root;v.scale.value=key.scale;v.octave.value=key.octave;
@@ -4765,7 +4847,7 @@ $('pitch').onclick=()=>{
  const selected=()=>({root:+$('keyRoot').value,scale:$('keyScale').value,octave:+$('keyOctave').value});
  function showNotes(){
   const key=selected();
-  $('scaleNotes').textContent=Array.from({length:13},(_,p)=>midiLabel(scaleMidi(world,p,key))).join('  ·  ');
+  $('scaleNotes').textContent=Array.from({length:13},(_,p)=>midiLabel(scaleMidi(world,p,key),key)).join('  ·  ');
   $('worldScale').setAttribute('aria-pressed',String(follow));
   $('worldScale').textContent=follow?'✓ World default':'World default';
  }
@@ -5762,7 +5844,9 @@ const studioVocals=(()=>{
   source.start(at+Math.max(0,shift),Math.max(0,-shift));
   return {source,level,at};
  }
- return {maxSeconds,settings,presets,validate,encode,decode,duration,correct,deEss,stem,play};
+ function isPlaced(song){return song.vocalSection===undefined||song.order.includes(song.vocalSection)}
+ function startTime(song){return song.vocalSection===undefined?0:Math.max(0,song.order.indexOf(song.vocalSection))*32*15/song.bpm}
+ return {maxSeconds,isPlaced,startTime,settings,presets,validate,encode,decode,duration,correct,deEss,stem,play};
 })();
 
 // Capture against the transport's AudioContext clock. The worklet emits silence
@@ -6191,7 +6275,8 @@ const studioSong = (() => {
   const scene = song.scenes[section];
   scene.tunings ??= tracks.map(() => null);
   scene.tunings[track] = source.tuning ?? defaultTuning(source.world);
-  scene.tracks[track] = skyNotes(source);
+  const previous=new Map(scene.tracks[track].map(note=>[note.step*128+note.midi,note]));
+  scene.tracks[track] = skyNotes(source).map(note=>previous.get(note.step*128+note.midi)??note);
   song.bpm = source.bpm;
  }
  function exportLayer(song,section,track) {
@@ -6243,7 +6328,7 @@ const studioSong = (() => {
  }
 
  function validate(song) {
-  if (song?.version !== version || typeof song.name !== 'string' || !song.name.trim() || song.name.length > 40 ||
+  if (song?.takeRef!==undefined || song?.version !== version || typeof song.name !== 'string' || !song.name.trim() || song.name.length > 40 ||
       !integerIn(song.world,0,worlds.length-1) || !integerIn(song.bpm,48,144) ||
       (song.tuning !== undefined && !tuningValid(song.tuning)) ||
       (song.followsSky !== undefined && typeof song.followsSky !== 'boolean') ||
@@ -6252,7 +6337,11 @@ const studioSong = (() => {
       !Array.isArray(song.order) || !integerIn(song.order.length,1,maxSlots) || !song.order.every(i => integerIn(i,0,(song.scenes?.length??0)-1)) ||
       !Array.isArray(song.muted) || song.muted.length !== 4 || !song.muted.every(value => typeof value === 'boolean') ||
       !Array.isArray(song.scenes) || !integerIn(song.scenes.length,2,sections.length)) return null;
+  if(song.vocalSection!==undefined&&!integerIn(song.vocalSection,0,song.scenes.length-1))return null;
   if(!studioMix.validate(song))return null;
+  if(song.swing!==undefined && !integerIn(song.swing,50,75))return null;
+  if(song.recordVelocity!==undefined && !integerIn(song.recordVelocity,1,127))return null;
+  if(song.snap!==undefined && typeof song.snap!=='boolean')return null;
   if((song.vocal!==undefined||song.vocalFX!==undefined)&&!studioVocals.validate(song))return null;
   if(song.voices!==undefined&&(!Array.isArray(song.voices)||song.voices.length!==3||!song.voices.every(v=>integerIn(v,0,voices.length-1))))return null;
   for(const [values,max] of [[song.drumBanks,drumSounds.length/kit.length-1],[song.padLevels,100]]){
@@ -6274,10 +6363,21 @@ const studioSong = (() => {
     const counts = new Uint8Array(steps), seen = new Set();
     for (const note of line) {
      if (!integerIn(note?.step,0,steps-1) || !integerIn(note.midi,0,127) ||
+         (note.velocity!==undefined && !integerIn(note.velocity,1,127)) ||
+         (note.duration!==undefined && !(Number.isFinite(note.duration)&&note.duration>0&&note.duration<=steps)) ||
+         (note.offset!==undefined && !(Number.isFinite(note.offset)&&note.offset>=0&&note.offset<1)) ||
          ++counts[note.step] > rows) return null;
      const key = note.step * 128 + note.midi;
      if (seen.has(key)) return null;
      seen.add(key);
+    }
+   }
+   if(scene.drumExpression!==undefined){
+    if(!scene.drumExpression||Array.isArray(scene.drumExpression)||typeof scene.drumExpression!=='object')return null;
+    for(const [cell,hit] of Object.entries(scene.drumExpression)){
+     const n=Number(cell);
+     if(!integerIn(n,0,kit.length*drumSteps-1)||String(n)!==cell||!hit||
+      !integerIn(hit.velocity,1,127)||(hit.offset!==undefined&&!(Number.isFinite(hit.offset)&&hit.offset>=0&&hit.offset<1)))return null;
     }
    }
    for (const hits of scene.drums) {
@@ -6326,13 +6426,14 @@ const studioSong = (() => {
    const offset = slot * steps, scene = song.scenes[section];
    scene.tracks.forEach((notes,track) => {
     if (song.muted[track]) return;
-    for (const {step,midi} of notes) columns[offset+step].push({track,midi,velocity:tracks[track].velocity});
+    for (const {step,...note} of notes) columns[offset+step].push({track,velocity:tracks[track].velocity,...note});
    });
    if (song.muted[3]) continue;
    scene.drums.forEach((hits,drum) => {
     const {midi}=drumSound(song,drum),{velocity}=kit[drum];
     for (const step of hits) {
-     const event = {track:3,drum,midi,velocity};
+     const hit=scene.drumExpression?.[drum*drumSteps+step];
+     const event = {track:3,drum,midi,velocity:hit?.velocity??velocity,offset:hit?.offset};
      columns[offset+step].push(event);
      columns[offset+drumSteps+step].push(event);
     }
@@ -6341,7 +6442,9 @@ const studioSong = (() => {
   return columns;
  }
 
- function swingStep(song,step) { return step+(song.lofi && step%2 ? .16 : 0); }
+ function swingAmount(song){return song.swing??(song.lofi?58:50)}
+ function swingStep(song,step) { return step+(step%2?(swingAmount(song)-50)/50:0); }
+ function onset(song,step,note){return note.offset===undefined?swingStep(song,step):step+note.offset}
 
  function midi(song,columns=plan(song),programs=tracks.map((t,i)=>voices[song.voices?.[i]??i].program)) {
   const division = 480, stepTicks = division / 4, end = columns.length * stepTicks;
@@ -6371,13 +6474,19 @@ const studioSong = (() => {
   ]);
   const channelEvents = programs.map((program,channel) => [{tick:0,data:[192 | channel,program]}]);
   channelEvents.push([]);
-  if(song.levels||song.mix?.music!==undefined)channelEvents.forEach((events,i)=>{
-   const volume=(song.levels?.[i]??100)*(i===3?1:(song.mix?.music??100)/100);
-   events.push({tick:0,data:[176|(i===3?9:i),7,Math.round(volume*127/100)]});
+  const audible=channelEvents.map((_,i)=>(song.levels?.[i]??100)*studioMix.balance(song,i));
+  if(song.levels||song.mix)channelEvents.forEach((events,i)=>{
+   const volume=audible[i];
+   const status=176|(i===3?9:i);
+   events.push({tick:0,data:[status,7,Math.round(volume*127/100)]});
+   if(song.mix?.pans)events.push({tick:0,data:[status,10,Math.round((song.mix.pans[i]+100)*127/200)]});
   });
+  const lastOff=new Map();
   columns.forEach((notes,step) => {
-   const tick = Math.round(swingStep(song,step)*stepTicks);
-   for (const {track,midi:pitch,velocity,drum} of notes) {
+   for (const note of notes) {
+    const {track,midi:pitch,velocity,drum}=note;
+    const tick=Math.round(onset(song,step,note)*stepTicks);
+    if(audible[track]<1e-6)continue;
     // MIDI percussion shares channel 10. Use velocity for the individual
     // hit and CC7 for the kit, omitting silent pads instead of sending note-off.
     const percent=track===3 ? song.padLevels?.[drum]??100 : 100;
@@ -6387,8 +6496,12 @@ const studioSong = (() => {
     // Gate to less than one step so a retrigger of the same MIDI note never
     // receives the preceding note's off event after the new attack.
     const nextTick=Math.round(swingStep(song,step+1)*stepTicks);
-    const length=Math.min(track===3?48:108,nextTick-tick-1);
-    channelEvents[track].push({tick,data:[144 | channel,pitch,strength]},{tick:tick+length,data:[128 | channel,pitch,0]});
+    const length=note.duration===undefined?Math.max(1,Math.min(track===3?48:108,nextTick-tick-1)):Math.max(1,Math.round(note.duration*stepTicks));
+    const previous=lastOff.get(channel*128+pitch);
+    if(previous)previous.tick=Math.min(previous.tick,tick);
+    const off={tick:Math.min(end,tick+length),data:[128|channel,pitch,0]};
+    lastOff.set(channel*128+pitch,off);
+    channelEvents[track].push({tick,data:[144 | channel,pitch,strength]},off);
    }
   });
   const instruments = [...tracks.map((_,i) => song.layerStyles?.[i]?.name??voices[song.voices?.[i]??i].name),'Drums'];
@@ -6512,7 +6625,7 @@ const studioSong = (() => {
   const lane=track===3 ? audio.padLanes[drum] : audio.lanes[track];
   pan.connect(audition ? audio.groups[track] : lane);
   const padLevel=track===3 ? (audio.padLevels?.[drum]??100)/100 : 1;
-  const volume=part.level*(audition?padLevel*(audio.levels?.[track]??100)/100:1);
+  const volume=part.level*((event.velocity??part.velocity)/part.velocity)*(audition?padLevel*(audio.levels?.[track]??100)/100:1);
   const level = gain(c,volume,pan);
   if (offset) {
    level.gain.setValueAtTime(0,at);
@@ -6520,19 +6633,24 @@ const studioSong = (() => {
   }
   source.connect(level);
   startVoice(audio,source,at,() => { level.disconnect();pan.disconnect(); },offset);
-  return {source,level,at};
+  function release(when){
+   level.gain.setTargetAtTime(0,when,.009);
+   source.stop(when+.05);
+  }
+  if(event.duration!==undefined)release(at+Math.max(0,event.duration*15/audio.bpm-offset));
+  return {source,level,at,release};
  }
 
  const tail = 5;
- async function wav(song,columns=plan(song)) {
-  const vocal=song.vocal&&!song.vocalFX?.muted?await studioVocals.stem(song):null;
-  const rate = 44100, step = 15/song.bpm, end = Math.max(columns.length*step,vocal?studioVocals.duration(song.vocal)+.25:0)+tail;
+ async function wav(song,columns=plan(song),onLevels) {
+  const vocal=song.vocal&&!song.vocalFX?.muted&&studioVocals.isPlaced(song)?await studioVocals.stem(song):null;
+  const rate = 44100, step = 15/song.bpm, end = Math.max(columns.length*step,vocal?studioVocals.duration(song.vocal)+studioVocals.startTime(song)+.25:0)+tail;
   const frames = Math.ceil(rate*end), offline = new OfflineAudioContext(2,frames,rate), audio = engine(offline,song);
-  if(vocal)studioVocals.play(audio,vocal,0,0,studioVocals.settings(song));
-  columns.forEach((notes,i) => notes.forEach(note => voice(audio,note,swingStep(song,i)*step)));
+  if(vocal)studioVocals.play(audio,vocal,studioVocals.startTime(song),0,studioVocals.settings(song));
+  columns.forEach((notes,i) => notes.forEach(note => voice(audio,note,onset(song,i,note)*step)));
   audio.out.gain.setValueAtTime(.8*studioMix.amp(song.mix?.master??0),end-.08);
   audio.out.gain.linearRampToValueAtTime(0,end);
-  return waveFile(studioLimiter.render(await offline.startRendering(),song.mix),frames);
+  return waveFile(studioLimiter.render(await offline.startRendering(),song.mix),frames,onLevels);
  }
 
  // A closing variation keeps the lift's key and voices, leaves space
@@ -6606,12 +6724,13 @@ const studioSong = (() => {
     if(t===1)return [0,12,16,28].flatMap((step,i)=>[root+i%2,root+3+i%2].map(row=>({step,midi:grid[row]})));
     return [0,10,16,26].map((step,i)=>({step,midi:grid[root+i%2]}));
    });
+   delete scene.drumExpression;
    scene.drums=[[0,pick([7,9,10])],[],[2,6,10,14],[],[4,12],[pick([3,7,11,15])],[],[]];
   });
   if(!keepOrder)addEnding(song);
  }
 
- return {voices,drumSounds,drumSound,setTone,swingStep,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
+ return {voices,drumSounds,drumSound,setTone,swingAmount,swingStep,onset,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
 })();
 
 // One active EQ at a time. Each mode retains its settings in the project.
@@ -6691,11 +6810,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  const ctx = canvas.getContext('2d'), storageKey = 'moonwake.studio.song.v1';
  const playButton = $('studioPlay'), recordButton = $('studioRecord');
  const shortcuts = ['a','w','s','d','r','f','t','g','y','h','j','i','k'];
- const pitchName = midiLabel;
+ const pitchName = midi=>{
+  const tuning=project?.scenes[visibleSection()]?.tunings?.[selectedLayer]??project?.tuning??(project&&defaultTuning(project.world));
+  return midiLabel(midi,tuning);
+ };
  const history = [], redo = [], keyButtons = [], padButtons = [], stepButtons = [], beatMarks = [], clips = [], layerButtons = [], sectionButtons = [];
  const previewFlashes = new WeakMap();
  const keyboard = {step:0,midi:0};
- let manualKeyBase=[null,null,null],lastKeyHome;
+ let manualKeyBase=[null,null,null],lastKeyHome,lastKeyboardSpelling;
  let project, columns, audio, starting, timer, transport;
  let selectedLayer = 0, selectedSection = 0, beatBank = 0, patternFrame = '';
  let recording = false, recordSnapshot = false, gesture, resizeFrame = 0;
@@ -6885,18 +7007,66 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   redo.length = 0;
   project.followsSky = false;
  }
- function save() {
-  const warning = $('studioSaveWarning');
+ // Commit the take before publishing its reference. Keep the last good draft
+ // readable during large writes and retain the cross-tab conflict check.
+ let takeDatabase, cachedTake, saveGeneration=0, pendingSave=false, opening=false;
+ function takeStore(mode, operation) {
+  if (!takeDatabase) takeDatabase=new Promise((resolve,reject)=>{
+   const request=indexedDB.open('moonwake.studio.audio',1);
+   request.onupgradeneeded=()=>request.result.createObjectStore('takes');
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>resolve(request.result);
+  }).catch(error=>{takeDatabase=null;throw error});
+  return takeDatabase.then(db=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('takes',mode), request=operation(tx.objectStore('takes'));
+   tx.oncomplete=()=>resolve(request.result);
+   tx.onabort=()=>reject(tx.error??new Error('Audio storage unavailable'));
+  }));
+ }
+ function setSaveStatus(message,failed=false){
+  const status=$('studioSaveWarning');
+  status.textContent=message;
+  $('recoverDraft').hidden=!failed;
+  pendingSave=!!message;
+ }
+ window.addEventListener('beforeunload',event=>{
+  if(pendingSave){event.preventDefault();event.returnValue='';}
+ });
+ async function save() {
+  const generation=++saveGeneration;
+  const conflict=()=>localStorage.getItem(storageKey)!==diskDraft;
   try {
-   if (localStorage.getItem(storageKey) !== diskDraft) {
-    warning.textContent = 'The saved draft changed or could not be read. Save a project file to keep your edits.';
-    return;
+   if(conflict())throw new Error('conflict');
+   const {vocal,...score}=project;
+   let next,oldRef;
+   try{oldRef=JSON.parse(diskDraft)?.takeRef}catch{}
+   if(vocal && vocal.length>262144){
+    setSaveStatus('Saving vocal take…');
+    if(cachedTake?.data!==vocal){
+     const id=crypto.randomUUID?.()??(Date.now()+'-'+Math.random());
+     cachedTake={data:vocal,id,ready:takeStore('readwrite',store=>store.put(new Blob([vocal]),id))};
+    }
+    const take=cachedTake;
+    try{await take.ready}catch(error){if(cachedTake===take)cachedTake=null;throw error}
+    if(generation!==saveGeneration){
+     if(cachedTake!==take)void takeStore('readwrite',store=>store.delete(take.id)).catch(()=>{});
+     return;
+    }
+    if(conflict())throw new Error('conflict');
+    next=JSON.stringify({...score,takeRef:take.id});
+   }else{
+    cachedTake=null;
+    next=JSON.stringify(project);
    }
-   const next = JSON.stringify(project);
    localStorage.setItem(storageKey,next);
-   diskDraft = next;
-   warning.textContent = '';
-  } catch { warning.textContent = 'Browser storage unavailable. Save a project file to keep your edits.'; }
+   diskDraft=next;
+   if(oldRef && oldRef!==cachedTake?.id)void takeStore('readwrite',store=>store.delete(oldRef)).catch(()=>{});
+   setSaveStatus('');
+  }catch(error){
+   if(generation===saveGeneration)setSaveStatus(error.message==='conflict'?
+    'Another tab changed the draft. Download this version to keep both.':
+    'Draft unsaved. Download a project file to keep these edits.',true);
+  }
  }
  function update(saveChanges=true) {
   awaitingImport = false;
@@ -6967,8 +7137,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    return (matchScale || !project.muted[source.world]) && studioSong.matchesSky(project,section,source.world,source,{matchScale});
   });
  }
- function openMode(continueSky=false) {
-  if (!mode.hidden) return;
+ async function openMode(continueSky=false) {
+  if (!mode.hidden || opening) return;
   skyScore = score();
   skySource = studioSong.skyLine(skyScore,activeLine);
   let fresh = false, restoreSelection = false;
@@ -6977,7 +7147,18 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (!project) {
    try {
     const saved = localStorage.getItem(storageKey);
-    project = studioSong.validate(JSON.parse(saved));
+    const data=JSON.parse(saved);
+    if(data?.takeRef){
+     opening=true;
+     try{
+      const blob=await takeStore('readonly',store=>store.get(data.takeRef));
+      const vocal=await blob.text();
+      cachedTake={id:data.takeRef,data:vocal,ready:Promise.resolve()};
+      delete data.takeRef;data.vocal=vocal;
+     }catch{announce('Could not load the saved vocal. Reopen Studio to retry.');return}
+     finally{opening=false}
+    }
+    project = studioSong.validate(data);
     if (!saved || project) diskDraft = saved;
    } catch {}
    if (!project) {
@@ -7140,11 +7321,13 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    return;
   }
   while (transport.next < columns.length && start+transport.next*step < now+.22) {
-   const index = transport.next++, time = start+studioSong.swingStep(project,index)*step;
+   const index = transport.next++;
    // If rendering ever stalls beyond the lookahead, keep the playhead aligned
    // to the song timeline and avoid firing all overdue notes at once.
-   if (time < now-.03) continue;
-   for (const event of columns[index]) scheduleVoice(event,Math.max(time,now));
+   for (const event of columns[index]){
+    const time=start+studioSong.onset(project,index,event)*step;
+    if(time>=now-.03)scheduleVoice(event,Math.max(time,now));
+   }
   }
  }
  async function start(armed=false,offset=0,taking=false) {
@@ -7159,19 +7342,19 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    if (starting !== attempt || !engine) return;
    const recorder=taking?await studioCapture.prepare(micSource):null;
    if(starting!==attempt||taking&&!micSource){recorder?.finish();return}
-   const vocal=!taking&&project.vocal?await studioVocals.stem(project):null;
+   const vocal=!taking&&project.vocal&&studioVocals.isPlaced(project)?await studioVocals.stem(project):null;
    if(starting!==attempt)return;
    const step = 15/project.bpm;
    syncMixer();
    const at = engine.c.currentTime+(taking ? .1 : .025);
-   const length=Math.max(columns.length*step,vocal?studioVocals.duration(project.vocal)+.25:0);
+   const length=Math.max(columns.length*step,vocal?studioVocals.duration(project.vocal)+studioVocals.startTime(project)+.25:0);
    transport = {start:at-offset*step,step,next:Math.ceil(offset),voices:new Set(),length,attacks:[]};
    if(recorder){
     capture=recorder;capture.begin(at,columns.length*step);
     showMicStatus();
     $('takeStatus').textContent='Recording with the backing track. Stop here or at the end of bar '+barCount()+'.';
    }else if(vocal){
-    const note=studioVocals.play(engine,vocal,at,offset*step,studioVocals.settings(project));
+    const note=studioVocals.play(engine,vocal,at,offset*step-studioVocals.startTime(project),studioVocals.settings(project));
     if(note){transport.vocal=note;transport.voices.add(note)}
    }
    // Resume the last chord at its sample offset when switching mid-note.
@@ -7198,6 +7381,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
  }
  function stop(fade=false) {
+  releasePerformance();
   stopSolo();finishTake();
   starting = null;
   clearInterval(timer);
@@ -7220,7 +7404,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const engine = await getAudio();
    if (engine) {
     $('studioAudioError').textContent = '';
-    studioSong.voice(engine,event,engine.c.currentTime,true);
+    return studioSong.voice(engine,event,engine.c.currentTime,true);
    }
   } catch {
    if (!mode.hidden) $('studioAudioError').textContent = 'Audio preview is unavailable. Tap a key to try again.';
@@ -7253,33 +7437,97 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    recordSnapshot = true;
   }
  }
- function playKey(index) {
+ function performanceButton(control, press){
+  const releases=new Map();
+  control.onpointerdown=event=>{
+   if(event.button!==0)return;
+   control.setPointerCapture(event.pointerId);
+   releases.set(event.pointerId,press(event));
+  };
+  const finish=event=>{releases.get(event.pointerId)?.();releases.delete(event.pointerId)};
+  control.onpointerup=control.onpointercancel=control.onlostpointercapture=finish;
+  let keyboardRelease;
+  const activation=event=>event.key===' '||event.key==='Enter';
+  control.addEventListener('keydown',event=>{
+   if(!activation(event))return;
+   event.preventDefault();
+   if(!event.repeat)keyboardRelease=press(event);
+  });
+  control.addEventListener('keyup',event=>{
+   if(!activation(event))return;
+   event.preventDefault();keyboardRelease?.();keyboardRelease=null;
+  });
+  control.onblur=()=>{keyboardRelease?.();keyboardRelease=null};
+  // Assistive technology can invoke a button without generating key or pointer events.
+  control.onclick=event=>{if(event.detail===0){const release=press(event);release?.()}};
+ }
+ function playKey(index,pressure) {
   const midi = keyBase+index, track = selectedLayer;
   const color=project.layerStyles?.[track]?.color??tracks[track].color;
   flash(keyButtons[midi],color);flash(overview[midi],color);
   glow(layerButtons[track].choose.querySelector('i'),color);
-  audition({track,midi});
-  const time = currentTime();
-  if (!recording || !time || time.ended) return;
-  const cell = {step:Math.floor(time.position),midi};
-  if (changeNote(project.scenes[time.section].tracks[track],cell,false,markRecording)) {
-   update();
-   textStatus('Recorded '+pitchName(midi)+' on step '+(cell.step+1)+'.');
+  const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??tracks[track].velocity;
+  const live=audition({track,midi,velocity});
+  const startClock=performance.now(), unit=15000/project.bpm;
+  const pos=recordPosition(),owner=project;
+  let recorded;
+  if(pos){
+   const line=project.scenes[pos.section].tracks[track];
+   const cell={step:pos.step,midi};
+   const previous=line.find(note=>note.step===cell.step&&note.midi===midi);
+   if(previous)markRecording();
+   if(previous||changeNote(line,cell,false,markRecording)){
+    recorded=previous??line.at(-1);
+    delete recorded.offset;
+    Object.assign(recorded,{velocity},pos.offset===undefined?{}:{offset:pos.offset});
+    update();
+    textStatus('Recorded '+pitchName(midi)+' on step '+(pos.step+1)+'.');
+   }
   }
+  let ended=false;
+  const release=()=>{
+   if(ended)return;
+   ended=true;heldReleases.delete(release);
+   live.then(voice=>{if(voice)voice.release(Math.max(voice.at+.035,voice.source.context.currentTime))});
+   if(recorded && project===owner){
+    recorded.duration=clamp((performance.now()-startClock)/unit,.04,steps);
+    update();
+   }
+  };
+  heldReleases.add(release);
+  return release;
  }
- function playPad(index) {
-  flash(padButtons[index]);
-  audition({track:3,drum:index});
-  const time = currentTime();
-  if (!recording || !time || time.ended) return;
-  const step = Math.floor(time.position)%drumSteps;
-  const hits = project.scenes[time.section].drums[index];
-  if (!hits.includes(step)) {
-   markRecording();
-   hits.push(step);
-   update();
-   textStatus(kit[index].name+' recorded on step '+(step+1)+'.');
+ const heldReleases=new Set(),typingReleases=new Map();
+ function releasePerformance(){for(const release of heldReleases)release();typingReleases.clear()}
+ window.addEventListener('blur',releasePerformance);
+ document.addEventListener('keyup',event=>{
+  const key=event.key.toLowerCase();
+  typingReleases.get(key)?.();typingReleases.delete(key);
+ });
+ function recordPosition(){
+  const time=currentTime();
+  if(!recording || !time || time.ended)return null;
+  const raw=time.slot*steps+time.position, floor=Math.floor(raw);
+  let index=floor;
+  if(project.snap!==false){
+   const candidates=[floor-1,floor,floor+1].filter(i=>i>=0&&i<columns.length);
+   index=candidates.reduce((a,b)=>Math.abs(studioSong.swingStep(project,a)-raw)<=Math.abs(studioSong.swingStep(project,b)-raw)?a:b);
   }
+  return {section:project.order[Math.floor(index/steps)],step:index%steps,offset:project.snap===false?raw-floor:undefined};
+ }
+ function playPad(index,pressure) {
+  const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??kit[index].velocity;
+  flash(padButtons[index]);
+  audition({track:3,drum:index,velocity});
+  const time = recordPosition();
+  if(!time)return;
+  const step=time.step%drumSteps;
+  const scene=project.scenes[time.section], hits=scene.drums[index];
+  markRecording();
+  if(!hits.includes(step))hits.push(step);
+  (scene.drumExpression??={})[index*drumSteps+step]={velocity,offset:time.offset};
+  update();
+  textStatus(kit[index].name+' recorded on step '+(step+1)+'.');
  }
  let stroke, beatTimer;
  const beatHint=$('beatHint'), dragHelp=beatHint.textContent;
@@ -7295,7 +7543,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(drums.every((row,i)=>row.length===scene.drums[i].length && row.every(hit=>scene.drums[i].includes(hit))))
    return beatMessage('This beat already matches '+sections[section]+'.');
   remember();
-  scene.drums=drums;
+  scene.drums=drums;delete scene.drumExpression;
   update();
   beatMessage(sections[section]+(project.muted[3]?' · Beat added. Unmute drums to listen.':' · Beat matched to Starlines. Undo to restore.'));
  }
@@ -7309,7 +7557,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     audition({track:3,drum});
     stroke.preview=drum;
    }
-  }else hits.splice(index,1);
+  }else{
+   hits.splice(index,1);
+   const expression=project.scenes[stroke.section].drumExpression;
+   if(expression)delete expression[drum*drumSteps+step];
+  }
   stepButtons[drum][step].setAttribute('aria-pressed',stroke.on);
  }
  function beginStroke(drum,step,id){
@@ -7341,9 +7593,26 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   update();
  }
  function bindPattern(grid){
+  grid.onfocusin=event=>{
+   const cell=event.target.closest('.studioStep');
+   if(!cell)return;
+   for(const button of grid.querySelectorAll('[tabindex="0"]'))button.tabIndex=-1;
+   cell.tabIndex=0;
+  };
+  grid.onkeydown=e=>{
+   const cell=e.target.closest('.studioStep');
+   if(!cell)return;
+   const row=Number(cell.dataset.drum),step=Number(cell.dataset.step);
+   const moves={ArrowLeft:[row,step-1],ArrowRight:[row,step+1],ArrowUp:[row-1,step],ArrowDown:[row+1,step],Home:[row,0],End:[row,15]};
+   if(moves[e.key]){
+    e.preventDefault();
+    const [r,c]=moves[e.key];stepButtons[clamp(r,0,kit.length-1)][clamp(c,0,15)].focus();
+   }
+  };
   grid.onpointerdown=e=>{
    const cell=e.target.closest('.studioStep');
    if(!cell || stroke || e.button!==0 || !e.isPrimary)return;
+   cell.focus({preventScroll:true});
    grid.setPointerCapture(e.pointerId);
    beginStroke(+cell.dataset.drum,+cell.dataset.step,e.pointerId);
   };
@@ -7483,7 +7752,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    return;
   }
   const offset = shortcuts.indexOf(key);
-  if (offset >= 0) { event.preventDefault(); playKey(offset); }
+  if (offset >= 0) { event.preventDefault(); typingReleases.set(key,playKey(offset)); }
   else if (/^[1-8]$/.test(key)) { event.preventDefault(); playPad(Number(key)-1); }
  });
 
@@ -7670,6 +7939,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    'Bar '+(time.slot*2+1+Math.floor(time.position/16))+' of '+barCount()+' · Beat '+(1+Math.floor(time.position/4)%4) : barCount()+' bars · 4/4';
   if (label.textContent !== sections[section]) label.textContent = sections[section];
   if (position.textContent !== bars) position.textContent = bars;
+  const mobileContext=sections[section].split(' · ')[1]+' · '+(capture?'Recording vocal':recording?'Recording keys':layerName(selectedLayer));
+  if($('mobilePart').textContent!==mobileContext)$('mobilePart').textContent=mobileContext;
   markPosition($('studioOrder'),time&&!time.ended?time.slot:-1,time?.position??0);
   clips.forEach(({box},i) => {
    const active = String(i === time?.slot && !time.ended);
@@ -7689,8 +7960,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function refresh() {
   if (mode.hidden) return;
   refreshRack();
+  $('recordSnap').checked=project.snap!==false;
   $('studioTitle').textContent = project.name;
   $('studioTempo').value = project.bpm;
+  $('vocalTimingHint').hidden=!project.vocal;
   for(const [id,key] of toneSwitches)$(id).setAttribute('aria-pressed',Boolean(project[key]));
   syncArrangement();
   showSection(visibleSection());
@@ -7698,7 +7971,21 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   playButton.disabled = Boolean(starting);
   playButton.textContent = starting ? 'Starting…' : transport ? 'Stop' : 'Play song';
   recordButton.setAttribute('aria-pressed',recording);
-  recordButton.querySelector('span').textContent = recording ? 'Recording' : 'Record';
+  recordButton.querySelector('span').textContent = recording ? 'Recording keys' : 'Record keys + pads';
+  $('mobilePlay').textContent=transport?'Stop':'Play';
+  $('mobilePlay').setAttribute('aria-label',transport?'Stop performance':'Play performance');
+  $('mobilePlay').disabled=playButton.disabled;
+  $('mobileRecord').textContent=recording?'Disarm':'Record keys';
+  $('mobileRecord').setAttribute('aria-pressed',recording);
+  $('mobileRecord').disabled=!!capture;
+  const anchor=$('vocalAnchor');
+  const order=[...new Set(project.order.concat(project.vocalSection??[]))];
+  if(anchor.dataset.order!==order.join(',')){
+   anchor.replaceChildren(new Option('Song start',''));
+   for(const section of order)anchor.add(new Option(sections[section]+(project.order.includes(section)?'':' (outside song)'),section));
+   anchor.dataset.order=order.join(',');
+  }
+  anchor.value=project.vocalSection??'';
   $('studioUndo').disabled = history.length === 0;
   $('studioRedo').disabled = redo.length === 0;
   const muteDrums = $('studioMuteDrums');
@@ -7748,7 +8035,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const home=selectedLayer+'/'+base;
   if(home!==lastKeyHome){if(lastKeyHome?.startsWith(selectedLayer+'/'))manualKeyBase[selectedLayer]=null;lastKeyHome=home}
   const chosen=manualKeyBase[selectedLayer]??base;
-  if(chosen!==keyBase)buildKeys(chosen);
+  const spelling=tuning.root+'/'+tuning.scale;
+  if(chosen!==keyBase||spelling!==lastKeyboardSpelling){
+   lastKeyboardSpelling=spelling;
+   buildKeys(chosen);
+  }
   const name = layerName(selectedLayer);
   $('studioDrawHint').textContent = name+' · '+pitchName(scale[0])+'–'+pitchName(scale[rows-1]);
   $('studioKeyRange').textContent = pitchName(keyBase)+'–'+pitchName(keyBase+12)+' · '+name;
@@ -7762,7 +8053,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (awaitingImport) message = 'Replace '+destination+' and set the song to '+skySource.bpm+' BPM? You can undo this.';
   else if (!layer) message += ' · Pitches outside this scale. Keep them in Studio or export MIDI.';
   else if (locked) message += ' · Shared Sky is read-only.';
-  else if (same && line.length) message += selectedLayer === skySource.world ? ' · Matches Sky' : ' · Same notes and tempo as Sky';
+  else if (same && line.length) message += ' · Same notes and tempo as Sky. Studio supplies the mix.';
   else if (skySource.notes.length) message += ' · Sky has '+skySource.notes.length+' notes at '+skySource.bpm+' BPM';
   if (detail.textContent !== message) detail.textContent = message;
   $('studioFromSky').disabled = !skySource.notes.length || same;
@@ -7823,6 +8114,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const saveFile = button('Save project',() => {
    const file = new Blob([JSON.stringify(project)],{type:'application/json'});
    download(file,'Moonwake Studio.json');
+   if(!$('recoverDraft').hidden)pendingSave=false;
   });
   saveFile.id='saveStudioProject';
   const openFile = button('Open project',() => input.click());
@@ -7849,7 +8141,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     textStatus('Project opened. Undo restores your previous draft.');
    } catch { textStatus('Could not open this file. Choose a Moonwake Studio project.'); }
   };
-  files.append(saveFile,openFile,input,warning);
+  const recover=button('Download recovery project',()=>saveFile.click());
+  recover.id='recoverDraft';recover.hidden=true;
+  const status=element('div','draftStatus');status.append(warning,recover);
+  mode.querySelector('.studioHeading').after(status);
+  files.append(saveFile,openFile,input);
   $('studioStatus').before(files);
  }
 
@@ -7939,7 +8235,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    beatMarks.push(mark);
   }
   kit.forEach(({name,color},index) => {
-   const pad = button(name,() => playPad(index),'studioPad');
+   const pad = button(name,null,'studioPad');
+   performanceButton(pad,e=>playPad(index,e.pointerType==='pen'||e.pointerType==='touch'&&e.pressure!==.5?e.pressure:undefined));
    pad.setAttribute('aria-label',name+' drum pad');
    pad.setAttribute('aria-keyshortcuts',String(index+1));
    pad.style.setProperty('--pad-color',['#ffa338','#ff5095','#28e8b4','#50a2ff','#ff7656','#35d4f2','#c980ff','#f2d24c'][index]);
@@ -7963,10 +8260,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
      beginStroke(index,step);
      finishStroke();
     },'studioStep');
+    toggle.tabIndex=index===0&&step===0?0:-1;
     toggle.dataset.drum=index;
     toggle.dataset.step=step;
     toggle.style.setProperty('--pad-color',color);
     toggle.setAttribute('aria-label',name+' step '+(step+1));
+    toggle.setAttribute('aria-description','Beat '+(1+Math.floor(step/4))+', sixteenth '+(1+step%4));
     toggle.dataset.beat = step%4===0;
     grid.append(toggle);
     buttons.push(toggle);
@@ -7982,7 +8281,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(!keys.children.length){
    let whites=0;
    for(let midi=24;midi<=108;midi++){
-    const name=pitchName(midi),black=name.includes('♯'),key=button('',()=>playKey(midi-keyBase),'studioKey');
+    const name=pitchName(midi),black=[1,3,6,8,10].includes(midi%12),key=button('',null,'studioKey');
+    performanceButton(key,e=>playKey(midi-keyBase,e.pointerType==='pen'||e.pointerType==='touch'&&e.pressure!==.5?e.pressure:undefined));
     key.setAttribute('aria-label',name+' note');
     key.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();
      const n=e.key==='Home'?24:e.key==='End'?108:clamp(midi+(e.key==='ArrowLeft'?-1:1),24,108);
@@ -7998,6 +8298,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    $('keyOverview').style.setProperty('--white-count',whites);
   }
   keyButtons.forEach((key,midi)=>{
+   const label=pitchName(midi);
+   key.dataset.midi=midi;key.setAttribute('aria-label',label+' note');
+   if(key.firstChild?.tagName==='SPAN')key.firstChild.textContent=label;
    const shortcut=shortcuts[midi-base]?.toUpperCase()??'';
    key.tabIndex=midi===base?0:-1;key.lastChild.textContent=shortcut;
    if(shortcut)key.setAttribute('aria-keyshortcuts',shortcut);else key.removeAttribute('aria-keyshortcuts');
@@ -8084,7 +8387,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const recorder=capture;capture=null;
   const data=recorder.finish();
   if(data){
-   remember();project.vocal=data;project.vocalFX={...project.vocalFX,muted:false};
+   remember();delete project.vocalSection;project.vocal=data;project.vocalFX={...project.vocalFX,muted:false};
    save();
   }
   $('takeStatus').textContent=data?'Take captured. Undo restores the previous take.':'No usable audio captured. Check the meter and record a longer phrase.';
@@ -8132,7 +8435,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   $('vocalRoot').onchange=e=>commit(()=>edit().root=+e.target.value);
   $('bypassTake').onclick=()=>commit(()=>edit().bypass=!fx().bypass);
   $('muteTake').onclick=()=>{remember();edit().muted=!fx().muted;syncMixer();update()};
-  $('clearTake').onclick=()=>commit(()=>{delete project.vocal;$('takeStatus').textContent='Take removed. Undo to restore it.'});
+  $('clearTake').onclick=()=>commit(()=>{delete project.vocal;delete project.vocalSection;$('takeStatus').textContent='Take removed. Undo to restore it.'});
   for(const [key,name,min,max,unit] of [
    ['amount','Pitch correction',0,100,'%'],['speed','Retune time',0,180,' ms'],['compression','Compression',0,100,'%'],['deess','De-ess',0,100,'%'],
    ['air','Air',-6,6,' dB'],['drive','Drive',0,100,'%'],['space','Reverb',0,100,'%'],['delay','Echo',0,100,'%'],
@@ -8391,6 +8694,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    value.setAttribute('aria-hidden','true');label.append(element('span','',name),range,value);parent.append(label);
    mixControls.push(()=>{if(!editing){range.value=read();display(range.value)}});return range;
   }
+  slider('Swing',50,75,()=>studioSong.swingAmount(project),v=>{project.swing=v},'%', $('deckFaders'));
+  slider('Recording velocity',1,127,()=>project.recordVelocity??tracks[selectedLayer].velocity,v=>{project.recordVelocity=v},'', $('performanceSliders'));
+  $('recordSnap').onchange=e=>{remember();project.snap=e.target.checked;update()};
   tracks.forEach((track,i)=>{
    const range=slider('Starline '+(i+1)+' volume',0,100,()=>project.levels?.[i]??100,
     v=>{(project.levels??=[100,100,100,100])[i]=v},'%',$('layerVolumes'));
@@ -8473,7 +8779,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   $('applyBeat').onclick=()=>{
    const choice=$('beatChoice').value;if(!choice)return;
    const pattern=choice==='blank'?kit.map(()=>[]):choice==='lofi'?[[0,7,10],[4,12],[0,2,4,6,8,10,12,14],[],[],[3,11],[],[]]:project.beats?.[Number(choice)]?.drums;
-   if(pattern){remember();project.scenes[visibleSection()].drums=structuredClone(pattern);update();textStatus('Beat applied. Undo restores the previous pattern.')}
+   if(pattern){remember();const scene=project.scenes[visibleSection()];scene.drums=structuredClone(pattern);delete scene.drumExpression;update();textStatus('Beat applied. Undo restores the previous pattern.')}
   };
   buildBooth(slider);
   $('connectMic').onclick=toggleMic;
@@ -8502,7 +8808,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(format==='wav')exportingWav=true;
   try {
    if (format === 'wav') textStatus('Rendering stereo WAV…');
-   const blob = format === 'mid' ? studioSong.midi(snapshot,plan) : await studioSong.wav(snapshot,plan);
+   const blob = format === 'mid' ? studioSong.midi(snapshot,plan) : await studioSong.wav(snapshot,plan,({peak,rms})=>{
+    const db=value=>value?(20*Math.log10(value)).toFixed(1):'−∞';
+    $('bounceLevels').textContent=snapshot.name+' · Last WAV · Sample peak '+db(peak)+' dBFS · RMS '+db(rms)+' dBFS';
+   });
    download(blob,name+'.'+format);
    textStatus(format === 'mid' ? 'MIDI downloaded.' : 'WAV downloaded.');
   } catch (error) {
@@ -8513,6 +8822,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    control.disabled = format==='wav'&&!!capture;
   }
  }
+ $('mobilePlay').onclick=()=>playButton.click();
+ $('mobileRecord').onclick=()=>recordButton.click();
+ new IntersectionObserver(([entry])=>{
+  $('mobileTransport').hidden=entry.isIntersecting || mode.hidden;
+ },{root:mode}).observe(mode.querySelector('.studioHeading'));
  $('openStudio').onclick = ()=>openMode();
  $('continueSurprise').onclick=()=>openMode(true);
  $('continueLines').onclick=()=>{
@@ -8537,7 +8851,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  };
  const toneSwitches=[['studioBass','bass'],['studioTreble','treble'],['studioLofi','lofi']];
  for(const [id,key] of toneSwitches)$(id).onclick=()=>{
-  remember();project[key]=!project[key];syncMixer();update();
+  remember();if(key==='lofi')project.swing=studioSong.swingAmount(project);
+  project[key]=!project[key];syncMixer();update();
  };
  $('studioSurprise').onclick=()=>{
   endGesture();
@@ -8641,6 +8956,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   update();
  };
  $('studioMuteDrums').onclick = () => muteTrack(3);
+ $('vocalAnchor').onchange=e=>{
+  stop();remember();
+  if(e.target.value==='')delete project.vocalSection;
+  else project.vocalSection=Number(e.target.value);
+  update();
+ };
  $('studioTempo').onchange = event => {
   const bpm = event.target.valueAsNumber;
   if (Number.isInteger(bpm) && bpm >= 48 && bpm <= 144 && bpm !== project.bpm) {
