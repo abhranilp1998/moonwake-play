@@ -852,6 +852,11 @@ header:has(#tintMenu:not([hidden])){z-index:3}
  }
 }
 
+#skyRegister:not([hidden]){position:absolute;z-index:5;left:50%;bottom:calc(var(--dock-bottom, 20px) + 118px);transform:translateX(-50%);display:flex;align-items:center;gap:.55em;padding:.4em .85em;border:1px solid #9bb6ca80;border-radius:2em;background:#102536ed;color:#fff7df;font:12px system-ui;white-space:nowrap}
+#skyRegister input{width:clamp(54px,12vw,140px);accent-color:#ffdda0}
+
+#instrument.expanded #skyRegister{display:none}
+
 #instrument header .studioActions,#studioPanel header :is(nav,#liquidGlass,#openTint){display:none}
 header{min-height:44px}
 @media(max-width:730px){header{min-height:36px}}
@@ -1552,6 +1557,13 @@ header:has(#developerCard:not([hidden])){z-index:30}
 #bounceLevels:not(:empty){grid-column:1/-1;color:var(--studio-text);font:12px system-ui}
 #bounceLevels:empty{display:none}
 
+.noteInspector summary{cursor:pointer;color:var(--studio-gold);font:inherit}
+.noteFields{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-top:12px}
+.noteFields label{display:grid;gap:4px;font-size:.8rem}
+.noteFields input{width:6.5em;max-width:100%}
+.noteFields select{max-width:100%}
+.noteFields output{flex-basis:100%}
+
 #installMoonwake {
  width:100%;justify-content:space-between;padding:0 4px;color:var(--gold);
  border-radius:0;border-top:1px solid #ffffff2e;margin-top:10px;font-size:14px;
@@ -1705,6 +1717,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
   </div>
   <div id="caption"></div>
   <div id="dedicationReveal" dir="auto" role="status" aria-live="polite" aria-atomic="true"></div>
+  <label id="skyRegister" hidden>Pitch window <input id="skyRegisterRange" type="range" min="0" max="115" step="1" aria-label="Lowest visible MIDI note"><output id="skyRegisterName"></output></label>
   <div id="toast" role="status"></div>
   <section id="skySongMap" aria-label="Studio song map" hidden>
     <div class="mapHeading"><strong>Song map</strong><span id="mapPart"></span><button id="splitMapSlot" type="button" hidden>Make independent</button><button id="hideMap" type="button" aria-label="Hide song map">×</button></div>
@@ -1772,11 +1785,29 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <div class="sectionHeading"><h2>Edit section</h2><button type="button" id="addSection" aria-label="Add section" title="Create a blank two-bar section and append it to the song">+ Add</button></div>
           <div class="studioSections" id="studioSections"></div>
           <div class="studioActions studioEdits">
-            <label class="studioOctave">Layer octave <select id="studioOctave"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            <label class="studioOctave">Transpose layer <select title="Starting octave for this layer in this section" id="studioOctave"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
             <button id="studioClear" type="button">Clear layer</button>
           </div>
         </aside>
       </div>
+      <details class="studioModule noteInspector" id="noteInspector">
+        <summary>Note editor</summary>
+        <div class="noteFields">
+          <label>Event<select id="eventPick"><option value="">New note</option></select></label>
+          <label>Step<input id="eventStep" type="number" min="1" max="32" value="1" required></label>
+          <label>MIDI pitch<input id="eventPitch" type="number" min="0" max="127" value="60" required></label>
+          <label>Velocity<input id="eventVelocity" type="number" min="1" max="127" value="88" required></label>
+          <label>Length in steps<input id="eventLength" type="number" min="0.01" max="32" step="any" value="1" required></label>
+          <label>Delay in steps<input id="eventOffset" type="number" min="0" max="0.99999999" step="any" value="0" required></label>
+          <label>Voicing<select id="eventChord"><option value="0">Single note</option><option value="0,4,7">Major triad</option><option value="0,3,7">Minor triad</option><option value="4,7,12">Major · first inversion</option><option value="7,12,16">Major · second inversion</option><option value="3,7,12">Minor · first inversion</option><option value="7,12,15">Minor · second inversion</option><option value="0,4,7,10">Dominant seventh</option><option value="0,4,7,11">Major seventh</option><option value="0,3,7,10">Minor seventh</option><option value="0,3,6">Diminished triad</option><option value="0,4,8">Augmented triad</option></select></label>
+          <button id="applyEvent" type="button">Add note</button><button id="removeEvent" type="button" disabled>Delete note</button>
+          <output id="eventHelp" aria-live="polite"></output>
+          <label>Import MIDI clip<input type="file" id="midiFile" accept=".mid,.midi,audio/midi"></label>
+          <label id="filePartLabel" hidden>File part<select id="filePart"></select></label>
+          <label id="fileClipLabel" hidden>32-step clip<input id="fileClip" type="number" value="1" min="1" required></label>
+          <button id="useMidiClip" type="button" hidden>Replace layer with clip</button>
+        </div>
+      </details>
       <div class="studioArrangement">
         <div class="orderHeading"><h2>Song order</h2><button type="button" id="addSlot" title="Append the selected section to the song">+ Add slot</button></div>
         <div id="studioOrder"></div>
@@ -1790,18 +1821,21 @@ header:has(#developerCard:not([hidden])){z-index:30}
               <label class="keySound"><span class="srOnly">Keyboard instrument</span><select id="keyVoice" title="Instrument for the selected Starline"></select></label>
               <button type="button" id="browseSounds" aria-haspopup="dialog" aria-controls="soundLibrary" aria-label="Browse sound library"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8v4M6 4v12M10 2v16M14 6v8M18 8v4"/></svg><span></span></button>
             </div>
-            <div class="keyRail"><button id="keyDown" aria-label="Lower keyboard octave">−</button><span>Octave</span><output id="keyOct"></output><button id="keyUp" aria-label="Raise keyboard octave">+</button>
+            <div class="keyRail"><button id="keyDown" aria-label="Lower keyboard octave">−</button><span>Shortcuts</span><output id="keyOct"></output><button id="keyUp" aria-label="Raise keyboard octave">+</button>
               <button id="followKeys" type="button" aria-pressed="true" title="Keep the selected Starline’s notes in view during playback">Follow keys</button>
             </div>
           </div>
           <div class="keyOverviewRow">
             <div id="keyOverview" aria-hidden="true"></div>
-            <div class="keyReadout"><span>C1–C8 · All Starlines</span><span id="keyNotes" aria-label="Playing notes"></span></div>
+            <div class="keyReadout"><span>A0–C8 · 88 keys</span><span id="keyNotes" aria-label="Playing notes"></span></div>
           </div>
           <div id="keyWindow" tabindex="0" role="region" aria-label="Scrollable piano keyboard"><div id="studioKeys"></div></div>
           <details class="performanceSettings"><summary>Recording settings</summary>
            <label><input type="checkbox" id="recordSnap" checked> Snap keys and pads to the nearest sixteenth</label>
-           <div id="performanceSliders" class="faderGrid"></div></details>
+           <label>Song meter <select id="songMeter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+           <small>Tempo counts quarter notes. Each clip spans 32 sixteenths.</small>
+           <label><input type="checkbox" id="recordTriplet"> Snap to eighth-note triplets</label>
+           <label><input type="checkbox" id="recordClick"> Metronome</label><label><input type="checkbox" id="recordCount"> One-bar recording count-in</label><button type="button" id="midiInput">Connect MIDI keyboard</button><output id="midiDevice" aria-live="polite"></output><div id="performanceSliders" class="faderGrid"></div></details>
           <p id="studioKeyHelp">Tap a key or play A–K.</p>
           <div class="midiFX"><button id="midiReverb" aria-pressed="true">Reverb</button><button id="midiEcho" aria-pressed="true">Echo</button><div id="midiSpace" class="channelMaster"></div></div>
           <div id="layerVolumes" role="group" aria-label="Starline volumes"></div>
@@ -1839,6 +1873,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <button type="button" id="masterLimiter" aria-pressed="true" aria-describedby="limitHint">Limiter</button>
           <div class="faderGrid" id="limitFader"></div>
           <div class="limitReadout"><span>Gain reduction</span><output id="limitDb" aria-live="off">0.0 dB</output><div class="limitMeter" aria-hidden="true"><i id="limitBar"></i></div></div>
+          <label>Pre-master stem <select id="stemPart"><option value="sum">Full pre-master</option><option value="0">Starline 1</option><option value="1">Starline 2</option><option value="2">Starline 3</option><option value="3">Drums</option><option value="4">Vocal with booth effects</option><option value="5">Shared echo and room</option></select></label><button type="button" id="saveStem">Export stem WAV</button>
           <output id="bounceLevels" aria-live="polite"></output>
           <p id="limitHint">Catches peaks in playback and WAV. If reduction stays high, lower the preamp.</p>
         </div>
@@ -1997,7 +2032,7 @@ const timbres=[
 function synthSample(engine,w,key,midi,levelScale,partials=timbres[w]){
  if(engine.samples.has(key))return engine.samples.get(key);
  const frequency=freq(midi);
- const rate=24000,end=Math.max(...partials.map(part=>part[3]))+.02;
+ const rate=frequency>=12000?48000:24000,end=Math.max(...partials.map(part=>part[3]))+.02;
  const buffer=engine.c.createBuffer(1,Math.ceil(end*rate)+1,rate),samples=buffer.getChannelData(0);
  for(const [ratio,level,attack,length,shape] of partials){
   if(frequency*ratio>=rate/2)continue; // Avoid folding high overtones back into the audible range.
@@ -2032,6 +2067,11 @@ const scaleCatalog={
  mixolydian:{label:'Mixolydian',steps:[0,2,4,5,7,9,10]},
  harmonicMinor:{label:'Harmonic minor',steps:[0,2,3,5,7,8,11]},
  blues:{label:'Blues',steps:[0,3,5,6,7,10]},
+ lydian:{label:'Lydian',steps:[0,2,4,6,7,9,11]},
+ phrygian:{label:'Phrygian',steps:[0,1,3,5,7,8,10]},
+ locrian:{label:'Locrian',steps:[0,1,3,5,6,8,10]},
+ melodicMinor:{label:'Melodic minor · ascending / jazz',steps:[0,2,3,5,7,9,11]},
+ melodicMinorDown:{label:'Melodic minor · classical descending',steps:[0,2,3,5,7,8,10]},
  chromatic:{label:'Chromatic',steps:[0,1,2,3,4,5,6,7,8,9,10,11]}
 };
 const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
@@ -2039,7 +2079,7 @@ const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'
 // number of accidentals required, including the octave of C-flat or B-sharp.
 const spellingCache=new Map();
 function scaleSpelling(key){
- const id=key.root+'/'+key.scale;
+ const id=key.root+'/'+key.scale+'/'+(key.spelling??'');
  if(spellingCache.has(id))return spellingCache.get(id);
  const letters='CDEFGAB',natural=[0,2,4,5,7,9,11],intervals=scaleCatalog[key.scale].steps;
  const degrees=intervals.length===7?[0,1,2,3,4,5,6]:({
@@ -2054,6 +2094,7 @@ function scaleSpelling(key){
     const accidental=(pc-natural[letter]+18)%12-6;
     return {letter,pc,accidental};
    });
+   if(key.spelling && letters[root]!==key.spelling[0])continue;
    const cost=spelling.reduce((n,x)=>n+Math.abs(x.accidental)**2,0);
    if(cost>=best)continue;
    best=cost;names.clear();
@@ -2066,22 +2107,40 @@ function scaleSpelling(key){
  spellingCache.set(id,names);return names;
 }
 function midiLabel(midi,key){
- const spelling=key&&scaleSpelling(key).get(midi%12);
+ let spelling=key&&scaleSpelling(key).get(midi%12);
+ if(!spelling&&key?.spelling && midi%12===key.root){
+  const natural={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  spelling={name:key.spelling,writtenPitch:natural[key.spelling[0]]+(key.spelling[1]==='♭'?-1:key.spelling[1]==='♯'?1:0)};
+ }
  return spelling?spelling.name+((midi-spelling.writtenPitch)/12-1):pitchNames[midi%12]+(Math.floor(midi/12)-1);
 }
+const tonicChoices=pitchNames.flatMap((name,root)=>{
+ const names=({1:['C♯','D♭'],3:['D♯','E♭'],6:['F♯','G♭'],8:['G♯','A♭'],10:['A♯','B♭'],11:['B','C♭'],5:['F','E♯'],0:['C','B♯'],4:['E','F♭']})[root]??[name];
+ return names.map((spelling,i)=>({root,spelling,value:i?root+'/'+spelling:String(root)}));
+});
+function chosenTonic(value){
+ const choice=tonicChoices.find(c=>c.value===value);
+ return choice.spelling.length===1&&!tonicChoices.some(c=>c.root===choice.root&&c.spelling!==choice.spelling)?{root:choice.root}:{root:choice.root,spelling:choice.spelling};
+}
+function tonicValue(key){
+ const name=key.spelling??scaleSpelling(key).get(key.root)?.name;
+ return tonicChoices.find(c=>c.root===key.root&&c.spelling===name)?.value??String(key.root);
+}
+function notePitch(w,p,key){return key?.wide?p:scaleMidi(w,p,key)}
 function defaultTuning(w){
  const {base}=worlds[w];
  return {root:base%12,scale:['majorPent','minorPent','suspended'][w],octave:Math.floor(base/12)-1};
 }
 function tuningValid(t){
  return t===undefined || !!t && Number.isInteger(t.root) && t.root>=0 && t.root<12 &&
+  (t.wide===undefined||t.wide===true) && (t.spelling===undefined||tonicChoices.some(c=>c.root===t.root&&c.spelling===t.spelling)) &&
   Number.isInteger(t.octave) && t.octave>=2 && t.octave<=5 && typeof t.scale==='string' && Object.hasOwn(scaleCatalog,t.scale);
 }
 function scaleMidi(w,pitch,t=defaultTuning(w)){
  const steps=scaleCatalog[t.scale].steps;
  return 12*(t.octave+1+Math.floor(pitch/steps.length))+t.root+steps[pitch%steps.length];
 }
-const skySampleKey=(w,p,midi)=>(w*13+p)*128+midi;
+const skySampleKey=(w,p,midi)=>(w*128+p)*128+midi;
 // Both lines share a key and scale, with an independent register for line 2.
 const starlineColors=['#ffdda0','#9ee3d1','#e9accb'];
 function starlineCount(song){
@@ -2097,14 +2156,14 @@ function lineTuning(w,key,line=0,secondOctave,lines){
  return {...(key??defaultTuning(w)),octave:secondOctave??4};
 }
 function noteSample(engine,w,pitch,tuning){
- const midi=scaleMidi(w,pitch,tuning),key=skySampleKey(w,pitch,midi);
- const buffer=synthSample({c:engine.c,samples:skySamples},w,key,midi,.27*(1-pitch*.024));
+ const midi=notePitch(w,pitch,tuning),key=skySampleKey(w,pitch,midi);
+ const buffer=synthSample({c:engine.c,samples:skySamples},w,key,midi,.27*(1-(tuning?.wide?6:pitch)*.024));
  if(skySamples.size>78)skySamples.delete(skySamples.keys().next().value);
  return buffer;
 }
 let warmRequest;
 function warmInstrument(w,tuning){
- if(!window.AudioBuffer || warmRequest?.world===w && warmRequest.tuning===tuning)return;
+ if(tuning?.wide || !window.AudioBuffer || warmRequest?.world===w && warmRequest.tuning===tuning)return;
  const request=warmRequest={world:w,tuning};
  const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:250}):setTimeout(fn,24);
  // Preparing one pitch at a time needs no autoplay permission or audio device.
@@ -2119,15 +2178,19 @@ function warmInstrument(w,tuning){
  }
  idle(next);
 }
-function strike(engine,w,pitch,t,volume=1,tuning){
+function strike(engine,w,pitch,t,volume=1,tuning,note,step){
  const {c,bus}=engine,source=c.createBufferSource();
  source.buffer=noteSample(engine,w,pitch,tuning);
  const pan=c.createStereoPanner?c.createStereoPanner():c.createGain();
- if(pan.pan)pan.pan.value=(pitch-6)*.065;
+ if(pan.pan)pan.pan.value=tuning?.wide?0:(pitch-6)*.065;
  pan.connect(bus);
- const output=volume===1?pan:gain(c,volume,pan);
+ const level=volume*(note?.velocity===undefined?1:note.velocity/100);
+ const output=level===1&&!note?.duration?pan:gain(c,level,pan);
  source.connect(output);
  startVoice(engine,source,t,()=>{output.disconnect();if(output!==pan)pan.disconnect()});
+ if(note?.duration && step){
+  const end=t+note.duration*step;output.gain.setTargetAtTime(0,end,.009);source.stop(end+.05);
+ }
  return source;
 }
 // A column is a sixteenth note. Keep the written pitches and timing separate
@@ -2135,7 +2198,7 @@ function strike(engine,w,pitch,t,volume=1,tuning){
 function chordAttacks(w,notes,column,t,step){
  const chord=notes.filter(n=>n.s===column);
  if(w===1)chord.sort((a,b)=>a.p-b.p);
- return chord.map((n,i)=>({n,time:t+(w===1?i*Math.min(.032,step*.23,.8*step/Math.max(1,chord.length-1)):0)}));
+ return chord.map((n,i)=>({n,time:t+(n.offset!==undefined?n.offset*step:w===1?i*Math.min(.032,step*.23,.8*step/Math.max(1,chord.length-1)):0)}));
 }
 function harmony(engine,w,column,t,step,tuning){
  const tonic=scaleMidi(w,0,tuning);
@@ -2176,14 +2239,15 @@ function waveFile(buffer,frames,onLevels){
  return new Blob([data],{type:'audio/wav'});
 }
 async function renderSkyLoop({notes,world,bpm,tuning,secondOctave,lines},dry=false){
- const rate=dry?24000:44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
+ const highNotes=notes.some(n=>notePitch(world,n.p,lineTuning(world,tuning,n.line,secondOctave,lines))>=127);
+ const rate=dry&&!highNotes?24000:44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
  // Pre-roll two cycles so the last cycle includes the reverb and delay from its own ending.
  const offline=new OfflineAudioContext(2,frames*3,rate);
  const eng=dry?{c:offline,bus:offline.destination}:studio(offline);
  if(!dry)eng.echo.delayTime.value=2*step;
  for(let i=0;i<96;i++){
   harmony(eng,world,i%32,i*step,step,tuning);
-  for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time,1,lineTuning(world,tuning,n.line,secondOctave,lines));
+  for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time,1,lineTuning(world,tuning,n.line,secondOctave,lines),n,step);
  }
  const rendered=await offline.startRendering();
  if(!dry)return waveFile(rendered,frames);
@@ -2350,6 +2414,8 @@ function resize(){
  const ready=$('surpriseReady');ready.style.bottom=map.style.bottom;
  bottomEdge=(ready.offsetHeight?ready.getBoundingClientRect().top:map.offsetHeight?map.getBoundingClientRect().top:footerTop)-4;
  if(ready.offsetHeight)$('toast').style.setProperty('--surprise-toast-bottom',(H-bottomEdge+5)+'px');
+ const register=$('skyRegister');
+ if(!register.hidden){register.style.bottom=(H-bottomEdge)+'px';bottomEdge-=register.offsetHeight+4}
  if($('instrument').classList.contains('expanded')){topEdge=0;bottomEdge=H}
  $('intro').style.setProperty('--intro-bottom',(H-bottomEdge+(H<480?8:14))+'px');
  plane.style.left=margin+'px';plane.style.right=margin+'px';plane.style.top=topEdge+'px';
@@ -2410,16 +2476,17 @@ function loadWater(){
 }
 let palmFlight=null;
 function pos(n){
- const x=margin+(W-2*margin)*(n.s+.5)/32,y=bottomEdge-(bottomEdge-topEdge)*(n.p+.5)/13;
+ const x=margin+(W-2*margin)*(n.s+.5)/32,y=bottomEdge-(bottomEdge-topEdge)*(n.p-skyPitchBase(n.line??(n===cursor||n===hover?activeLine:0))+.5)/13;
  const from=palmFlight?.origins.get(n);
  if(!from)return [x,y];
  const f=clamp((performance.now()-palmFlight.start)/950,0,1),ease=f*f*(3-2*f);
  return [from[0]+(x-from[0])*ease,from[1]+(y-from[1])*ease-Math.sin(Math.PI*f)*H*.045];
 }
 function trigger(n,t){
+ const base=skyPitchBase(n.line??0);if(n.p<base||n.p>base+12)return;
  lights.push({...n,t});
  const [x,y]=pos(n);
- if(!muted)ripples.push({x,y:H*(horizon+.045+(12-n.p)*.009),t,world,echo:30/bpm});
+ if(!muted)ripples.push({x,y:H*(horizon+.045+(12-n.p+base)*.009),t,world,echo:30/bpm});
  if(!reduced)for(let j=0;j<12;j++){
   let a=Math.random()*tau,r=15+Math.random()*64;
   sparks.push({x,y,t,vx:Math.cos(a)*r,vy:Math.sin(a)*r-32,l:.4+Math.random()*.92});
@@ -2510,13 +2577,26 @@ function dedicationSkywriting(text){
   dust.push([px,py,star[0]-px/W,star[1]-py/H,Math.random()]);
  }
 }
-const noteBrightness=new Float32Array(3*32*13);
+const noteBrightness=new Float32Array(3*32*128);
 const beatMarks=document.querySelector('.beatMarks').children;
-let markedBeat=-1,playheadInk;
+let markedBeat=-1,playheadInk,skyBeatSize=4,skyBeatOffset=0;
+function setSkyBeatGrid(bar=16,beat=4,slot=0){
+ const offset=Math.max(0,slot)*32,container=beatMarks[0].parentElement;
+ const signature=[bar,beat,offset].join('/');
+ if(container.dataset.signature===signature)return;
+ container.dataset.signature=signature;skyBeatOffset=offset%beat;skyBeatSize=beat;
+ const widths=[],labels=[];
+ for(let i=0;i<32;){
+  const at=offset+i,n=Math.min(32-i,beat-at%beat),span=document.createElement('span');
+  span.textContent=(1+Math.floor(at/bar))+'.'+(1+Math.floor(at%bar/beat));
+  labels.push(span);widths.push(n+'fr');i+=n;
+ }
+ markedBeat=-1;container.style.gridTemplateColumns=widths.join(' ');container.replaceChildren(...labels);
+}
 function markBeat(beat){
  if(beat===markedBeat)return;
- if(markedBeat>=0)beatMarks[markedBeat].classList.remove('sounding');
- if(beat>=0)beatMarks[beat].classList.add('sounding');
+ if(markedBeat>=0)beatMarks[markedBeat]?.classList.remove('sounding');
+ if(beat>=0)beatMarks[beat]?.classList.add('sounding');
  markedBeat=beat;
 }
 function frame(ms){
@@ -2579,10 +2659,11 @@ function frame(ms){
  const noteLight=answering?replyHalo:melodyHalo;
  const noteCore=answering?'#9ce3ff':pair?'#fff9dc':worlds[world].starGlow;
  const noteLine=answering?'#94dfff':'#fff2c7';
- const ordered=notes.slice().sort((a,b)=>a.s-b.s||a.p-b.p);
+ const bases=[skyPitchBase(0),skyPitchBase(1),skyPitchBase(2)];
+ const ordered=notes.filter(n=>n.p>=bases[n.line??0]&&n.p<=bases[n.line??0]+12).sort((a,b)=>a.s-b.s||a.p-b.p);
  const active=playing?position():skyMapCue!==null&&!$('skySongMap').hidden?skyMapCue:-1;
  onSkyMapPosition?.(playing?active:skyMapCue??(held>0?held:-1));
- markBeat(active>=0 && !isListening()?Math.floor(active/4):-1);
+ markBeat(active>=0 && !isListening()?Math.floor((active+skyBeatOffset)/skyBeatSize):-1);
  if(active>=0&&(ordered.length||skyMapCue!==null)){
   const x=margin+(W-2*margin)*(active+.5)/32;
   ctx.globalAlpha=1;ctx.fillStyle=playheadInk;ctx.fillRect(x,topEdge,1.15,Math.max(0,bottomEdge-topEdge));
@@ -2611,12 +2692,12 @@ function frame(ms){
  noteBrightness.fill(0);
  for(const light of lights){
   if(t<light.t)continue;
-  const key=light.s*13+light.p+416*(light.line??0);
+  const key=light.s*128+light.p+4096*(light.line??0);
   noteBrightness[key]=Math.max(noteBrightness[key],clamp(1-(t-light.t)*1.32,0,1));
  }
  const density=ordered.length>60?Math.min(1,W/575,(bottomEdge-topEdge)/210):1;
  for(const n of ordered){
-  const [x,y]=pos(n),a=noteBrightness[n.s*13+n.p+416*(n.line??0)];
+  const [x,y]=pos(n),a=noteBrightness[n.s*128+n.p+4096*(n.line??0)];
   ctx.globalAlpha=1;ctx.fillStyle='#162139a8';ctx.beginPath();ctx.arc(x,y,Math.max(.5,(5.6+3*a)*density),0,tau);ctx.fill();
   const line=n.line??0,ink=lines?.[line]?.color??(line?starlineColors[line]:noteCore);
   const r=Math.max(3,(7+3*a)*density);
@@ -2646,7 +2727,7 @@ function frame(ms){
   ctx.strokeStyle=noteCore;ctx.globalAlpha=.85;ctx.lineWidth=1;ctx.strokeRect(x-8,y-8,16,16);glow(x,y,19,.6,noteLight);gleam(x,y,8,.96,noteCore);
  }
  if(selected && !isListening() && $('scorePlane').classList.contains('grid')){
-  const [x,y]=pos(selected),label=midiLabel(scaleMidi(world,selected.p,currentLineKey()));
+  const [x,y]=pos(selected),label=midiLabel(notePitch(world,selected.p,currentLineKey()),currentLineKey());
   const left=clamp(x-19,1,W-40),top=y<topEdge+27?y+10:y-30;
   ctx.globalAlpha=.96;ctx.fillStyle='#07172b';ctx.fillRect(left,top,38,19);
   ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillStyle=noteCore;ctx.fillText(label,left+19,top+14);
@@ -2691,7 +2772,7 @@ const tune=[ [0,5],[3,7],[6,9],[8,8],[12,6],[14,4],[16,5],[19,2],[22,4],[24,7],[
 const melodyLinks = (() => {
   const base = 'https://abhranilp1998.github.io/moonwake-play/';
   const version = 1;
-  const pack = bytes => btoa(String.fromCharCode(...bytes))
+  const pack = bytes => btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''))
     .replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
 
   function checksum(bytes) {
@@ -2705,11 +2786,14 @@ const melodyLinks = (() => {
 
   const invalid = () => { throw new Error('Invalid melody link'); };
   // These identifiers are persisted in #x. Only append new scales.
-  const scales=['majorPent','minorPent','suspended','major','minor','dorian','mixolydian','harmonicMinor','blues','chromatic'];
+  const scales=['majorPent','minorPent','suspended','major','minor','dorian','mixolydian','harmonicMinor','blues','chromatic','lydian','phrygian','locrian','melodicMinor','melodicMinorDown'];
   function cleanTuning(value) {
     const {root,scale,octave}=value||{};
     if(!Number.isInteger(root)||root<0||root>11||!scales.includes(scale)||!Number.isInteger(octave)||octave<2||octave>5)invalid();
-    return {root,scale,octave};
+    const {spelling,wide}=value;
+    if(spelling!==undefined && (!/^[A-G][♭♯]?$/.test(spelling) || ({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[spelling[0]]+(spelling[1]==='♭'?-1:spelling[1]==='♯'?1:0)+12)%12!==root))invalid();
+    if(wide!==undefined && wide!==true)invalid();
+    return {root,scale,octave,...(spelling?{spelling}:{}),...(wide?{wide}: {})};
   }
   function cleanLines(lines) {
     if(!Array.isArray(lines)||lines.length<1||lines.length>3)invalid();
@@ -2724,10 +2808,17 @@ const melodyLinks = (() => {
     if(typeof dedication!=='string' || dedication.length>64 || /[\x00-\x1f\x7f]/.test(dedication)) invalid();
     const settings=lines===undefined?undefined:cleanLines(lines);
     const seen = new Set();
-    for(const {s,p,line} of notes){
-      if(!Number.isInteger(s) || !Number.isInteger(p) || s<0 || s>31 || p<0 || p>12 ||
-         (line!==undefined && (!Number.isInteger(line)||line<1||line>=(settings?.length??2))) || seen.has((line??0)*416+s*13+p)) invalid();
-      seen.add((line??0)*416+s*13+p);
+    const counts=new Map();
+    for(const {s,p,line,velocity,duration,offset} of notes){
+      const wide=(settings?.[line??0]?.tuning??(!line?tuning:null))?.wide;
+      const column=(line??0)*32+s;
+      counts.set(column,(counts.get(column)??0)+1);
+      if(counts.get(column)>13 || velocity!==undefined&&(!Number.isInteger(velocity)||velocity<1||velocity>127) ||
+        duration!==undefined&&!(Number.isFinite(duration)&&duration>0&&duration<=32) ||
+        offset!==undefined&&!(Number.isFinite(offset)&&offset>=0&&offset<1))invalid();
+      if(!Number.isInteger(s) || !Number.isInteger(p) || s<0 || s>31 || p<0 || p>(wide?127:12) ||
+         (line!==undefined && (!Number.isInteger(line)||line<1||line>=(settings?.length??2))) || seen.has((line??0)*4096+s*128+p)) invalid();
+      seen.add((line??0)*4096+s*128+p);
     }
     const song={world,bpm,notes,wish};
     if(settings)song.lines=settings;
@@ -2747,6 +2838,13 @@ const melodyLinks = (() => {
     const checked=validate(song);
     const {notes,...metadata}=checked;
     const {world,bpm,wish,dedication,tuning,secondOctave}=metadata;
+    // Performance scores retain absolute pitches and fractional timing. Older compact links stay byte compatible.
+    if(tuning?.wide||tuning?.spelling||metadata.lines?.some(l=>l.tuning?.wide||l.tuning?.spelling)||
+       notes.some(n=>n.velocity!==undefined||n.duration!==undefined||n.offset!==undefined)){
+      const payload=new TextEncoder().encode(JSON.stringify(checked));
+      const crc=checksum([255,255,...payload]);
+      return base+'lre'[world]+'/#g'+pack([255,255,...payload,crc>>8,crc&255]);
+    }
     if(metadata.lines){
       const header=new TextEncoder().encode(JSON.stringify(metadata));
       const bytes=[header.length>>8,header.length&255,...header];
@@ -2821,7 +2919,7 @@ const melodyLinks = (() => {
   }
   function read(hash) {
     if(hash.startsWith('#p')){
-      if(hash.length>12293)invalid();
+      if(hash.length>500005)invalid();
       const tokens=hash.slice(2).split('.');
       if(tokens.length!==2 || tokens.some(token=>!/^([sdxug])[A-Za-z0-9_-]+$/.test(token)))invalid();
       return {parts:tokens.map(token=>read('#'+token))};
@@ -2829,11 +2927,12 @@ const melodyLinks = (() => {
     const group=hash.startsWith('#g'), duet=hash.startsWith('#u'), extended=duet || hash.startsWith('#x'), dedicated=hash.startsWith('#d'), short=group || extended || dedicated || hash.startsWith('#s');
     if (!short && !hash.startsWith('#m=')) return null;
     const token=hash.slice(short?2:3);
-    if (token.length>(group?6144:duet?2048:extended?1024:dedicated?528:376) || !/^[A-Za-z0-9_-]{6,}$/.test(token)) invalid();
+    if (token.length>(group?250000:duet?2048:extended?1024:dedicated?528:376) || !/^[A-Za-z0-9_-]{6,}$/.test(token)) invalid();
     const bytes=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
     const data=bytes.subarray(0,-2);
     if(pack(bytes)!==token || checksum(data)!==(bytes.at(-2)<<8 | bytes.at(-1)))invalid();
     if(group){
+      if(data[0]===255&&data[1]===255)return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(2))));
       const end=2+((data[0]<<8)|data[1]);
       if(end>=data.length || (data.length-end)%2)invalid();
       const meta=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(2,end)));
@@ -3853,7 +3952,7 @@ stagedSeed=seed?.surpriseSeed??null;
 let tuning=seed?.tuning,secondOctave=seed?.secondOctave,lines=seed?.lines,activeLine=0,skyTool='draw';
 const onActiveLine=n=>(n.line??0)===activeLine;
 const editCell=({s,p})=>activeLine?{s,p,line:activeLine}:{s,p};
-const voiceKey=n=>n.p+16*(n.line??0);
+const voiceKey=n=>n.p+128*(n.line??0);
 const currentLineKey=()=>lineTuning(world,tuning,activeLine,secondOctave,lines)??defaultTuning(world);
 let world=seed?.world??0,bpm=seed?.bpm??80,notes=seed?.notes.slice()??[],wish=seed?.wish??'';
 let dedication={text:seed?.dedication || '', sealed:!!seed?.dedication}, revealAt=Infinity;
@@ -3871,11 +3970,35 @@ $('tempo').dataset.tip='';
 const fullscreenControls=[$('full'),$('studioFull')];
 for(const control of fullscreenControls)control.hidden=!document.fullscreenEnabled;
 const cursor={s:0,p:6};
+const pitchWindows=new WeakMap();
+function skyPitchBase(line=activeLine){
+ const key=lineTuning(world,tuning,line,secondOctave,lines);
+ if(!key?.wide)return 0;
+ if(!pitchWindows.has(key)){
+  const part=notes.filter(n=>(n.line??0)===line);
+  const low=part.length?Math.min(...part.map(n=>n.p)):12*(key.octave+1)+key.root;
+  pitchWindows.set(key,clamp(12*Math.floor(low/12),0,115));
+ }
+ return pitchWindows.get(key);
+}
+function syncPitchWindow(){
+ const key=currentLineKey(),base=skyPitchBase();
+ $('skyRegister').hidden=!key.wide;
+ if(!key.wide){cursor.p=clamp(cursor.p,0,12);return}
+ const outside=notes.filter(n=>onActiveLine(n)&&(n.p<base||n.p>base+12)).length;
+ $('skyRegisterRange').value=base;
+ $('skyRegisterName').textContent=midiLabel(base,key)+'–'+midiLabel(base+12,key)+' · '+outside+' outside view';
+ cursor.p=clamp(cursor.p,base,base+12);
+}
+$('skyRegisterRange').oninput=e=>{
+ const key=currentLineKey();if(!key.wide)return;
+ pitchWindows.set(key,+e.target.value);hover=null;syncPitchWindow();describeCell();
+};
 let boardDraft=null,entryCredit='';
 function isListening(){return !!(received||pair)}
 function describeCell(){
  const occupied=notes.some(n=>onActiveLine(n) && n.s===cursor.s && n.p===cursor.p);
- const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, '+midiLabel(scaleMidi(world,cursor.p,currentLineKey()),currentLineKey())+', pitch '+(cursor.p+1)+' of 13, '+(occupied?'star':'empty')+'.';
+ const description=(isListening()?'Listen':replyingTo?'Your reply':'Compose')+'. Step '+(cursor.s+1)+' of 32, '+midiLabel(notePitch(world,cursor.p,currentLineKey()),currentLineKey())+', pitch '+(cursor.p-skyPitchBase()+1)+' of 13, '+(occupied?'star':'empty')+'.';
  if($('cellStatus').textContent!==description)$('cellStatus').textContent=description;
 }
 sky.onfocus=describeCell;
@@ -4070,11 +4193,11 @@ beatMotion.addEventListener('change',()=>paintGlass(0,0));
 // A failed voice must never make the timer retry an entire chord. Use a
 // simple pitched oscillator if the browser cannot start the sampled voice.
 function playNote(w,n,t,volume=1,key=lineTuning(w,tuning,n.line,secondOctave,lines)){
- if(!validCell(n))return null;
- try{return strike(engine,w,n.p,t,volume,key)}
+ if(!validCell(n,key))return null;
+ try{return strike(engine,w,n.p,t,volume,key,n,15/bpm)}
  catch(error){
   if(!engine.reportedVoiceError){console.warn('Melody voice unavailable',error);engine.reportedVoiceError=true}
-  const hz=freq(scaleMidi(w,n.p,key));
+  const hz=freq(notePitch(w,n.p,key));
   try{return partial(engine,engine.bus,hz,t,.2*volume,.01,.9)}
   catch{
    if(!engine.reportedSilentNote){announce('A note could not sound on this device.');engine.reportedSilentNote=true}
@@ -4270,7 +4393,7 @@ function changeTempo(value){
 function changeWorld(i){
  if(isListening())return;
  if((i+worlds.length)%worlds.length===world)return;
- remember();const previous=world;
+ setSkyBeatGrid();remember();const previous=world;
  world=(i+worlds.length)%worlds.length;
  if(playing){
   const now=engine.c.currentTime;
@@ -4314,7 +4437,7 @@ function redo(){restoreEdit(redoStack,undoStack)}
 function locate(e){
  const x=e.clientX,y=e.clientY;
  if(!(x>=margin && x<W-margin && y>=topEdge && y<bottomEdge))return null;
- return {s:Math.floor((x-margin)/(W-2*margin)*32),p:12-Math.floor((y-topEdge)/(bottomEdge-topEdge)*13)};
+ return {s:Math.floor((x-margin)/(W-2*margin)*32),p:skyPitchBase()+12-Math.floor((y-topEdge)/(bottomEdge-topEdge)*13)};
 }
 function preview(n){
  const eng=audio();
@@ -4347,8 +4470,8 @@ function updatePendingColumn(column){
   }
  }
 }
-function validCell(n){
- return !!n&&Number.isInteger(n.s)&&n.s>=0&&n.s<32&&Number.isInteger(n.p)&&n.p>=0&&n.p<13;
+function validCell(n,key=currentLineKey()){
+ return !!n&&Number.isInteger(n.s)&&n.s>=0&&n.s<32&&Number.isInteger(n.p)&&n.p>=0&&n.p<=(key?.wide?127:12);
 }
 function rememberNoteEdit(){
  if(!gesture?.edited)remember();
@@ -4364,7 +4487,7 @@ function put(n,hear=true){
  n=editCell(n);
  if(gesture?.erase)return eraseCell(n);
  const column=notes.filter(q=>onActiveLine(q)&&q.s===n.s);
- if(column.some(q=>q.p===n.p))return;
+ if(column.length>=13 || column.some(q=>q.p===n.p))return;
  rememberNoteEdit();notes.push(n);updatePendingColumn(n.s);if(hear)preview(n);return true;
 }
 sky.onpointerdown=e=>{
@@ -4375,7 +4498,7 @@ sky.onpointerdown=e=>{
  const targetRadius=e.pointerType==='touch'?16:10;
  let nearest=null,distance=Infinity;
  for(const note of notes){
-  if(!onActiveLine(note))continue;
+  if(!onActiveLine(note)||note.p<skyPitchBase()||note.p>skyPitchBase()+12)continue;
   const [x,y]=pos(note),d=Math.hypot(e.clientX-x,e.clientY-y);
   const sameCell=note.s===n.s && note.p===n.p;
   const radius=sameCell?targetRadius:Math.min(targetRadius,(W-2*margin)/64,(bottomEdge-topEdge)/26);
@@ -4401,10 +4524,11 @@ function drawTo(e){
  if(!validCell(n)||prev.s===n.s&&prev.p===n.p)return false;
  gesture.tapToErase=false;
  if(gesture.move){
-  if(notes.some(q=>onActiveLine(q)&&q.s===n.s&&q.p===n.p))return false;
+  const column=notes.filter(q=>onActiveLine(q)&&q.s===n.s);
+  if((prev.s!==n.s&&column.length>=13)||column.some(q=>q.p===n.p))return false;
   const index=notes.findIndex(q=>onActiveLine(q)&&q.s===prev.s&&q.p===prev.p);
   if(index<0)return false;
-  rememberNoteEdit();notes[index]=editCell(n);gesture.last=n;
+  rememberNoteEdit();notes[index]={...notes[index],...editCell(n)};gesture.last=n;
   updatePendingColumn(prev.s);if(prev.s!==n.s)updatePendingColumn(n.s);
   preview(editCell(n));return true;
  }
@@ -4758,6 +4882,10 @@ function setLinePanel(open){
 }
 function changeLine(index,patch){
  const next=editableLines().slice();
+ if(next[index].tuning?.wide && Object.hasOwn(patch,'tuning')){
+  // Absolute notes retain their recorded pitches when the guide key changes.
+  patch={...patch,tuning:{...(patch.tuning??defaultTuning(world)),wide:true}};
+ }
  next[index]={...next[index],...patch};
  if(!next[index].tuning)delete next[index].tuning;
  commitLines(next,index);
@@ -4773,7 +4901,7 @@ function makeLineRow(index){
  fields.id='lineFields'+index;
  toggle.setAttribute('aria-controls',fields.id);
  const [name,color]=fields.querySelectorAll('input'), [root,scale,octave]=fields.querySelectorAll('select');
- for(const [i,text] of pitchNames.entries())root.add(new Option(text,i));
+ for(const choice of tonicChoices)root.add(new Option(choice.spelling,choice.value));
  for(const [id,item] of Object.entries(scaleCatalog))scale.add(new Option(item.label,id));
  for(const n of [2,3,4,5])octave.add(new Option(n,n));
  toggle.onclick=()=>{
@@ -4785,7 +4913,7 @@ function makeLineRow(index){
   else name.value=editableLines()[index].name;
  };
  color.onchange=()=>changeLine(index,{color:color.value});
- for(const field of [root,scale,octave])field.onchange=()=>changeLine(index,{tuning:{root:+root.value,scale:scale.value,octave:+octave.value}});
+ for(const field of [root,scale,octave])field.onchange=()=>changeLine(index,{tuning:{...chosenTonic(root.value),scale:scale.value,octave:+octave.value}});
  const remove=fields.querySelector('.removeLine');
  remove.onclick=()=>{
   const before=editableLines();
@@ -4798,7 +4926,7 @@ function makeLineRow(index){
   remember();
   notes=notes.filter(n=>(n.line??0)!==index).map(n=>{
    if((n.line??0)<index)return n;
-   return n.line===1?{s:n.s,p:n.p}:{...n,line:n.line-1};
+   const {line,...note}=n;return line===1?note:{...note,line:line-1};
   });
   lineTools.splice(index,1);headPlaces.splice(index,1);openHead=-1;saveHeadPlaces();
   lines=next;
@@ -4811,6 +4939,7 @@ function makeLineRow(index){
  return {row,toggle,fields,name,color,root,scale,octave,remove};
 }
 function refreshStarlines(){
+ syncPitchWindow();
  if(isListening() && !linePanel.hidden){
   linePanel.hidden=true;$('lineSelect').setAttribute('aria-expanded','false');
  }
@@ -4829,7 +4958,7 @@ function refreshStarlines(){
   v.toggle.querySelector('small').textContent=midiLabel(12*(key.octave+1)+key.root,key)+' · '+scaleCatalog[key.scale].label;
   v.toggle.setAttribute('aria-expanded',String(i===expandedLine));v.fields.hidden=i!==expandedLine;
   if(document.activeElement!==v.name)v.name.value=item.name;
-  v.color.value=item.color;v.root.value=key.root;v.scale.value=key.scale;v.octave.value=key.octave;
+  v.color.value=item.color;v.root.value=tonicValue(key);v.scale.value=key.scale;v.octave.value=key.octave;
   v.remove.disabled=items.length===1;
  }
  rowViews.slice(items.length).forEach(v=>{v.row.hidden=true});
@@ -4866,14 +4995,14 @@ $('pitch').onclick=()=>{
  if(isListening())return;
  const options=items=>items.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('');
  openBox('Key & scale','<p>Tune the selected starline. Other lines keep their pitches.</p>'+
-  '<div class="tuneFields"><label>Key<select id="keyRoot">'+options(Object.entries(pitchNames))+'</select></label>'+
+  '<div class="tuneFields"><label>Key<select id="keyRoot">'+options(tonicChoices.map(c=>[c.value,c.spelling]))+'</select></label>'+
   '<label>Scale<select id="keyScale">'+options(Object.entries(scaleCatalog).map(([id,s])=>[id,s.label]))+'</select></label>'+
   '<label>Octave<select id="keyOctave">'+options([2,3,4,5].map(n=>[n,n]))+'</select></label>'+
   '</div>'+
   '<p id="scaleNotes" aria-live="polite"></p><div id="scaleActions"><button id="worldScale" class="pill">World default</button>'+
   '<button id="hearKey" class="pill">Preview</button><button id="applyKey" class="primary">Apply</button></div>');
  let follow=!editableLines()[activeLine].tuning;
- const selected=()=>({root:+$('keyRoot').value,scale:$('keyScale').value,octave:+$('keyOctave').value});
+ const selected=()=>({...chosenTonic($('keyRoot').value),scale:$('keyScale').value,octave:+$('keyOctave').value});
  function showNotes(){
   const key=selected();
   $('scaleNotes').textContent=Array.from({length:13},(_,p)=>midiLabel(scaleMidi(world,p,key),key)).join('  ·  ');
@@ -4881,7 +5010,7 @@ $('pitch').onclick=()=>{
   $('worldScale').textContent=follow?'✓ World default':'World default';
  }
  function fill(key){
-  $('keyRoot').value=key.root;$('keyScale').value=key.scale;$('keyOctave').value=key.octave;showNotes();
+  $('keyRoot').value=tonicValue(key);$('keyScale').value=key.scale;$('keyOctave').value=key.octave;showNotes();
  }
  fill(currentLineKey());
  for(const field of document.querySelectorAll('.tuneFields select'))field.onchange=()=>{follow=false;showNotes()};
@@ -4892,13 +5021,14 @@ $('pitch').onclick=()=>{
  $('hearKey').onclick=()=>{
   const eng=audio();if(!eng)return;
   stopPreview();const key=selected(),start=eng.c.currentTime+.025;
-  for(let p=0;p<=scaleCatalog[key.scale].steps.length;p++)previews.push(playNote(world,{s:0,p},start+p*.15,.65,key));
+  const last=scaleCatalog[key.scale].steps.length;
+  for(let i=0;i<=last;i++)previews.push(playNote(world,{s:0,p:key.scale==='melodicMinorDown'?last-i:i},start+i*.15,.65,key));
  };
  $('applyKey').onclick=()=>{
   const key=follow?undefined:selected();
   stopPreview();panel.close();
   if(JSON.stringify(editableLines()[activeLine].tuning)===JSON.stringify(key))return;
-  if(lines || activeLine || editableLines().length>1)changeLine(activeLine,{tuning:key});
+  if(currentLineKey().wide || lines || activeLine || editableLines().length>1)changeLine(activeLine,{tuning:key});
   else{
    remember();tuning=key;
    if(playing)begin(position());
@@ -5131,7 +5261,7 @@ document.addEventListener('keydown',e=>{
  if(e.target===sky && key.startsWith('arrow')){
   e.preventDefault();
   cursor.s=clamp(cursor.s+(key==='arrowright')-(key==='arrowleft'),0,31);
-  cursor.p=clamp(cursor.p+(key==='arrowup')-(key==='arrowdown'),0,12);
+  cursor.p=clamp(cursor.p+(key==='arrowup')-(key==='arrowdown'),skyPitchBase(),skyPitchBase()+12);
   hover=null;describeCell();return;
  }
  if(e.repeat)return;
@@ -5148,7 +5278,7 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Space'){e.preventDefault();toggle()}
  else if(/^[1-9]$/.test(key)){
   const s=playing?Math.round(position())%32:0;
-  if(put({p:+key+1,s},playing)&&!playing)begin(s);
+  if(put({p:skyPitchBase()+ +key+1,s},playing)&&!playing)begin(s);
   refresh();
  }
 });
@@ -6243,6 +6373,153 @@ const studioLimiter=(()=>{
  return {PeakLimiter,render,connect};
 })();
 
+// Read note performances in PPQN MIDI files. Keep musical time in sixteenths
+// so importing at a different project tempo preserves rhythm.
+function readMidiParts(buffer){
+ const view=new DataView(buffer),bytes=new Uint8Array(buffer),parts=new Map();
+ let at=0,end=bytes.length;
+ const fail=()=>{throw new Error('Incomplete or unsupported MIDI file.')};
+ function take(n){if(at+n>end)fail();const start=at;at+=n;return start}
+ const u8=()=>bytes[take(1)],u16=()=>view.getUint16(take(2)),u32=()=>view.getUint32(take(4));
+ function tag(){const start=take(4);return String.fromCharCode(...bytes.subarray(start,start+4))}
+ function variable(){
+  let n=0;
+  for(let i=0;i<4;i++){const b=u8();n=n*128+(b&127);if(b<128)return n}
+  fail();
+ }
+ if(tag()!=='MThd')fail();
+ const header=u32();if(header<6)fail();
+ const format=u16(),count=u16(),ppqn=u16();take(header-6);
+ if(format>1||!count||!ppqn||ppqn&0x8000)throw new Error('Choose a type 0 or 1 MIDI file with musical tick timing.');
+ for(let t=0;t<count;t++){
+  end=bytes.length;if(tag()!=='MTrk')fail();
+  const length=u32();if(length>end-at)fail();end=at+length;
+  let tick=0,status=0,name='Track '+(t+1);
+  const held=new Map(),sustained=new Map(),pedal=new Set();
+  function finish(note){
+   if(!note)return;
+   note.duration=Math.max(.01,(tick-note.start)*4/ppqn);
+  }
+  while(at<end){
+   tick+=variable();
+   if(bytes[at]>=128)status=u8();
+   if(!status)fail();
+   if(status===255){
+    const type=u8(),size=variable(),start=take(size);
+    if(type===3)name=new TextDecoder().decode(bytes.subarray(start,start+Math.min(size,80)));
+    status=0;continue;
+   }
+   if(status===240||status===247){take(variable());status=0;continue}
+   if(status>=240)fail();
+   const op=status>>4,ch=status&15,a=u8(),b=op===12||op===13?0:u8();
+   if(a>127||b>127)fail();
+   const key=ch*128+a;
+   if(op===9 && b){
+    let part=parts.get(t*16+ch);
+    if(!part){part={name:name+' · Ch '+(ch+1),notes:[]};parts.set(t*16+ch,part)}
+    finish(held.get(key));finish(sustained.get(key));sustained.delete(key);
+    const note={start:tick,position:tick*4/ppqn,midi:a,velocity:b};
+    held.set(key,note);part.notes.push(note);
+   }else if(op===8||op===9){
+    const note=held.get(key);held.delete(key);
+    if(note && pedal.has(ch))sustained.set(key,note);else finish(note);
+   }else if(op===11 && a===64){
+    if(b>=64)pedal.add(ch);else{
+     pedal.delete(ch);
+     for(const [k,n] of sustained)if(k>>7===ch){finish(n);sustained.delete(k)}
+    }
+   }
+  }
+  for(const n of held.values())finish(n);
+  for(const n of sustained.values())finish(n);
+ }
+ if(!parts.size)throw new Error('This MIDI file contains no note attacks.');
+ return [...parts.values()];
+}
+function midiClipNotes(part,clip){
+ const start=clip*32;
+ const notes=part.notes.filter(n=>n.position>=start && n.position<start+32).map(n=>{
+  const pos=n.position-start,step=Math.floor(pos);
+  return {step,midi:n.midi,velocity:n.velocity,duration:Math.min(32,n.duration),offset:pos-step};
+ });
+ const cells=new Set(),counts=new Array(32).fill(0);
+ for(const n of notes){
+  const id=n.step*128+n.midi;
+  if(cells.has(id)||++counts[n.step]>13)throw new Error('This clip exceeds the layer’s per-step note capacity. Select another part or clip.');
+  cells.add(id);
+ }
+ return notes;
+}
+
+// Stereo, 16-bit PCM mixdown. BS.1770 K-weighting and 400 ms overlapping gates.
+// Measure the quantized file. This also counts intersample peaks in clipped PCM.
+function measureStudioMix(pcm,rate){
+ const frames=pcm.length/2,hop=Math.round(rate*.1),blocks=new Float64Array(Math.floor(frames/hop));
+ const hp=Math.tan(Math.PI*38.13547087602444/rate),hq=.5003270373238773,hd=1+hp/hq+hp*hp;
+ const k=Math.tan(Math.PI*1681.974450955533/rate),q=.7071752369554196;
+ const vh=10**(3.999843853973347/20),vb=vh**.4996667741545416,d=1+k/q+k*k;
+ const shelf=[(vh+vb*k/q+k*k)/d,2*(k*k-vh)/d,(vh-vb*k/q+k*k)/d,2*(k*k-1)/d,(1-k/q+k*k)/d];
+ const high=[1,-2,1,2*(hp*hp-1)/hd,(1-hp/hq+hp*hp)/hd];
+ const phases=Math.ceil(192000/rate),taps=32,filters=[];
+ let bound=1,peak=0;
+ for(let phase=1;phase<phases;phase++){
+  const coefficients=new Float64Array(taps);let sum=0;
+  for(let j=0;j<taps;j++){
+   const x=j-(taps/2-1)-phase/phases;
+   const window=.42+.5*Math.cos(Math.PI*x/(taps/2))+.08*Math.cos(2*Math.PI*x/(taps/2));
+   coefficients[j]=Math.sin(Math.PI*x)/(Math.PI*x)*window;sum+=coefficients[j];
+  }
+  let norm=0;for(let j=0;j<taps;j++){coefficients[j]/=sum;norm+=Math.abs(coefficients[j])}
+  bound=Math.max(bound,norm);filters.push(coefficients);
+ }
+ for(let ch=0;ch<2;ch++){
+  let s1=0,s2=0,h1=0,h2=0,energy=0,b=0;
+  for(let i=0;i<frames;i++){
+   const x=pcm[2*i+ch]/32768;
+   const y=shelf[0]*x+s1;s1=shelf[1]*x-shelf[3]*y+s2;s2=shelf[2]*x-shelf[4]*y;
+   const z=high[0]*y+h1;h1=high[1]*y-high[3]*z+h2;h2=high[2]*y-high[4]*z;
+   energy+=z*z;peak=Math.max(peak,Math.abs(x));
+   if((i+1)%hop===0){blocks[b++]+=energy/hop;energy=0}
+  }
+ }
+ // Skip quiet stretches only when their FIR upper bound lies below the known peak.
+ for(let start=-taps/2;start<frames+taps/2;start+=128){
+  const end=Math.min(frames+taps/2,start+128),first=start-(taps/2-1),length=end-start+taps;
+  for(let ch=0;ch<2;ch++){
+   const data=new Float64Array(length);let loudest=0;
+   for(let i=0;i<length;i++){
+    data[i]=(pcm[(i+first)*2+ch]??0)/32768;loudest=Math.max(loudest,Math.abs(data[i]));
+   }
+   if(loudest*bound<=peak)continue;
+   for(let i=0;i<end-start;i++)for(const filter of filters){
+    let value=0;for(let t=0;t<taps;t++)value+=filter[t]*data[i+t];
+    peak=Math.max(peak,Math.abs(value));
+   }
+  }
+ }
+ const absolute=10**((-70+.691)/10),energies=[];
+ for(let b=3;b<blocks.length;b++){
+  const value=(blocks[b]+blocks[b-1]+blocks[b-2]+blocks[b-3])/4;
+  if(value>=absolute)energies.push(value);
+ }
+ const relative=energies.reduce((s,x)=>s+x,0)/energies.length*.1;
+ let sum=0,count=0;for(const value of energies)if(value>=relative){sum+=value;count++}
+ return {lufs:count?-.691+10*Math.log10(sum/count):-Infinity,truePeak:peak?20*Math.log10(peak):-Infinity};
+}
+async function measureStudioWav(blob){
+ const data=await blob.arrayBuffer();
+ const analyze=(buffer)=>measureStudioMix(new Int16Array(buffer,44),new DataView(buffer).getUint32(24,true));
+ if(typeof Worker==='undefined')return analyze(data);
+ const url=URL.createObjectURL(new Blob([measureStudioMix.toString(),'\nonmessage=e=>postMessage(('+analyze.toString()+')(e.data));'],{type:'text/javascript'}));
+ let worker;
+ try{
+  worker=new Worker(url);
+  return await new Promise((resolve,reject)=>{
+   worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage(data,[data]);
+  });
+ }finally{worker?.terminate();URL.revokeObjectURL(url)}
+}
+
 // Studio slots reference independent two-bar sections. Repeating a slot shares edits.
 // Pitches are absolute MIDI notes so recorded accidentals survive export.
 const studioSong = (() => {
@@ -6295,39 +6572,48 @@ const studioSong = (() => {
  function skyLine(source,line) {
   const key=lineTuning(source.world,source.tuning,line,source.secondOctave,source.lines);
   return {...source,world:(source.world+line)%tracks.length,tuning:key,
-   notes:source.notes.filter(n=>(n.line??0)===line).map(({s,p})=>({s,p}))};
+   notes:source.notes.filter(n=>(n.line??0)===line).map(({line,...note})=>note)};
  }
  function skyNotes(source) {
-  return source.notes.map(({s,p}) => ({step:s,midi:scaleMidi(source.world,p,source.tuning)}));
+  return source.notes.map(({s,p,velocity,duration,offset}) => ({step:s,midi:notePitch(source.world,p,source.tuning),
+   ...(velocity===undefined?{}:{velocity}),...(duration===undefined?{}:{duration}),...(offset===undefined?{}:{offset})}));
  }
  function importLayer(song,section,track,source) {
   const scene = song.scenes[section];
   scene.tunings ??= tracks.map(() => null);
   scene.tunings[track] = source.tuning ?? defaultTuning(source.world);
   const previous=new Map(scene.tracks[track].map(note=>[note.step*128+note.midi,note]));
-  scene.tracks[track] = skyNotes(source).map(note=>previous.get(note.step*128+note.midi)??note);
+  scene.tracks[track] = skyNotes(source).map(note=>({...previous.get(note.step*128+note.midi),...note}));
   song.bpm = source.bpm;
  }
  function exportLayer(song,section,track) {
   const scene = song.scenes[section], line = scene.tracks[track], scale = pitches(song,section,track);
   let tuning = scene.tunings?.[track] ?? song.tuning ?? defaultTuning(song.world);
-  let notes = line.map(({step,midi}) => ({s:step,p:scale.indexOf(midi)}));
-  if (notes.some(note => note.p < 0)) {
+  const projectNotes=toRow=>line.map(({step,midi,...expression})=>({s:step,p:toRow(midi),...expression}));
+  let notes = projectNotes(midi=>scale.indexOf(midi));
+  if(tuning.wide)notes=projectNotes(midi=>midi);
+  else if (notes.some(note => note.p < 0)) {
    // A one-octave chromatic recording can still transfer with no rounding.
    // B5 (MIDI 83) is the highest available starting key.
    const base = Math.min(83,...line.map(note => note.midi));
    tuning = {scale:'chromatic',root:base%12,octave:Math.floor(base/12)-1};
-   notes = line.map(({step,midi}) => ({s:step,p:midi-base}));
-   if (!tuningValid(tuning) || notes.some(({p}) => p >= rows)) return null;
+   notes = projectNotes(midi=>midi-base);
+   if ((scene.tunings?.[track]??song.tuning)?.spelling || !tuningValid(tuning) || notes.some(({p}) => p >= rows)){
+    tuning={...(scene.tunings?.[track]??song.tuning??defaultTuning(song.world)),wide:true};
+    notes=projectNotes(midi=>midi);
+   }
   }
   return {world:track,bpm:song.bpm,tuning,notes};
  }
- function matchesSky(song,section,track,source,{matchInstrument=true,matchScale=true}={}) {
+ function matchesSky(song,section,track,source,{matchInstrument=true,matchScale=true,matchExpression=false}={}) {
   const line = song.scenes[section].tracks[track];
   if (song.bpm !== source.bpm || (matchInstrument && track !== source.world) || line.length !== source.notes.length) return false;
   if (matchScale && pitches(song,section,track).some((midi,p) => midi !== scaleMidi(source.world,p,source.tuning))) return false;
-  const cells = new Set(line.map(({step,midi}) => step*128+midi));
-  return source.notes.every(({s,p}) => cells.has(s*128+scaleMidi(source.world,p,source.tuning)));
+  const cells = new Map(line.map(note => [note.step*128+note.midi,note]));
+  return source.notes.every(note => {
+   const recorded=cells.get(note.s*128+notePitch(source.world,note.p,source.tuning));
+   return recorded && (!matchExpression || ['velocity','offset','duration'].every(field=>recorded[field]===note[field]));
+  });
  }
 
  function create(source) {
@@ -6370,6 +6656,7 @@ const studioSong = (() => {
   if(!studioMix.validate(song))return null;
   if(song.swing!==undefined && !integerIn(song.swing,50,75))return null;
   if(song.recordVelocity!==undefined && !integerIn(song.recordVelocity,1,127))return null;
+  if(song.meter!==undefined&&!Object.hasOwn(meters,song.meter)||song.triplets!==undefined&&typeof song.triplets!=='boolean')return null;
   if(song.snap!==undefined && typeof song.snap!=='boolean')return null;
   if((song.vocal!==undefined||song.vocalFX!==undefined)&&!studioVocals.validate(song))return null;
   if(song.voices!==undefined&&(!Array.isArray(song.voices)||song.voices.length!==3||!song.voices.every(v=>integerIn(v,0,voices.length-1))))return null;
@@ -6471,6 +6758,10 @@ const studioSong = (() => {
   return columns;
  }
 
+ const meters={'4/4':{bar:16,beat:4,numerator:4,denominatorPower:2,clocks:24},
+  '3/4':{bar:12,beat:4,numerator:3,denominatorPower:2,clocks:24},
+  '6/8':{bar:12,beat:6,numerator:6,denominatorPower:3,clocks:36}};
+ function meter(song){return meters[song?.meter??'4/4']}
  function swingAmount(song){return song.swing??(song.lofi?58:50)}
  function swingStep(song,step) { return step+(step%2?(swingAmount(song)-50)/50:0); }
  function onset(song,step,note){return note.offset===undefined?swingStep(song,step):step+note.offset}
@@ -6497,10 +6788,30 @@ const studioSong = (() => {
    return new Uint8Array([...bytes('MTrk'),...uint32(data.length),...data]);
   }
   const micros = Math.round(60000000/song.bpm);
-  const conductor = chunk('Moonwake Studio',[
+  const meta=[
    {tick:0,data:[255,81,3,...uint32(micros).slice(1)]},
-   {tick:0,data:[255,88,4,4,2,24,8]}
-  ]);
+   {tick:0,data:[255,88,4,meter(song).numerator,meter(song).denominatorPower,meter(song).clocks,8]}
+  ];
+  // SMF expresses one written major or minor signature for a passage.
+  // Omit it when simultaneous layers disagree or use a modal scale.
+  const signatures=new Set();
+  for(const section of new Set(song.order)){
+   song.scenes[section].tracks.forEach((line,i)=>{
+    if(!line.length||song.muted[i])return;
+    const key=song.scenes[section].tunings?.[i]??song.tuning;
+    if(!key){signatures.add('');return}
+    const minor=['minor','harmonicMinor','melodicMinor','melodicMinorDown'].includes(key.scale);
+    const tonics=minor?'A♭ E♭ B♭ F C G D A E B F♯ C♯ G♯ D♯ A♯':'C♭ G♭ D♭ A♭ E♭ B♭ F C G D A E B F♯ C♯';
+    const tonic=key.spelling??scaleSpelling(key).get(key.root)?.name;
+    const fifths=tonics.split(' ').indexOf(tonic);
+    signatures.add((minor||key.scale==='major')&&fifths>=0?(fifths-7)+'/'+Number(minor):'');
+   });
+  }
+  if(signatures.size===1 && !signatures.has('')){
+   const [fifths,minor]=[...signatures][0].split('/').map(Number);
+   meta.push({tick:0,data:[255,89,2,fifths&255,minor]});
+  }
+  const conductor=chunk('Moonwake Studio',meta);
   const channelEvents = programs.map((program,channel) => [{tick:0,data:[192 | channel,program]}]);
   channelEvents.push([]);
   const audible=channelEvents.map((_,i)=>(song.levels?.[i]??100)*studioMix.balance(song,i));
@@ -6671,15 +6982,38 @@ const studioSong = (() => {
  }
 
  const tail = 5;
- async function wav(song,columns=plan(song),onLevels) {
+ async function wav(song,columns=plan(song),onLevels,stem) {
   const vocal=song.vocal&&!song.vocalFX?.muted&&studioVocals.isPlaced(song)?await studioVocals.stem(song):null;
   const rate = 44100, step = 15/song.bpm, end = Math.max(columns.length*step,vocal?studioVocals.duration(song.vocal)+studioVocals.startTime(song)+.25:0)+tail;
   const frames = Math.ceil(rate*end), offline = new OfflineAudioContext(2,frames,rate), audio = engine(offline,song);
+  if(stem!==undefined){
+   // Take the post-fader buses before the master trim, EQ, compressor and limiter.
+   audio.out.disconnect();
+   const buses=[...audio.pans,audio.vocalBus,audio.returns];
+   for(const bus of stem==='sum'?buses:[buses[stem]])bus.connect(offline.destination);
+  }
   if(vocal)studioVocals.play(audio,vocal,studioVocals.startTime(song),0,studioVocals.settings(song));
   columns.forEach((notes,i) => notes.forEach(note => voice(audio,note,onset(song,i,note)*step)));
   audio.out.gain.setValueAtTime(.8*studioMix.amp(song.mix?.master??0),end-.08);
   audio.out.gain.linearRampToValueAtTime(0,end);
-  return waveFile(studioLimiter.render(await offline.startRendering(),song.mix),frames,onLevels);
+  const rendered=await offline.startRendering();
+  if(stem!==undefined)return floatWave(rendered);
+  return waveFile(studioLimiter.render(rendered,song.mix),frames,onLevels);
+ }
+
+ // IEEE float stems retain headroom and share one sample origin and effects tail.
+ function floatWave(buffer){
+  const size=buffer.length*8,header=new ArrayBuffer(56),view=new DataView(header);
+  const tag=(at,text)=>[...text].forEach((c,i)=>view.setUint8(at+i,c.charCodeAt(0)));
+  const u32=(at,v)=>view.setUint32(at,v,true),u16=(at,v)=>view.setUint16(at,v,true);
+  tag(0,'RIFF');u32(4,size+48);tag(8,'WAVE');tag(12,'fmt ');u32(16,16);u16(20,3);
+  u16(22,2);u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*8);u16(32,8);u16(34,32);
+  tag(36,'fact');u32(40,4);u32(44,buffer.length);tag(48,'data');u32(52,size);
+  const pcm=new Float32Array(buffer.length*2);
+  for(let ch=0;ch<2;ch++){
+   const data=buffer.getChannelData(ch);for(let i=0;i<data.length;i++)pcm[2*i+ch]=data[i];
+  }
+  return new Blob([header,pcm],{type:'audio/wav'});
  }
 
  // A closing variation keeps the lift's key and voices, leaves space
@@ -6759,7 +7093,7 @@ const studioSong = (() => {
   if(!keepOrder)addEnding(song);
  }
 
- return {voices,drumSounds,drumSound,setTone,swingAmount,swingStep,onset,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
+ return {meter,voices,drumSounds,drumSound,setTone,swingAmount,swingStep,onset,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
 })();
 
 // One active EQ at a time. Each mode retains its settings in the project.
@@ -6865,7 +7199,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const item=source.lines?.[i];
    return item?{name:item.name,color:item.color}:null;
   });
-  save();skyBaseline=skySignature(source);
+  skyBaseline=skySignature(source);project.skySection=mapSection;project.skySignature=skyBaseline;save();
  }
  function readStudioSection(section,preview=false){
   const layerIndex=(selectedLayer-world+tracks.length)%tracks.length;
@@ -6886,7 +7220,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const same=project.bpm===bpm && count===starlineCount(source) && names.every((item,i)=>{
    const track=(world+i)%3,prior=old[i];
    return prior?.name===item.name && prior.color===item.color &&
-    studioSong.matchesSky(project,section,track,studioSong.skyLine(source,i));
+    Boolean(prior.tuning?.wide)===Boolean(item.tuning?.wide) && prior.tuning?.spelling===item.tuning?.spelling &&
+    studioSong.matchesSky(project,section,track,studioSong.skyLine(source,i),{matchExpression:true});
   });
   const changedSection=section!==mapSection;
   if(changedSection&&!preview){
@@ -6895,6 +7230,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   displayStudioSection(same?source:next,layerIndex,changedSection&&!preview);
   if(!preview){skyBaseline=skySignature(score());mapSection=section}
+  if(!preview&&linked()){
+   project.skySection=section;project.skySignature=skyBaseline;save();
+  }
   return true;
  }
  let mapAudible=false,mapWorld=-1;
@@ -6927,6 +7265,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function drawMap(slot,section,detail=''){
   mapSlot=slot;mapWorld=world;mapAudible=detail==='Sky copy'||!detail||detail==='Preview'&&skyScore&&matchesArrangement(section,true);
   const slots=$('mapSlots'),editable=linked() && skyBaseline!==null;
+  if(mapAudible||editable)setSkyBeatGrid(meter().bar,meter().beat,slot);else setSkyBeatGrid();
   const layer=editable?(world+activeLine)%3:selectedLayer;
   const style=editable?editableLines()[activeLine]:project.layerStyles?.[layer];
   $('mapPart').textContent=(slot>=0?'Slot '+(slot+1)+' · ':'')+sections[section]+' · '+(style?.name??tracks[layer].name)+(detail?' · '+detail:'');
@@ -6934,7 +7273,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(current){
    scenes[mapSection]={...scenes[mapSection],tracks:tracks.map((_,t)=>{
     const line=studioSong.skyLine(current,(t-world+3)%3);
-    return line.notes.map(n=>({step:n.s,midi:scaleMidi(line.world,n.p,line.tuning)}));
+    return line.notes.map(n=>({step:n.s,midi:notePitch(line.world,n.p,line.tuning)}));
    })};
    lastMapEdit=activeLine+'|'+skySignature(current);
   }
@@ -6960,7 +7299,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     held=cursor.s=step;skyMapCue=step;selectedSection=part;
     if(wasPlaying&&notes.length)begin(step);else refresh();
     drawMap(i,part,connected?'':'Sky copy');slots.children[i].focus({preventScroll:true});
-    announce('Slot '+(i+1)+' · '+sections[part]+' · Beat '+(1+Math.floor(step/4)));
+    announce('Slot '+(i+1)+' · '+sections[part]+' · Bar '+barAt(i*steps+step)+' · Beat '+beatAt(i*steps+step));
    });
    const title='Slot '+(i+1)+' · '+sections[part]+(repeat?' · Repeat of slot '+(first+1):'');
    b.setAttribute('aria-label',title);b.setAttribute('aria-controls','sky');b.title=title+' · Tap the notes to cue a beat in Sky';b.setAttribute('aria-pressed',String(i===slot));
@@ -6981,6 +7320,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   });
   if(focusIndex>=0)slots.children[focusIndex]?.focus({preventScroll:true});
  }
+ window.addEventListener('pagehide',()=>{if(project&&mode.hidden&&linked()&&skyBaseline)writeSkySection(score())});
  onSkyMapRefresh=()=>{
   if(mapFrame||!project||!linked()||!$('skySongMap').offsetHeight||!mode.hidden)return;
   mapFrame=requestAnimationFrame(()=>{
@@ -7215,7 +7555,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   // If the saved arrangement already contains this Sky, keep its other
   // sections, drum patterns and mixer when reconnecting after a reload.
   if(!fresh && !linked() && skyScore.lines && project.world===world && !isListening() && !replyingTo){
-   const match=project.scenes.findIndex((_,section)=>matchesArrangement(section,true));
+   const stored=project.skySection;
+   const match=Number.isInteger(stored)&&project.scenes[stored]&&project.skySignature===skySignature(skyScore)?stored:
+    project.scenes.findIndex((_,section)=>matchesArrangement(section,true));
    if(match!==-1){linkedProjects.add(project);linkedWorld=world;mapSection=match;mapSlot=project.order.indexOf(match);skyBaseline=skySignature(skyScore);sectionHistories.clear()}
   }
   // Only projects we know have never been edited can follow Sky automatically.
@@ -7260,7 +7602,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (mode.hidden) return;
   if($('soundLibrary').open)$('soundLibrary').close();
   endGesture();
-  leaveBooth();
+  disconnectInputs();leaveBooth();
   const time = currentTime(),returnSection=visibleSection();
   const resume = focus && time && !time.ended && !pair && !muted && skyScore.notes.length && matchesArrangement(time.section);
   awaitingImport = false;
@@ -7337,17 +7679,32 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(!offset)transport.attacks.push({event,at,until:at+transport.step*.9,step:transport.next-1});
   note.source.addEventListener('ended',() => voices.delete(note),{once:true});
  }
- const barCount=()=>project.order.length*steps/drumSteps;
+ const meter=()=>studioSong.meter(project);
+ const barCount=()=>Math.ceil(project.order.length*steps/meter().bar);
+ function beatAt(position){return 1+Math.floor(position%meter().bar/meter().beat)}
+ function barAt(position){return 1+Math.floor(position/meter().bar)}
+ function clickBeat(time,accent){
+  const c=audio.c,osc=c.createOscillator(),level=c.createGain();
+  osc.frequency.value=accent?1440:960;level.gain.setValueAtTime(.09,time);
+  level.gain.exponentialRampToValueAtTime(.0001,time+.045);
+  osc.connect(level);level.connect(audio.out);osc.onended=()=>{osc.disconnect();level.disconnect()};
+  osc.start(time);osc.stop(time+.05);transport.clicks.push(osc);
+ }
  function schedule() {
   if (!transport) return;
   const {start,step} = transport, now = audio.c.currentTime;
   if(capture){
-   $('takeTime').textContent=Math.max(0,now-start).toFixed(1)+' s · Bar '+Math.min(barCount(),1+Math.floor(Math.max(0,now-start)/(step*16)))+' / '+barCount();
+   $('takeTime').textContent=Math.max(0,now-start).toFixed(1)+' s · Bar '+Math.min(barCount(),1+Math.floor(Math.max(0,now-start)/(step*meter().bar)))+' / '+barCount();
    if(now>=start+columns.length*step){stop();return}
   }
   if (now >= start+transport.length+studioSong.tail) {
    stop();
    return;
+  }
+  while(transport.nextClick<columns.length && start+transport.nextClick*step<now+.12){
+   const index=transport.nextClick;transport.nextClick+=meter().beat;
+   const time=start+index*step;
+   if(time>=now-.01&&(index<0||$('recordClick').checked))clickBeat(Math.max(time,now),index%meter().bar===0);
   }
   while (transport.next < columns.length && start+transport.next*step < now+.22) {
    const index = transport.next++;
@@ -7375,9 +7732,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    if(starting!==attempt)return;
    const step = 15/project.bpm;
    syncMixer();
-   const at = engine.c.currentTime+(taking ? .1 : .025);
+   const countSteps=(taking||armed)&&!offset&&$('recordCount').checked?meter().bar:0;
+   const at = engine.c.currentTime+(taking ? .1 : .025)+countSteps*step;
    const length=Math.max(columns.length*step,vocal?studioVocals.duration(project.vocal)+studioVocals.startTime(project)+.25:0);
-   transport = {start:at-offset*step,step,next:Math.ceil(offset),voices:new Set(),length,attacks:[]};
+   transport = {start:at-offset*step,step,countSteps,next:Math.ceil(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:[],voices:new Set(),length,attacks:[]};
    if(recorder){
     capture=recorder;capture.begin(at,columns.length*step);
     showMicStatus();
@@ -7410,6 +7768,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
  }
  function stop(fade=false) {
+  for(const click of transport?.clicks??[]){try{click.stop()}catch{}}
   releasePerformance();
   stopSolo();finishTake();
   starting = null;
@@ -7490,10 +7849,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   // Assistive technology can invoke a button without generating key or pointer events.
   control.onclick=event=>{if(event.detail===0){const release=press(event);release?.()}};
  }
- function playKey(index,pressure) {
+ function playKey(index,pressure,external=false) {
   const midi = keyBase+index, track = selectedLayer;
+  if(!external&&(midi<21||midi>108))return ()=>{};
   const color=project.layerStyles?.[track]?.color??tracks[track].color;
-  flash(keyButtons[midi],color);flash(overview[midi],color);
+  if(keyButtons[midi]){flash(keyButtons[midi],color);flash(overview[midi],color)}
   glow(layerButtons[track].choose.querySelector('i'),color);
   const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??tracks[track].velocity;
   const live=audition({track,midi,velocity});
@@ -7533,11 +7893,64 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const key=event.key.toLowerCase();
   typingReleases.get(key)?.();typingReleases.delete(key);
  });
+ let midiAccess,deviceGeneration=0;
+ const midiPorts=new Map();
+ function releasePort(state){
+  for(const release of state.down.values())release();
+  for(const release of state.sustained.values())release();
+  state.down.clear();state.sustained.clear();state.pedal.clear();
+ }
+ function attachInputs(){
+  for(const [port,state] of midiPorts)if(port.state==='disconnected'){
+   releasePort(state);port.onmidimessage=null;midiPorts.delete(port);
+  }
+  for(const port of midiAccess.inputs.values()){
+   if(port.state==='disconnected'||midiPorts.has(port))continue;
+   const state={down:new Map(),sustained:new Map(),pedal:new Set()};midiPorts.set(port,state);
+   port.onmidimessage=({data:[status,pitch,value]})=>{
+    if(mode.hidden)return;
+    const op=status>>4,ch=status&15,key=ch*128+pitch;
+    if(op===9 && value){
+     state.down.get(key)?.();state.sustained.get(key)?.();state.sustained.delete(key);
+     state.down.set(key,playKey(pitch-keyBase,value/127,true));
+    }else if(op===8||op===9){
+     const release=state.down.get(key);state.down.delete(key);
+     if(release&&state.pedal.has(ch))state.sustained.set(key,release);else release?.();
+    }else if(op===11&&pitch===64){
+     if(value>=64)state.pedal.add(ch);else{
+      state.pedal.delete(ch);
+      for(const [k,release] of state.sustained)if(k>>7===ch){release();state.sustained.delete(k)}
+     }
+    }else if(op===11&&(pitch===120||pitch===123))releasePort(state);
+   };
+  }
+  $('midiDevice').textContent=midiPorts.size?[...midiPorts.keys()].map(p=>p.name||'MIDI keyboard').join(', '):'Waiting for a MIDI keyboard…';
+ }
+ function disconnectInputs(){
+  deviceGeneration++;if(midiAccess)midiAccess.onstatechange=null;midiAccess=null;
+  for(const [port,state] of midiPorts){port.onmidimessage=null;releasePort(state);port.close().catch(()=>{})}
+  midiPorts.clear();$('midiInput').textContent='Connect MIDI keyboard';$('midiDevice').textContent='';
+ }
+ $('midiInput').onclick=async()=>{
+  if(midiAccess){disconnectInputs();return}
+  const token=++deviceGeneration;
+  try{
+   if(!navigator.requestMIDIAccess)throw new Error('MIDI input is unavailable in this browser.');
+   await getAudio();const access=await navigator.requestMIDIAccess({sysex:false});
+   if(token!==deviceGeneration || mode.hidden)return;
+   midiAccess=access;access.onstatechange=attachInputs;attachInputs();$('midiInput').textContent='Disconnect MIDI';
+  }catch(e){$('midiDevice').textContent=e.name==='NotAllowedError'?'MIDI permission declined.':e.message}
+ };
  function recordPosition(){
   const time=currentTime();
-  if(!recording || !time || time.ended)return null;
+  if(!recording || !time || time.ended || transport.countSteps&&audio.c.currentTime<transport.start)return null;
   const raw=time.slot*steps+time.position, floor=Math.floor(raw);
   let index=floor;
+  if(project.triplets && project.snap!==false){
+   const unit=4/3,quantized=Math.min(Math.floor((columns.length-.00001)/unit),Math.round(raw/unit))*unit;
+   index=Math.floor(quantized);
+   return {section:project.order[Math.floor(index/steps)],step:index%steps,offset:quantized-index};
+  }
   if(project.snap!==false){
    const candidates=[floor-1,floor,floor+1].filter(i=>i>=0&&i<columns.length);
    index=candidates.reduce((a,b)=>Math.abs(studioSong.swingStep(project,a)-raw)<=Math.abs(studioSong.swingStep(project,b)-raw)?a:b);
@@ -7828,7 +8241,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function paintSky(time) {
   const {width,height} = drawing(canvas,ctx), area = drawingArea(width,height);
   ctx.fillStyle = '#d4eaff27';
-  for (let beat=0;beat<=8;beat++) ctx.fillRect(area.x+beat*area.w/8,area.y,1,area.h);
+  const slot=time?.slot??Math.max(0,project.order.indexOf(selectedSection));
+  for(let i=0;i<=steps;i++)if((slot*steps+i)%meter().beat===0){
+   ctx.fillRect(area.x+i*area.w/steps,area.y,(slot*steps+i)%meter().bar===0?2:1,area.h);
+  }
   ctx.fillStyle = '#d4eaff18';
   for (let row=0;row<rows;row++) ctx.fillRect(area.x,area.y+area.h*row/(rows-1),area.w,1);
   const scene = project.scenes[time?.section ?? selectedSection];
@@ -7965,7 +8381,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if(pulse>=0&&studioSong.swingStep(project,pulse)>time.slot*steps+time.position)pulse--;
   const label = $('studioSection'), position = $('studioPosition');
   const bars = time ? time.ended ? 'Letting the last notes ring' :
-   'Bar '+(time.slot*2+1+Math.floor(time.position/16))+' of '+barCount()+' · Beat '+(1+Math.floor(time.position/4)%4) : barCount()+' bars · 4/4';
+   'Bar '+barAt(time.slot*steps+time.position)+' of '+barCount()+' · Beat '+beatAt(time.slot*steps+time.position) : barCount()+' bars · '+(project.meter??'4/4');
   if (label.textContent !== sections[section]) label.textContent = sections[section];
   if (position.textContent !== bars) position.textContent = bars;
   const mobileContext=sections[section].split(' · ')[1]+' · '+(capture?'Recording vocal':recording?'Recording keys':layerName(selectedLayer));
@@ -7990,6 +8406,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (mode.hidden) return;
   refreshRack();
   $('recordSnap').checked=project.snap!==false;
+  $('songMeter').value=project.meter??'4/4';$('recordTriplet').checked=project.triplets===true;
+  $('recordTriplet').disabled=project.snap===false;
   $('studioTitle').textContent = project.name;
   $('studioTempo').value = project.bpm;
   $('vocalTimingHint').hidden=!project.vocal;
@@ -8060,20 +8478,21 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    option.disabled=lineNotes.some(note=>note.midi+shift<0 || note.midi+shift>127);
   }
   keyboard.midi = clamp(keyboard.midi,scale[0],scale[rows-1]);
-  const base = Math.min(scale[0]+12,scale[rows-1]-12);
+  const base = scale[0];
   const home=selectedLayer+'/'+base;
   if(home!==lastKeyHome){if(lastKeyHome?.startsWith(selectedLayer+'/'))manualKeyBase[selectedLayer]=null;lastKeyHome=home}
   const chosen=manualKeyBase[selectedLayer]??base;
-  const spelling=tuning.root+'/'+tuning.scale;
+  const spelling=tuning.root+'/'+tuning.scale+'/'+(tuning.spelling??'');
   if(chosen!==keyBase||spelling!==lastKeyboardSpelling){
    lastKeyboardSpelling=spelling;
    buildKeys(chosen);
   }
   const name = layerName(selectedLayer);
   $('studioDrawHint').textContent = name+' · '+pitchName(scale[0])+'–'+pitchName(scale[rows-1]);
-  $('studioKeyRange').textContent = pitchName(keyBase)+'–'+pitchName(keyBase+12)+' · '+name;
+  $('studioKeyRange').textContent = pitchName(Math.max(21,keyBase))+'–'+pitchName(Math.min(108,keyBase+12))+' · '+name;
   const line = project.scenes[section].tracks[selectedLayer];
   const same = studioSong.matchesSky(project,section,selectedLayer,skySource,{matchInstrument:false});
+  refreshEvents();
   const layer = studioSong.exportLayer(project,section,selectedLayer);
   const locked = isListening() || replyingTo;
   const detail = $('studioSyncDetail');
@@ -8089,8 +8508,82 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   $('studioFromSky').textContent = awaitingImport ? 'Replace layer' : skyScore.notes.some(n=>n.line) ? 'Bring in line '+(activeLine+1) : 'Bring in Sky';
   $('studioCancelImport').hidden = !awaitingImport;
   $('studioToSky').hidden = awaitingImport;
+  $('studioToSky').textContent=layer?.tuning.wide?'Edit section in Sky':'Copy to Sky';
   $('studioToSky').disabled = !line.length || locked || !layer;
  }
+ function eventList(){return project.scenes[visibleSection()].tracks[selectedLayer]}
+ function eventId(note){return note.step+'/'+note.midi}
+ function loadEvent(){
+  const note=eventList().find(n=>eventId(n)===$('eventPick').value);
+  $('eventStep').value=(note?.step??keyboard.step)+1;
+  $('eventPitch').value=note?.midi??keyboard.midi;
+  $('eventVelocity').value=note?.velocity??project.recordVelocity??tracks[selectedLayer].velocity;
+  $('eventLength').value=note?.duration??1;
+  $('eventOffset').value=note?.offset??0;
+  $('eventChord').value='0';$('eventChord').disabled=Boolean(note);
+  $('applyEvent').textContent=note?'Save note':'Add notes';
+  $('removeEvent').disabled=!note;
+  $('eventHelp').textContent=pitchName(+$('eventPitch').value);
+ }
+ function refreshEvents(){
+  if(!$('noteInspector').open)return;
+  const pick=$('eventPick'),saved=pick.value;
+  pick.replaceChildren(new Option('New note',''));
+  for(const note of [...eventList()].sort((a,b)=>a.step-b.step||a.midi-b.midi)){
+   pick.add(new Option((note.step+1)+' · '+pitchName(note.midi),eventId(note)));
+  }
+  pick.value=saved;if(pick.selectedIndex<0)pick.selectedIndex=0;loadEvent();
+ }
+ $('noteInspector').ontoggle=refreshEvents;
+ $('eventPick').onchange=loadEvent;
+ $('eventPitch').oninput=e=>{$('eventHelp').textContent=e.target.checkValidity()?pitchName(+e.target.value):''};
+ $('applyEvent').onclick=()=>{
+  if(transport){textStatus('Stop playback to edit an event.');return}
+  if([...$('noteInspector').querySelectorAll('input')].some(input=>!input.reportValidity()))return;
+  const line=eventList(),old=line.find(n=>eventId(n)===$('eventPick').value);
+  const step=+$('eventStep').value-1,root=+$('eventPitch').value;
+  const pitches=$('eventChord').value.split(',').map(interval=>root+Number(interval));
+  const others=line.filter(n=>n!==old && n.step===step);
+  if(pitches.some(p=>p>127||others.some(n=>n.midi===p))||others.length+pitches.length>rows){
+   $('eventHelp').textContent='Choose free pitches in MIDI 0–127, up to 13 per step.';return;
+  }
+  remember();
+  if(old)line.splice(line.indexOf(old),1);
+  for(const midi of pitches)line.push({step,midi,velocity:+$('eventVelocity').value,duration:+$('eventLength').value,offset:+$('eventOffset').value});
+  update();$('eventPick').value=step+'/'+pitches[0];loadEvent();
+ };
+ $('removeEvent').onclick=()=>{
+  if(transport)return;
+  const line=eventList(),at=line.findIndex(n=>eventId(n)===$('eventPick').value);
+  if(at<0)return;remember();line.splice(at,1);update();
+ };
+ let fileParts=[];
+ function pickFilePart(){
+  const part=fileParts[+$('filePart').value];
+  if(part){$('fileClip').value=1;$('fileClip').max=1+Math.floor(part.notes.at(-1).position/32)}
+ }
+ $('filePart').onchange=pickFilePart;
+ $('midiFile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  fileParts=[];e.target.value='';
+  try{
+   if(file.size>4*1024*1024)throw new Error('Choose a MIDI file smaller than 4 MB.');
+   fileParts=readMidiParts(await file.arrayBuffer());
+   $('filePart').replaceChildren(...fileParts.map((part,i)=>new Option(part.name,i)));
+   pickFilePart();$('eventHelp').textContent='Choose a part and clip. The project tempo is preserved.';
+  }catch(error){$('eventHelp').textContent=error.message}
+  for(const id of ['filePartLabel','fileClipLabel','useMidiClip'])$(id).hidden=!fileParts.length;
+ };
+ $('useMidiClip').onclick=()=>{
+  if(!$('fileClip').reportValidity()||!fileParts.length)return;
+  try{
+   const notes=midiClipNotes(fileParts[+$('filePart').value],+$('fileClip').value-1);
+   if(!notes.length)throw new Error('This clip contains no attacks.');
+   const section=visibleSection();stop();selectedSection=section;remember();
+   project.scenes[section].tracks[selectedLayer]=notes;update();
+   $('eventHelp').textContent=notes.length+' notes imported into '+layerName(selectedLayer)+'. Undo restores the previous part.';
+  }catch(error){$('eventHelp').textContent=error.message}
+ };
  function bringInSky() {
   const section = visibleSection();
   endGesture();
@@ -8110,6 +8603,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function copyToSky() {
   const layer = studioSong.exportLayer(project,visibleSection(),selectedLayer);
   if (!layer || !layer.notes.length || isListening() || replyingTo) return;
+  if(layer.tuning.wide){
+   if(project.world!==world)changeWorld(project.world);
+   linkedProjects.add(project);linkedWorld=world;skyBaseline=null;
+   closeMode();return;
+  }
   const time = currentTime();
   linkedProjects.delete(project);skyBaseline=null;
   closeMode(false,true);
@@ -8309,12 +8807,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const keys=$('studioKeys');
   if(!keys.children.length){
    let whites=0;
-   for(let midi=24;midi<=108;midi++){
+   for(let midi=21;midi<=108;midi++){
     const name=pitchName(midi),black=[1,3,6,8,10].includes(midi%12),key=button('',null,'studioKey');
     performanceButton(key,e=>playKey(midi-keyBase,e.pointerType==='pen'||e.pointerType==='touch'&&e.pressure!==.5?e.pressure:undefined));
     key.setAttribute('aria-label',name+' note');
     key.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();
-     const n=e.key==='Home'?24:e.key==='End'?108:clamp(midi+(e.key==='ArrowLeft'?-1:1),24,108);
+     const n=e.key==='Home'?21:e.key==='End'?108:clamp(midi+(e.key==='ArrowLeft'?-1:1),21,108);
      key.tabIndex=-1;keyButtons[n].tabIndex=0;keyButtons[n].focus()};
     key.onfocus=()=>{for(const k of keys.querySelectorAll('button[tabindex="0"]'))if(k!==key)k.tabIndex=-1;key.tabIndex=0};
     const small=overview[midi]=element('i',black?'sharp':'');
@@ -8331,12 +8829,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    key.dataset.midi=midi;key.setAttribute('aria-label',label+' note');
    if(key.firstChild?.tagName==='SPAN')key.firstChild.textContent=label;
    const shortcut=shortcuts[midi-base]?.toUpperCase()??'';
-   key.tabIndex=midi===base?0:-1;key.lastChild.textContent=shortcut;
+   key.tabIndex=midi===Math.max(21,base)?0:-1;key.lastChild.textContent=shortcut;
    if(shortcut)key.setAttribute('aria-keyshortcuts',shortcut);else key.removeAttribute('aria-keyshortcuts');
   });
-  $('keyOct').textContent=Math.floor(base/12)-1;
-  $('keyDown').disabled=base-12<24;$('keyUp').disabled=base+24>108;
-  const first=keyButtons[base];
+  $('keyOct').textContent=pitchName(Math.max(21,base))+'–'+pitchName(Math.min(108,base+12));
+  $('keyDown').disabled=base<=21;$('keyUp').disabled=base+12>=108;
+  const first=keyButtons[Math.max(21,base)];
   // Black keys are centered on a white-key boundary with translateX(-50%).
   const inset=first.classList.contains('studioBlackKey') ? first.offsetWidth/2 : 0;
   $('keyWindow').scrollLeft=Math.max(0,first.offsetLeft-inset-3);
@@ -8372,7 +8870,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    monitor=studioMonitor.connect(source,engine,project,+$('monitorLevel').value,(hz,target)=>{
     const fx=studioVocals.settings(project);
     const note=hz?Math.round(69+12*Math.log2(hz/440)):null;
-    $('livePitch').textContent=note===null?'Listening…':Math.round(hz)+' Hz'+(fx.bypass||!fx.amount?' · '+pitchName(note):' → '+pitchName(target));
+    $('livePitch').textContent=note===null?'Listening…':Math.round(hz)+' Hz'+(fx.bypass||!fx.amount?' · '+midiLabel(note,fx):' → '+midiLabel(target,fx));
    },()=>disableMonitor('Live effects interrupted. Recording still works.'));
    monitorPending=null;$('liveMonitor').setAttribute('aria-pressed','true');
    $('liveMonitor').textContent='Monitor on';showMicStatus();
@@ -8519,12 +9017,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  }
  const lyricDefaults=[['Moon on the water','Light on the shore','Leave a little silence','Let the tide return','Sing across the water','Bring me home'],['Petals on the water','Drift into the blue','Hear the lanterns singing','I will sing with you','Let the evening linger','Float into the dawn'],['Underneath the branches','Follow where they sway','Listen to the hillside','Echo far away','Through the quiet forest','Home before the day']];
  function paintBooth(time){
-  const on=karaoke&&time&&!time.ended,bar=on?Math.floor((time.slot*32+time.position)/16):0;
+  const on=karaoke&&time&&!time.ended,bar=on?Math.floor((time.slot*steps+time.position)/meter().bar):0;
   if($('lyricStage').hidden===!!on)$('lyricStage').hidden=!on;
   if($('singAlong').getAttribute('aria-pressed')!==String(!!on)){$('singAlong').setAttribute('aria-pressed',String(!!on));$('singAlong').textContent=on?'Stop karaoke':'Start karaoke'}
   if(!on)return;
   const verses=project.lyrics?.trim()?project.lyrics.split('\n'):lyricDefaults[project.world];
-  const beat=Math.floor(time.position/4)%4;
+  const beat=beatAt(time.slot*steps+time.position)-1;
   const write=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
   write('lyricBar','BAR '+(bar+1)+' / '+barCount()+'   ·   BEAT '+(beat+1));write('lyricLine',verses[bar]||'Instrumental');write('lyricNext',verses[bar+1]||'');
  }
@@ -8725,6 +9223,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   slider('Swing',50,75,()=>studioSong.swingAmount(project),v=>{project.swing=v},'%', $('deckFaders'));
   slider('Recording velocity',1,127,()=>project.recordVelocity??tracks[selectedLayer].velocity,v=>{project.recordVelocity=v},'', $('performanceSliders'));
+  $('songMeter').onchange=e=>{const value=e.target.value;stop();remember();project.meter=value;update()};
+  $('recordTriplet').onchange=e=>{remember();project.triplets=e.target.checked;update()};
   $('recordSnap').onchange=e=>{remember();project.snap=e.target.checked;update()};
   tracks.forEach((track,i)=>{
    const range=slider('Starline '+(i+1)+' volume',0,100,()=>project.levels?.[i]??100,
@@ -8842,6 +9342,13 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     $('bounceLevels').textContent=snapshot.name+' · Last WAV · Sample peak '+db(peak)+' dBFS · RMS '+db(rms)+' dBFS';
    });
    download(blob,name+'.'+format);
+   if(format==='wav'){
+    const report=$('bounceLevels'),base=report.textContent;
+    try{
+     const metrics=await measureStudioWav(blob),db=n=>Number.isFinite(n)?n.toFixed(1):'−∞';
+     report.textContent=base+' · Integrated '+db(metrics.lufs)+' LUFS · True peak '+db(metrics.truePeak)+' dBTP';
+    }catch{report.textContent=base+' · Loudness analysis unavailable'}
+   }
    textStatus(format === 'mid' ? 'MIDI downloaded.' : 'WAV downloaded.');
   } catch (error) {
    console.error(error);
@@ -8871,6 +9378,16 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   target.focus({preventScroll:true});
   target.click();
  };
+ $('saveStem').onclick=async e=>{
+  const button=e.currentTarget,selector=$('stemPart'),part=selector.value,snapshot=structuredClone(project);
+  const label=selector.selectedOptions[0].textContent;
+  button.disabled=true;textStatus('Rendering '+label+'…');
+  try{
+   const blob=await studioSong.wav(snapshot,studioSong.plan(snapshot),undefined,part==='sum'?part:Number(part));
+   download(blob,snapshot.name+' - '+label+'.wav');textStatus('Aligned 32-bit float stem downloaded.');
+  }catch{ textStatus('Stem export failed. Try again.') }
+  finally{button.disabled=false}
+ };
  $('studioMidi').onclick = event => exportSong('mid',event.currentTarget);
  $('studioWav').onclick = event => exportSong('wav',event.currentTarget);
  playButton.onclick = () => { if (transport) stop(); else start(); };
@@ -8894,16 +9411,16 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  // rotation so an animation can never override a hand on the record.
  const platters=[];
  for(const id of ['cueOpening','cueFinal']){
-  const cue=()=>id==='cueFinal'?columns.length-drumSteps:0;
+  const cue=()=>id==='cueFinal'?Math.floor((columns.length-1)/meter().bar)*meter().bar:0;
   const deck=$(id), disc=deck.querySelector('.platter'), hint=deck.querySelector('small');
-  const turn=2*Math.PI, radiansPerStep=turn/drumSteps;
+  const turn=2*Math.PI, radiansPerStep=()=>turn/meter().bar;
   let jog, suppress=false, angle=0, previousStep, playing;
   function rotate(value){
    angle=value;
    disc.style.transform='rotate('+angle+'rad)';
   }
   platters.push(step=>{
-   if(playing===transport && !jog)rotate(angle+(step-previousStep)*radiansPerStep);
+   if(playing===transport && !jog)rotate(angle+(step-previousStep)*radiansPerStep());
    playing=transport;
    previousStep=step;
   });
@@ -8941,8 +9458,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     jog.last=next;
    }
    rotate(jog.angle+jog.delta);
-   jog.target=clamp(Math.round(jog.step+jog.delta/radiansPerStep),0,columns.length-1);
-   hint.textContent='Bar '+(1+Math.floor(jog.target/16))+' · Beat '+(1+Math.floor(jog.target/4)%4);
+   jog.target=clamp(Math.round(jog.step+jog.delta/radiansPerStep()),0,columns.length-1);
+   hint.textContent='Bar '+(barAt(jog.target))+' · Beat '+(beatAt(jog.target));
   }
   function release(e){
    if(!jog || (e && jog.id!==e.pointerId))return;
@@ -8961,7 +9478,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   deck.onkeydown=e=>{
    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
    e.preventDefault();
-   seek(Math.floor(position())+(e.key==='ArrowLeft'?-4:4));
+   seek(Math.floor(position())+(e.key==='ArrowLeft'?-meter().beat:meter().beat));
   };
  }
 
