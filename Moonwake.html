@@ -1598,6 +1598,34 @@ header:has(#developerCard:not([hidden])){z-index:30}
  #studioPanel .noteActions button{flex:1}
  #studioPanel .studioBridge button{min-height:40px}
 }
+
+#studioOrder .studioClip{grid-template-rows:auto auto}
+#studioOrder button.slotCue{
+ display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;min-height:30px;
+ padding:2px 5px;border-radius:5px;border:1px solid transparent;
+ background:#091a2b;color:var(--studio-text);box-shadow:none
+}
+#studioOrder .slotCue[aria-pressed=true]{color:var(--studio-gold);border-color:#9b8154}
+#studioOrder .slotNumber{font:600 12px system-ui;text-align:start}
+#studioPanel #studioToSky{border-color:#9b8154;color:var(--studio-gold)}
+@media(pointer:coarse){#studioOrder button.slotCue{min-height:44px}}
+@media(max-width:420px){
+ #instrument{--group-gap:3px}
+ #instrument>header{column-gap:6px}
+ #instrument>header .brand{gap:4px;font-size:21px}
+ #instrument>header .brand svg{width:24px}
+}
+@media(max-width:360px){
+ #instrument>header .brand>svg{display:none}
+}
+
+#studioPanel>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:8}
+#studioPanel.pastHeading>header::before{
+ content:"";position:absolute;inset:-4px calc(-1 * var(--pad));z-index:-1;
+ background:#101d2bf5;border-bottom:1px solid var(--studio-edge);pointer-events:none
+}
+#studioPanel{scroll-padding-block-start:64px}
+@media(max-width:850px){#studioPanel{scroll-padding-block-start:104px}}
 </style>
 </head>
 <body>
@@ -3962,6 +3990,7 @@ function readSkyDraft(){
   const draft=JSON.parse(draftRevision);
   if(copyCode && typeof draft.copyTitle==='string')copyTitle=draft.copyTitle.slice(0,40);
   const extra=validSurpriseSeed(draft.surpriseSeed)?{surpriseSeed:draft.surpriseSeed}:{};
+  if(Number.isInteger(draft.activeLine)&&draft.activeLine>=0&&draft.activeLine<3)extra.activeLine=draft.activeLine;
   const view=draft.pitchView;
   if(view && Number.isInteger(view.line)&&view.line>=0&&view.line<3 && Number.isInteger(view.base)&&view.base>=0&&view.base<=115)
    extra.pitchView={line:view.line,base:view.base};
@@ -3974,7 +4003,7 @@ function readSkyDraft(){
 }
 const seed=pair?.[0]??received??readSkyDraft();
 stagedSeed=seed?.surpriseSeed??null;
-let tuning=seed?.tuning,secondOctave=seed?.secondOctave,lines=seed?.lines,activeLine=0,skyTool='draw';
+let tuning=seed?.tuning,secondOctave=seed?.secondOctave,lines=seed?.lines,activeLine=Math.min(seed?.activeLine??0,seed?starlineCount(seed)-1:0),skyTool='draw';
 const onActiveLine=n=>(n.line??0)===activeLine;
 const editCell=({s,p})=>activeLine?{s,p,line:activeLine}:{s,p};
 const voiceKey=n=>n.p+128*(n.line??0);
@@ -4097,7 +4126,8 @@ function updateScoreCount(){
  const count=notes.length+(notes.length===1?' note':' notes');
  if($('scoreCount').textContent!==count)$('scoreCount').textContent=count;
 }
-let onSkyMapRefresh=null,onSkyMapPosition=null,skyMapCue=null;
+let onSkyMapRefresh=null,onSkyMapPosition=null,skyMapCue=null,isStudioSky=()=>false;
+let savedLine=activeLine;
 function refresh(){
  refreshExchange();updateScoreCount();
  $('random').disabled=isListening()||!!replyingTo;
@@ -4112,7 +4142,7 @@ function refresh(){
  const label=midiLabel(12*(key.octave+1)+key.root,key)+' · '+scaleCatalog[key.scale].label.replace('pentatonic','pent.');
  if($('pitchLabel').textContent!==label)$('pitchLabel').textContent=label;
  $('redo').disabled=isListening()||!redoStack.length;
- if(!gesture && draftDirty)saveSkyDraft();
+ if(!gesture && (draftDirty||savedLine!==activeLine))saveSkyDraft();
  $('instrument').dataset.world=world;
  const headline=replyingTo?'Draw your <em>reply</em>':'Draw music in the <em>sky</em>';
  if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
@@ -4122,7 +4152,7 @@ function refresh(){
  if($('entryPlay')?.dataset.loaded)paintEntryPlay();
  const emptyReply=!!replyingTo&&!notes.length;
  $('play').disabled=$('save').disabled=emptyReply;
- $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length?'Play':'Play a sample');
+ $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length||isStudioSky()?'Play':'Play a sample');
  $('undo').disabled=isListening()||!undoStack.length;$('clear').disabled=isListening()||!notes.length;
  if(document.activeElement===sky)describeCell();
  else if($('cellStatus').textContent)$('cellStatus').textContent='';
@@ -4131,14 +4161,14 @@ function refresh(){
  $('bpm').textContent=bpm;onSkyMapRefresh?.();
 }
 function saveSkyDraft(){
- draftDirty=false;
+ draftDirty=false;savedLine=activeLine;
  if(isListening()||replyingTo||disposePalm||draftBlocked)return;
  try{
   if(localStorage.getItem(skyDraftKey)!==draftRevision){
    draftBlocked=true;announce('Another tab saved a draft. Save this melody separately.');return;
   }
   const pitchView=currentLineKey().wide?{line:activeLine,base:skyPitchBase()}:undefined;
-  const draft=JSON.stringify({world,bpm,notes,tuning,secondOctave,lines,pitchView,...(copyTitle?{copyTitle}:{}),...(stagedSeed!==null?{surpriseSeed:stagedSeed}:{})});
+  const draft=JSON.stringify({world,bpm,notes,tuning,secondOctave,lines,activeLine,pitchView,...(copyTitle?{copyTitle}:{}),...(stagedSeed!==null?{surpriseSeed:stagedSeed}:{})});
   localStorage.setItem(skyDraftKey,draft);draftRevision=draft;
  }catch{draftBlocked=true;announce('Local storage unavailable. Save a copy before closing.')}
 }
@@ -4412,9 +4442,9 @@ function begin(s=0){
   pairStart=origin-(partIndex?partDuration(pair[0]):0);
   stepNo+=partIndex*32;
  }
- // Resuming between harp strings must still sound the rest of this chord.
+ // Keep delayed notes in the entry column, including rolled harp chords.
  const column=Math.floor(s);
- if(world===1 && s>column){
+ if(s>column){
   const remaining=soundStep(world,notes,column,origin+column*stepTime(),stepTime(),partIndex,glowStart);
   if(remaining.attacks.length)queue.push(remaining);
  }
@@ -4471,7 +4501,7 @@ function toggle(){
  if(pairFinished){pairFinished=false;held=0;showPart(0)}
  if(!notes.length && replyingTo){announce('Draw a reply in the sky first.');return}
  if(!notes.length && isListening())return;
- if(!notes.length)replace(tune.slice());else begin(held);
+ if(!notes.length&&!isStudioSky())replace(tune.slice());else begin(held);
 }
 function restoreEdit(from,to){
  if(isListening()||!from.length||gesture)return;
@@ -7239,19 +7269,42 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  const linkedProjects=new WeakSet(),sectionHistories=new Map();
  let linkedWorld,skyBaseline=null,mapSlot=-1,mapSection=0;
  function linked(){return linkedProjects.has(project) && linkedWorld===world && !isListening() && !replyingTo}
- function skySignature(source){return JSON.stringify([source.world,source.bpm,source.tuning,source.lines,source.secondOctave,source.notes])}
+ isStudioSky=()=>linked()&&skyBaseline!==null;
+ let editSlot=-1,cueStep=0,restoreMapTask,handoffRequested=false,entryProject,entryNotes,lastStudioView;
+ function slotFor(section,preferred=editSlot){
+  return project.order[preferred]===section?preferred:project.order.indexOf(section);
+ }
+ function selectSlot(slot,step=0){
+  editSlot=slot;selectedSection=project.order[slot];cueStep=step;handoffRequested=true;
+ }
+ // The link validator and Studio can construct identical notes in different key orders.
+ const scoreFields=['name','color','tuning','root','scale','octave','spelling','wide','s','p','line','velocity','duration','offset'];
+ function skySignature(source){
+  return JSON.stringify([source.world,source.bpm,source.tuning,source.lines,source.secondOctave,source.notes],scoreFields);
+ }
+ function savedSkyMatches(saved,source){
+  if(typeof saved!=='string')return false;
+  const signature=skySignature(source);
+  if(saved===signature)return true;
+  try{return JSON.stringify(JSON.parse(saved),scoreFields)===signature}catch{return false}
+ }
  function writeSkySection(source){
   if(!linked()||!skyBaseline||skySignature(source)===skyBaseline)return;
+  const [, ,priorTuning,priorLines,priorOctave,priorNotes]=JSON.parse(skyBaseline);
+  const previous={world,tuning:priorTuning,lines:priorLines,secondOctave:priorOctave??undefined,notes:priorNotes};
   remember();
+  project.bpm=source.bpm;
   project.layerStyles=tracks.map((_,track)=>{
    const i=(track-world+tracks.length)%tracks.length,part=studioSong.skyLine(source,i);
-   studioSong.importLayer(project,mapSection,track,part);
+   const before=studioSong.skyLine(previous,i);
+   const unchanged=JSON.stringify([before.tuning,before.notes],scoreFields)===JSON.stringify([part.tuning,part.notes],scoreFields);
+   if(!unchanged)studioSong.importLayer(project,mapSection,track,part);
    const item=source.lines?.[i];
    return item?{name:item.name,color:item.color}:null;
   });
   skyBaseline=skySignature(source);project.skySection=mapSection;project.skySignature=skyBaseline;save();
  }
- function readStudioSection(section,preview=false){
+ function readStudioSection(section){
   const layerIndex=(selectedLayer-world+tracks.length)%tracks.length;
   const count=Math.max(layerIndex+1,starlineCount(score()),...tracks.map((_,i)=>
    project.scenes[section].tracks[(world+i)%tracks.length].length?i+1:1));
@@ -7259,7 +7312,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   for(let i=0;i<count;i++){
    const track=(world+i)%tracks.length,part=studioSong.exportLayer(project,section,track);
    if(!part)return false;
-   const style=project.layerStyles?.[track]??old[i]??{name:'Starline '+(i+1),color:starlineColors[i]};
+   const style=project.layerStyles?.[track]??lines?.[i]??{name:layerName(track),color:tracks[track].color};
    parts.push(...part.notes.map(n=>i?{...n,line:i}:n));
    names.push({...style,tuning:part.tuning});
   }
@@ -7269,21 +7322,21 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   // Leave compatible legacy tuning and note order untouched on a round trip.
   const same=project.bpm===bpm && count===starlineCount(source) && names.every((item,i)=>{
    const track=(world+i)%3,prior=old[i];
-   return prior?.name===item.name && prior.color===item.color &&
+   return (!source.lines || prior?.name===item.name && prior.color===item.color) &&
     Boolean(prior.tuning?.wide)===Boolean(item.tuning?.wide) && prior.tuning?.spelling===item.tuning?.spelling &&
     studioSong.matchesSky(project,section,track,studioSong.skyLine(source,i),{matchExpression:true});
   });
   const changedSection=section!==mapSection;
-  if(changedSection&&!preview){
+  if(changedSection){
    sectionHistories.set(mapSection,[undoStack,redoStack]);
    [undoStack,redoStack]=sectionHistories.get(section)??[[],[]];
   }
-  const edited=!preview&&project.scenes[section].tracks[selectedLayer].includes(lastEditedNote)?lastEditedNote:undefined;
-  displayStudioSection(same?source:next,layerIndex,changedSection&&!preview,edited);
+  const edited=project.scenes[section].tracks[selectedLayer].includes(lastEditedNote)?lastEditedNote:undefined;
+  displayStudioSection(same?source:next,layerIndex,changedSection,edited);
   if(edited)lastEditedNote=undefined;
-  if(!preview){skyBaseline=skySignature(score());mapSection=section}
-  if(!preview&&linked()){
-   project.skySection=section;project.skySignature=skyBaseline;save();
+  skyBaseline=skySignature(score());mapSection=section;
+  if(linked()){
+   project.skySection=section;project.skySlot=editSlot;project.skyStep=cueStep;project.skySignature=skyBaseline;save();
   }
   return true;
  }
@@ -7317,7 +7370,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function drawMap(slot,section,detail=''){
   mapSlot=slot;mapWorld=world;mapAudible=detail==='Sky copy'||!detail||detail==='Preview'&&skyScore&&matchesArrangement(section,true);
   const slots=$('mapSlots'),editable=linked() && skyBaseline!==null;
-  if(mapAudible||editable)setSkyBeatGrid(meter().bar,meter().beat,slot);else setSkyBeatGrid();
+  if(mapAudible||editable)setSkyBeatGrid(meter().bar,meter().beat,Math.max(0,slot));else setSkyBeatGrid();
   const layer=editable?(world+activeLine)%3:selectedLayer;
   const style=editable?editableLines()[activeLine]:project.layerStyles?.[layer];
   $('mapPart').textContent=(slot>=0?'Slot '+(slot+1)+' · ':'')+sections[section]+' · '+(style?.name??tracks[layer].name)+(detail?' · '+detail:'');
@@ -7339,18 +7392,20 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const scene=scenes[part],first=project.order.indexOf(part),repeat=first<i;
    const b=button('',event=>{
     if(isListening()||replyingTo)return;
-    const connected=linked(),wasPlaying=playing,previous=mapSlot;
+    const wasPlaying=playing,previous=mapSlot;
     // The thumbnail is a timeline. Its label and keyboard activation cue the start.
     const rect=svg.getBoundingClientRect();
     const step=event.detail && event.clientY>=rect.top && event.clientY<=rect.bottom && rect.width?
      clamp(Math.floor((event.clientX-rect.left)*steps/rect.width),0,steps-1):0;
-    if(connected){selectedLayer=(world+activeLine)%3;writeSkySection(score())}
-    if(!readStudioSection(part,!connected)){announce('These pitches extend beyond the Sky grid. The Studio notes are safe.');return}
-    if(previous!==i||!connected)animateSection(i>=previous?1:-1);
+    if(linked()){selectedLayer=(world+activeLine)%3;writeSkySection(score())}
+    else linkForEditing(part);
+    selectSlot(i,step);
+    if(!readStudioSection(part)){announce('These pitches extend beyond the Sky grid. The Studio notes are safe.');return}
+    if(previous!==i)animateSection(i>=previous?1:-1);
     if(playing)pause();
     held=cursor.s=step;skyMapCue=step;selectedSection=part;
-    if(wasPlaying&&notes.length)begin(step);else refresh();
-    drawMap(i,part,connected?'':'Sky copy');slots.children[i].focus({preventScroll:true});
+    if(wasPlaying)begin(step);else refresh();
+    drawMap(i,part);slots.children[i].focus({preventScroll:true});
     announce('Slot '+(i+1)+' · '+sections[part]+' · Bar '+barAt(i*steps+step)+' · Beat '+beatAt(i*steps+step));
    });
    const title='Slot '+(i+1)+' · '+sections[part]+(repeat?' · Repeat of slot '+(first+1):'');
@@ -7383,7 +7438,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  $('splitMapSlot').onclick=()=>{
   if(!linked()||mapSlot<0||project.scenes.length>=sections.length||project.order.filter(s=>s===mapSection).length<2)return;
   selectedLayer=(world+activeLine)%3;writeSkySection(score());remember();
-  selectedSection=project.scenes.length;
+  selectedSection=project.scenes.length;editSlot=mapSlot;
   project.scenes.push(structuredClone(project.scenes[mapSection]));project.order[mapSlot]=selectedSection;save();
   readStudioSection(selectedSection);drawMap(mapSlot,selectedSection);resize();
   $('mapSlots').children[mapSlot].focus();announce('Independent section. Edits here affect only this slot.');
@@ -7400,8 +7455,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   mapMotion=map.animate(on?[fold,rest]:[rest,fold],{duration:on?230:145,easing:on?'ease-out':'ease-in'});
   mapMotion.onfinish=()=>{mapMotion=null;if(!on)map.hidden=true;resize()};
  }
- $('hideMap').onclick=()=>{showMap(false);foldToolbar(false,true)};
- $('showMap').onclick=()=>{if(!$('mapSlots').children.length)drawMap(project.order.indexOf(selectedSection),selectedSection,'Preview');showMap(true)};
+ $('hideMap').onclick=()=>{if(linked()){project.skyMapHidden=true;save()}showMap(false);foldToolbar(false,true)};
+ $('showMap').onclick=()=>{if(linked()){project.skyMapHidden=false;save()}if(!$('mapSlots').children.length)drawMap(project.order.indexOf(selectedSection),selectedSection,'Preview');showMap(true)};
  function button(label,action,css) {
   const element = document.createElement('button');
   element.type = 'button';
@@ -7500,7 +7555,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   endGesture();
   stop();
   to.push(project);
-  project = from.pop();
+  project = from.pop();entryProject=null;handoffRequested=false;cueStep=0;editSlot=-1;
   $('takeStatus').textContent='';
   selectedSection=Math.min(selectedSection,project.scenes.length-1);mapSection=Math.min(mapSection,project.scenes.length-1);
   syncMixer();
@@ -7512,7 +7567,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function redoEdit() { restore(redo,history,'Change redone'); }
  function currentTime() {
   if (!transport) return null;
-  const raw = Math.max(0,(audio.c.currentTime-transport.start)/transport.step);
+  const raw = Math.max(transport.offset,(audio.c.currentTime-transport.start)/transport.step);
   const position = Math.min(columns.length-.0001,raw);
   const slot = Math.floor(position/steps);
   return {slot,section:project.order[slot],position:position%steps,ended:raw>=columns.length};
@@ -7558,11 +7613,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    return (matchScale || !project.muted[source.world]) && studioSong.matchesSky(project,section,source.world,source,{matchScale});
   });
  }
- async function openMode(continueSky=false) {
+ async function openMode(continueSky=false,restoreMapOnly=false) {
+  if(!restoreMapOnly&&restoreMapTask)await restoreMapTask;
   if (!mode.hidden || opening) return;
   skyScore = score();
   skySource = studioSong.skyLine(skyScore,activeLine);
-  let fresh = false, restoreSelection = false;
+  let fresh = false, restoreSelection = false;handoffRequested=false;
   const surprise=stagedSeed!==null&&!isListening()&&!replyingTo;
   if(!surprise && linked())writeSkySection(skyScore);
   if (!project) {
@@ -7583,6 +7639,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     if (!saved || project) diskDraft = saved;
    } catch {}
    if (!project) {
+    if(restoreMapOnly)return;
     project = studioSong.create(skyScore);
     if(copyTitle)project.name=copyTitle;
     if (isListening() || replyingTo) project.followsSky = false;
@@ -7607,11 +7664,11 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   // If the saved arrangement already contains this Sky, keep its other
   // sections, drum patterns and mixer when reconnecting after a reload.
-  if(!fresh && !linked() && (skyScore.lines||copyCode) && project.world===world && !isListening() && !replyingTo){
+  if(!fresh && !linked() && (skyScore.lines||copyCode||project.skySignature) && project.world===world && !isListening() && !replyingTo){
    const stored=project.skySection;
-   const match=Number.isInteger(stored)&&project.scenes[stored]&&project.skySignature===skySignature(skyScore)?stored:
+   const match=Number.isInteger(stored)&&project.scenes[stored]&&savedSkyMatches(project.skySignature,skyScore)?stored:
     project.scenes.findIndex((_,section)=>matchesArrangement(section,true));
-   if(match!==-1){linkedProjects.add(project);linkedWorld=world;mapSection=match;mapSlot=project.order.indexOf(match);skyBaseline=skySignature(skyScore);sectionHistories.clear()}
+   if(match!==-1){linkedProjects.add(project);linkedWorld=world;mapSection=match;mapSlot=slotFor(match,project.skySlot);cueStep=project.skySection===match && Number.isFinite(project.skyStep)?clamp(project.skyStep,0,steps-.0001):0;skyBaseline=skySignature(skyScore);sectionHistories.clear()}
   }
   // Only projects we know have never been edited can follow Sky automatically.
   // In particular, keep pre-upgrade drafts and incoming shared cards separate.
@@ -7622,28 +7679,39 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    fresh = restoreSelection = true;
   }
   if (restoreSelection || continueSky) {
+   editSlot=-1;
    selectedSection = 0;
    selectedLayer = (skyScore.lines || skyScore.notes.some(n=>n.line) && skySource.notes.length) ? skySource.world : Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
    keyboard.midi = studioSong.pitches(project,selectedSection,selectedLayer)[5];
   }
-  if(!isListening() && !replyingTo && (continueSky || fresh && (skyScore.lines||copyCode))){
+  if(!isListening() && !replyingTo && (continueSky || fresh && (skyScore.lines||skyScore.notes.length||copyCode))){
    if(!linked()){sectionHistories.clear();mapSection=0;mapSlot=0;skyBaseline=skySignature(skyScore)}
    linkedProjects.add(project);linkedWorld=world;
   }
   if(linked()){
-   selectedSection=mapSection;selectedLayer=skySource.world;
+   selectedSection=mapSection;selectedLayer=skySource.world;editSlot=slotFor(mapSection,mapSlot);
    keyboard.midi=studioSong.pitches(project,selectedSection,selectedLayer)[5];
   }
   columns = studioSong.plan(project);
-  const preferred=linked() && mapSlot>=0 && matchesArrangement(project.order[mapSlot])?mapSlot:-1;
-  const slot = playing && !muted && !pair && skyScore.notes.length ?
-   (preferred>=0?preferred:project.order.findIndex(section => matchesArrangement(section))) : -1;
+  if(restoreMapOnly){
+   if(linked()){
+    held=cueStep;skyMapCue=cueStep;drawMap(editSlot,selectedSection);showMap(!project.skyMapHidden);
+   }
+   return;
+  }
+  entryProject=project;
+  entryNotes=linked()?null:JSON.stringify(project.scenes.map(scene=>scene.tracks));
+  if(linked())cueStep=position();
+  const preferred=linked()?editSlot:-1;
+  const slot = playing && !muted && !pair && (linked()||skyScore.notes.length) ?
+   (linked()?preferred:project.order.findIndex(section => matchesArrangement(section))) : -1;
   const offset = slot*steps+position();
   pause();
   if (panel.open) panel.close();
   if (!$('tintMenu').hidden) $('openTint').click();
   showMode(true);
-  mode.scrollTop = 0;
+  const sameView=lastStudioView?.project===project&&lastStudioView.layer===selectedLayer&&lastStudioView.section===selectedSection;
+  mode.scrollTop=sameView?lastStudioView.top:0;
   if (fresh) save();
   if(surprise)textStatus(project.name+' · Full arrangement ready.');
   else if(continueSky)textStatus(history.length && fresh?'Sky arrangement opened. Undo restores the previous Studio project.':'Sky arrangement opened.');
@@ -7657,7 +7725,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   endGesture();
   disconnectInputs();leaveBooth();
   const time = currentTime(),returnSection=visibleSection();
-  const resume = focus && time && !time.ended && !pair && !muted && skyScore.notes.length && matchesArrangement(time.section);
+  lastStudioView={project,layer:selectedLayer,section:returnSection,top:mode.scrollTop};
+  if(focus&&!linked()&&!isListening()&&!replyingTo){
+   const edited=entryProject===project&&entryNotes!==null&&entryNotes!==JSON.stringify(project.scenes.map(scene=>scene.tracks));
+   if(handoffRequested||edited||time)linkForEditing(returnSection);
+  }
+  const resume = focus && time && !time.ended && !pair && !muted && (linked() || skyScore.notes.length && matchesArrangement(time.section));
   awaitingImport = false;
   const tail = resume || (copying && time && !time.ended && !muted);
   stop(tail);
@@ -7670,10 +7743,13 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   showMode(false,focus);
   if(focus && !isListening() && !replyingTo){
-   const slot=time?.slot??(project.order[mapSlot]===returnSection?mapSlot:project.order.indexOf(returnSection));
+   const slot=time?.slot??slotFor(returnSection);
+   if(linked())project.skyMapHidden=false;
+   editSlot=slot;
+   if(time)cueStep=time.position;
    let detail='Preview';
    if(linked()){
-    if(readStudioSection(returnSection))detail='';
+    if(readStudioSection(returnSection)){detail='';held=cueStep;skyMapCue=cueStep}
     else{skyBaseline=null;detail='Preview only';announce('This section extends beyond the Sky pitch range. Your drafts are unchanged.')}
    }
    drawMap(slot,returnSection,detail);showMap(true);
@@ -7764,8 +7840,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    // If rendering ever stalls beyond the lookahead, keep the playhead aligned
    // to the song timeline and avoid firing all overdue notes at once.
    for (const event of columns[index]){
-    const time=start+studioSong.onset(project,index,event)*step;
-    if(time>=now-.03)scheduleVoice(event,Math.max(time,now));
+    const onset=studioSong.onset(project,index,event),time=start+onset*step;
+    if(onset>=transport.offset&&time>=now-.03)scheduleVoice(event,Math.max(time,now));
    }
   }
  }
@@ -7788,7 +7864,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const countSteps=(taking||armed)&&!offset&&$('recordCount').checked?meter().bar:0;
    const at = engine.c.currentTime+(taking ? .1 : .025)+countSteps*step;
    const length=Math.max(columns.length*step,vocal?studioVocals.duration(project.vocal)+studioVocals.startTime(project)+.25:0);
-   transport = {start:at-offset*step,step,countSteps,next:Math.ceil(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:[],voices:new Set(),length,attacks:[]};
+   transport = {start:at-offset*step,step,countSteps,offset,next:Math.floor(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:[],voices:new Set(),length,attacks:[]};
    if(recorder){
     capture=recorder;capture.begin(at,columns.length*step);
     showMicStatus();
@@ -7797,14 +7873,19 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     const note=studioVocals.play(engine,vocal,at,offset*step-studioVocals.startTime(project),studioVocals.settings(project));
     if(note){transport.vocal=note;transport.voices.add(note)}
    }
-   // Resume the last chord at its sample offset when switching mid-note.
-   // Never replay its attack or invent a preceding loop at the beginning.
-   const first = Math.floor(offset/steps)*steps;
-   for (let i=transport.next-1;i>=first && (offset-i)*step<2;i--) {
-    const chord = columns[i].filter(event => event.track === skySource.world);
-    if (!chord.length) continue;
-    for (const event of chord) scheduleVoice(event,at,(offset-i)*step);
-    break;
+   // Rejoin sounding layers at their sample offsets. Future attacks in the
+   // fractional entry column stay with the normal swing-aware scheduler.
+   const tails=tracks.map((_,track)=>{
+    const patch=studioSong.voices[project.voices?.[track]??track];
+    return Math.max(...(patch.partials??timbres[track]).map(part=>part[3]))+.02;
+   });
+   const longest=Math.max(...tails);
+   for(let i=Math.floor(offset);i>=0 && (offset-i-1)*step<longest;i--){
+    for(const event of columns[i]){
+     const elapsed=offset-studioSong.onset(project,i,event);
+     if(elapsed<=0||event.track===3||elapsed*step>=tails[event.track]||elapsed>=(event.duration??Infinity))continue;
+     scheduleVoice(event,at,elapsed*step);
+    }
    }
    recording = armed;
    recordSnapshot = false;
@@ -8235,7 +8316,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (event.target === canvas && ['enter','delete','backspace',' '].includes(key)) {
    event.preventDefault();
    if (key === ' ') {
-    if (transport) stop(); else start();
+    playButton.click();
     return;
    }
    const notes = project.scenes[visibleSection()].tracks[selectedLayer];
@@ -8294,7 +8375,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function paintSky(time) {
   const {width,height} = drawing(canvas,ctx), area = drawingArea(width,height);
   ctx.fillStyle = '#d4eaff27';
-  const slot=time?.slot??Math.max(0,project.order.indexOf(selectedSection));
+  const slot=time?.slot??Math.max(0,slotFor(selectedSection));
   for(let i=0;i<=steps;i++)if((slot*steps+i)%meter().beat===0){
    ctx.fillRect(area.x+i*area.w/steps,area.y,(slot*steps+i)%meter().bar===0?2:1,area.h);
   }
@@ -8435,13 +8516,15 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const label = $('studioSection'), position = $('studioPosition');
   const bars = time ? time.ended ? 'Letting the last notes ring' :
    'Bar '+barAt(time.slot*steps+time.position)+' of '+barCount()+' · Beat '+beatAt(time.slot*steps+time.position) : barCount()+' bars · '+(project.meter??'4/4');
-  if (label.textContent !== sections[section]) label.textContent = sections[section];
+  const occurrence=time?.slot??slotFor(section);
+  const sectionLabel=(occurrence>=0?'Slot '+(occurrence+1)+' · ':'')+sections[section];
+  if(label.textContent!==sectionLabel)label.textContent=sectionLabel;
   if (position.textContent !== bars) position.textContent = bars;
   const mobileContext=sections[section].split(' · ')[1]+' · '+(capture?'Recording vocal':recording?'Recording keys':layerName(selectedLayer));
   if($('mobilePart').textContent!==mobileContext)$('mobilePart').textContent=mobileContext;
-  markPosition($('studioOrder'),time&&!time.ended?time.slot:-1,time?.position??0);
+  markPosition($('studioOrder'),time?(time.ended?-1:time.slot):editSlot,time?.position??cueStep);
   clips.forEach(({box},i) => {
-   const active = String(i === time?.slot && !time.ended);
+   const active = String(time?i===time.slot&&!time.ended:i===slotFor(section));
    if (box.dataset.current !== active) box.dataset.current = active;
   });
   $('studioClear').disabled = !project.scenes[section].tracks[selectedLayer].length;
@@ -8554,6 +8637,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (awaitingImport) message = 'Replace '+destination+' and set the song to '+skySource.bpm+' BPM? You can undo this.';
   else if (!layer) message += ' · Pitches outside this scale. Keep them in Studio or export MIDI.';
   else if (locked) message += ' · Shared Sky is read-only.';
+  else if (linked()) message += ' · Edits follow this section into Sky';
   else if (same && line.length) message += ' · Same notes and tempo as Sky. Studio supplies the mix.';
   else if (skySource.notes.length) message += ' · Sky has '+skySource.notes.length+' notes at '+skySource.bpm+' BPM';
   if (detail.textContent !== message) detail.textContent = message;
@@ -8561,8 +8645,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   $('studioFromSky').textContent = awaitingImport ? 'Replace layer' : skyScore.notes.some(n=>n.line) ? 'Bring in line '+(activeLine+1) : 'Bring in Sky';
   $('studioCancelImport').hidden = !awaitingImport;
   $('studioToSky').hidden = awaitingImport;
-  $('studioToSky').textContent=layer?.tuning.wide?'Edit section in Sky':'Copy to Sky';
-  $('studioToSky').disabled = !line.length || locked || !layer;
+  $('studioToSky').disabled = locked || !layer;
+  $('copyLayerOnly').hidden=!!locked||awaitingImport||!line.length;
+  $('studioFromSky').hidden=linked()&&!awaitingImport;
  }
  function eventList(){return project.scenes[visibleSection()].tracks[selectedLayer]}
  function eventId(note){return note.step+'/'+note.midi}
@@ -8658,14 +8743,20 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   update();
   textStatus('Copied Sky into '+layerName(selectedLayer)+'. Undo restores the previous layer and tempo.');
  }
+ function linkForEditing(section){
+  if(!linked()){
+   if(project.world!==world)changeWorld(project.world);
+   sectionHistories.clear();linkedProjects.add(project);linkedWorld=world;skyBaseline=null;
+   mapSection=section;
+  }
+ }
+ function editSectionInSky(){
+  if(isListening()||replyingTo)return;
+  handoffRequested=true;closeMode();
+ }
  function copyToSky() {
   const layer = studioSong.exportLayer(project,visibleSection(),selectedLayer);
   if (!layer || !layer.notes.length || isListening() || replyingTo) return;
-  if(layer.tuning.wide){
-   if(project.world!==world)changeWorld(project.world);
-   linkedProjects.add(project);linkedWorld=world;skyBaseline=null;
-   closeMode();return;
-  }
   const time = currentTime();
   linkedProjects.delete(project);skyBaseline=null;
   closeMode(false,true);
@@ -8680,13 +8771,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const bridge = element('div','studioBridge'), detail = element('span');
   detail.id = 'studioSyncDetail';
   detail.setAttribute('role','status');
-  const from = button('Bring in Sky',bringInSky), to = button('Copy to Sky',copyToSky);
+  const from = button('Bring in Sky',bringInSky), to = button('Edit section in Sky',editSectionInSky);
+  const single=button('Copy layer only',copyToSky);single.id='copyLayerOnly';
   const cancel = button('Cancel',() => { awaitingImport = false; showSection(visibleSection()); from.focus(); });
   from.id = 'studioFromSky';
   to.id = 'studioToSky';
-  to.title = 'Copy this layer and tempo to Sky. Sky Undo restores your previous notes.';
+  to.title = 'Open this section in Sky with the selected layer ready to edit';
   cancel.id = 'studioCancelImport';
-  bridge.append(detail,from,to,cancel);
+  bridge.append(detail,from,single,to,cancel);
   mode.querySelector('.studioWorkspace').after(bridge);
   $('studioRedo').onclick=redoEdit;
 
@@ -8716,7 +8808,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     stop();
     remember();
     loaded.followsSky = false;
-    project = loaded;
+    project = loaded;handoffRequested=true;cueStep=0;editSlot=-1;
     $('takeStatus').textContent='';
     selectedSection = 0;
     selectedLayer = Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
@@ -8744,7 +8836,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    selectedSection=project.scenes.length;
    project.scenes.push({tracks:tracks.map(()=>[]),drums:kit.map(()=>[]),...(tunings?{tunings:structuredClone(tunings)}:{})});
   }
-  project.order.push(selectedSection);
+  project.order.push(selectedSection);selectSlot(project.order.length-1);
   update();
   const target=fresh?sectionButtons[selectedSection]:clips.at(-1).select;
   target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
@@ -8760,7 +8852,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   while(sectionButtons.length<project.scenes.length){
    const i=sectionButtons.length;
    const control=button(sections[i],()=>{
-    endGesture();stop();selectedSection=i;refresh();
+    endGesture();stop();handoffRequested=true;if(selectedSection!==i)cueStep=0;selectedSection=i;editSlot=slotFor(i);refresh();
    });
    control.setAttribute('aria-pressed',i===visibleSection());
    $('studioSections').append(control);sectionButtons.push(control);
@@ -8773,21 +8865,28 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    select.onchange=()=>{
     const section=Number(select.value);
     if(section===project.order[slot])return;
-    stop();remember();project.order[slot]=section;update();
+    stop();remember();project.order[slot]=section;selectSlot(slot);update();
    };
    const remove=button('×',()=>{
     if(project.order.length<=1||capture||starting)return;
-    stop();remember();project.order.splice(slot,1);update();
+    stop();remember();project.order.splice(slot,1);if(slot===editSlot)selectSlot(Math.min(slot,project.order.length-1));else if(slot<editSlot)editSlot--;update();
     clips[Math.min(slot,clips.length-1)].select.focus({preventScroll:true});
     textStatus('Slot removed. The section is still available.');
    },'removeSlot');
    remove.title='Remove slot '+(slot+1);remove.setAttribute('aria-label',remove.title);
    surface.setAttribute('aria-hidden','true');
-   const strip=element('span','mapTimeline');strip.append(surface,playhead());
+   const strip=button('',()=>{
+    endGesture();stop();selectSlot(slot);refresh();
+   },'mapTimeline slotCue');
+   strip.append(element('span','slotNumber',String(slot+1)),surface,playhead());
    box.append(select,remove,strip);$('studioOrder').append(box);
    clips.push({box,select,remove,canvas:surface,context:surface.getContext('2d')});
   }
-  for(const {select,remove} of clips){
+  for(const [slot,{box,select,remove}] of clips.entries()){
+   const cue=box.querySelector('.slotCue');
+   cue.disabled=locked;cue.setAttribute('aria-label','Edit slot '+(slot+1)+' · '+sections[project.order[slot]]);
+   cue.title=cue.getAttribute('aria-label');
+   cue.setAttribute('aria-pressed',String(slot===slotFor(selectedSection)));
    select.disabled=locked;remove.disabled=locked||clips.length===1;
   }
  }
@@ -8797,7 +8896,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   tracks.forEach(({name,role,color},i) => {
    const row = element('div','studioTrack');
    row.style.setProperty('--track-color',color);
-   const choose = button('',() => { endGesture(); awaitingImport = false; selectedLayer = i; refresh(); },'studioTrackSelect');
+   const choose = button('',() => { endGesture(); awaitingImport = false; handoffRequested=true;selectedLayer = i; refresh(); },'studioTrackSelect');
    const label = element('span','',name);
    label.append(element('small','',role));
    choose.append(element('i'),label);
@@ -9420,6 +9519,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  $('mobileRecord').onclick=()=>recordButton.click();
  new IntersectionObserver(([entry])=>{
   $('mobileTransport').hidden=entry.isIntersecting || mode.hidden;
+  mode.classList.toggle('pastHeading',!entry.isIntersecting);
  },{root:mode}).observe(mode.querySelector('.studioHeading'));
  $('openStudio').onclick = ()=>openMode();
  $('continueSurprise').onclick=()=>openMode(true);
@@ -9448,7 +9548,16 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  };
  $('studioMidi').onclick = event => exportSong('mid',event.currentTarget);
  $('studioWav').onclick = event => exportSong('wav',event.currentTarget);
- playButton.onclick = () => { if (transport) stop(); else start(); };
+ playButton.onclick = () => {
+  if(transport){
+   const time=currentTime();stop();
+   if(time.ended)selectSlot(0);else selectSlot(time.slot,time.position);
+   refresh();
+  }else{
+   const offset=editSlot>=0&&project.order[editSlot]===selectedSection?editSlot*steps+cueStep:0;
+   start(false,offset);
+  }
+ };
  recordButton.onclick = () => {
   if (!transport || currentTime().ended) { stop(); start(true); }
   else { recording = !recording; recordSnapshot = false; refresh(); }
@@ -9482,7 +9591,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    playing=transport;
    previousStep=step;
   });
-  function position(){
+  function platterPosition(){
    const time=currentTime();
    return time ? time.slot*steps+time.position : cue();
   }
@@ -9499,7 +9608,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const rect=disc.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
    const x=e.clientX-cx,y=e.clientY-cy,r=disc.offsetWidth/2;
    suppress=false;
-   jog={id:e.pointerId,cx,cy,x,y,angle,step:position(),last:Math.atan2(y,x),delta:0,
+   jog={id:e.pointerId,cx,cy,x,y,angle,step:platterPosition(),last:Math.atan2(y,x),delta:0,
     linear:Math.hypot(x,y)<r*.28 || Math.hypot(x,y)>r+3};
    deck.setPointerCapture(e.pointerId);
   };
@@ -9536,7 +9645,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   deck.onkeydown=e=>{
    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
    e.preventDefault();
-   seek(Math.floor(position())+(e.key==='ArrowLeft'?-meter().beat:meter().beat));
+   seek(Math.floor(platterPosition())+(e.key==='ArrowLeft'?-meter().beat:meter().beat));
   };
  }
 
@@ -9589,6 +9698,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  if(copyCode){
   const original=new URL(location.href);original.searchParams.delete('copy');original.hash='t/'+copyCode;
   $('copyOriginal').href=original.href;$('copyOriginal').hidden=false;
+ }
+ if(seed&&!isListening()&&!replyingTo&&stagedSeed===null&&location.hash!=='#edit-studio'){
+  try{
+   const saved=JSON.parse(localStorage.getItem(storageKey));
+   if(saved?.world===world&&savedSkyMatches(saved.skySignature,score())){
+    restoreMapTask=openMode(false,true).finally(()=>{restoreMapTask=null});
+   }
+  }catch{}
  }
  if(copyCode && seed && location.hash==='#edit-studio'){
   const url=new URL(location.href);url.hash='';window.history.replaceState(null,'',url);
