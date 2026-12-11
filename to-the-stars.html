@@ -875,6 +875,11 @@ dialog:has(.entryCard){width:min(440px,94vw);padding:clamp(20px,4vw,30px);oversc
 #skyRegisterName{font-variant-numeric:tabular-nums}
 @media(max-width:360px){#skyRegister:not([hidden]){font-size:12px;padding-inline:8px;gap:5px}}
 
+#skyLoopSection{flex:none;padding:3px 7px;border:1px solid #aac0d459;border-radius:7px;font:600 12px system-ui}
+#skyLoopSection[aria-pressed=true],#studioPanel :is(#studioLoopSection,#mobileLoopSection)[aria-pressed=true]{background:var(--gold,#ffdda0);color:#112438}
+.mapHeading strong,#splitMapSlot{flex-shrink:0}
+@media(max-width:520px){.mapHeading{flex-wrap:wrap;gap:2px 7px}.mapHeading #mapPart{flex:1}.mapHeading #splitMapSlot{order:1}}
+
 #instrument header .studioActions,#studioPanel header :is(nav,#liquidGlass,#openTint){display:none}
 header{min-height:44px}
 @media(max-width:730px){header{min-height:36px}}
@@ -1783,7 +1788,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
   <label id="skyRegister" hidden>Pitch window <input id="skyRegisterRange" type="range" min="0" max="115" step="1" aria-label="Lowest visible MIDI note"><output id="skyRegisterName"></output></label>
   <div id="toast" role="status"></div>
   <section id="skySongMap" aria-label="Studio song map" hidden>
-    <div class="mapHeading"><strong>Song map</strong><span id="mapPart"></span><button id="splitMapSlot" type="button" hidden>Make independent</button><button id="hideMap" type="button" aria-label="Hide song map">×</button></div>
+    <div class="mapHeading"><strong>Song map</strong><span id="mapPart"></span><button id="skyLoopSection" type="button" aria-label="Loop section" aria-pressed="false" title="Loop selected section">↻ Loop</button><button id="splitMapSlot" type="button" hidden>Make independent</button><button id="hideMap" type="button" aria-label="Hide song map">×</button></div>
     <div id="mapSlots" role="group" aria-label="Song sections"></div>
   </section>
   <div id="surpriseReady" hidden><span>3 sections <b>·</b> drums</span><button type="button" id="continueSurprise" aria-label="Continue surprise arrangement in Studio">Continue in Studio <span aria-hidden="true">→</span></button></div>
@@ -1814,7 +1819,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
 </main>
 <main id="studioPanel" aria-labelledby="studioTitle" hidden>
   <div id="mobileTransport" role="group" aria-label="Performance transport" hidden>
-      <span id="mobilePart"></span><button id="mobileRecord">Record keys</button><button id="mobilePlay">Play</button>
+      <span id="mobilePart"></span><button id="mobileLoopSection" aria-label="Loop section" aria-pressed="false">↻ Loop</button><button id="mobileRecord">Record keys</button><button id="mobilePlay">Play</button>
     </div>
     <div class="studioShell">
     <div class="studioContent">
@@ -1830,6 +1835,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <button id="studioUndo" type="button" aria-label="Undo last Studio change" title="Undo" data-icon="undo" disabled></button>
           <button id="studioRedo" type="button" aria-label="Redo last Studio change" title="Redo" data-icon="redo" disabled></button>
           <button id="studioRecord" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Record</span></button>
+          <button id="studioLoopSection" type="button" aria-pressed="false" title="Loop selected section">Loop section</button>
           <button id="studioPlay" type="button">Play song</button>
         </div>
       </div>
@@ -2725,10 +2731,11 @@ function frame(ms){
  const noteLine=answering?'#94dfff':'#fff2c7';
  const bases=[skyPitchBase(0),skyPitchBase(1),skyPitchBase(2)];
  const ordered=notes.filter(n=>n.p>=bases[n.line??0]&&n.p<=bases[n.line??0]+12).sort((a,b)=>a.s-b.s||a.p-b.p);
- const active=playing?position():skyMapCue!==null&&!$('skySongMap').hidden?skyMapCue:-1;
- onSkyMapPosition?.(playing?active:skyMapCue??(held>0?held:-1));
+ const shared=arrangementPlayback?.time();
+ const active=shared?shared.position:playing?position():skyMapCue!==null&&!$('skySongMap').hidden?skyMapCue:-1;
+ onSkyMapPosition?.(shared||playing?active:skyMapCue??(held>0?held:-1));
  markBeat(active>=0 && !isListening()?Math.floor((active+skyBeatOffset)/skyBeatSize):-1);
- if(active>=0&&(ordered.length||skyMapCue!==null)){
+ if(active>=0&&(shared||ordered.length||skyMapCue!==null)){
   const x=margin+(W-2*margin)*(active+.5)/32;
   ctx.globalAlpha=1;ctx.fillStyle=playheadInk;ctx.fillRect(x,topEdge,1.15,Math.max(0,bottomEdge-topEdge));
   glow(x,H*horizon,34,.6);gleam(x,H*horizon,8,1);
@@ -4155,7 +4162,7 @@ function updateScoreCount(){
  const count=notes.length+(notes.length===1?' note':' notes');
  if($('scoreCount').textContent!==count)$('scoreCount').textContent=count;
 }
-let onSkyMapRefresh=null,onSkyMapPosition=null,skyMapCue=null,isStudioSky=()=>false;
+let onSkyMapRefresh=null,onSkyMapPosition=null,skyMapCue=null,arrangementPlayback=null,isStudioSky=()=>false;
 let savedLine=activeLine;
 function refresh(){
  refreshExchange();updateScoreCount();
@@ -4177,11 +4184,12 @@ function refresh(){
  if($('intro').querySelector('h1').innerHTML!==headline)$('intro').querySelector('h1').innerHTML=headline;
  $('intro').classList.toggle('gone',!!notes.length);$('intro').setAttribute('aria-hidden',String(!!notes.length));
  $('caption').textContent=pairFinished?'Play both again':pair&&cardReady?'Original + reply · Press play':cardReady?(wish||'A melody for you')+' · Press play':wish;
- setButtonIcon($('play'),playing?'pause':'play');
+ const sounding=playing||arrangementPlayback?.active();
+ setButtonIcon($('play'),sounding?'pause':'play');
  if($('entryPlay')?.dataset.loaded)paintEntryPlay();
  const emptyReply=!!replyingTo&&!notes.length;
  $('play').disabled=$('save').disabled=emptyReply;
- $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':playing?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):notes.length||isStudioSky()?'Play':'Play a sample');
+ $('play').setAttribute('aria-label',emptyReply?'Draw a note to play your reply':sounding?'Pause':pair?(pairFinished?'Play both again':'Play both melodies'):isStudioSky()?'Play arrangement':notes.length?'Play':'Play a sample');
  $('undo').disabled=isListening()||!undoStack.length;$('clear').disabled=isListening()||!notes.length;
  if(document.activeElement===sky)describeCell();
  else if($('cellStatus').textContent)$('cellStatus').textContent='';
@@ -4189,6 +4197,8 @@ function refresh(){
  Array.from($('worldDots').children).forEach((dot,i)=>dot.classList.toggle('on',i===world));
  $('bpm').textContent=bpm;onSkyMapRefresh?.();
 }
+const refreshSky=refresh;
+const skyEditing=()=>Boolean(gesture);
 function saveSkyDraft(){
  draftDirty=false;savedLine=activeLine;
  if(isListening()||replyingTo||disposePalm||draftBlocked)return;
@@ -4209,7 +4219,7 @@ function remember(){
 function displayStudioSection(song,index,changedSection=false,editedNote){
  if(isListening()||replyingTo)return;
  if(JSON.stringify(score())!==JSON.stringify(song)){
-  pause();
+  if(playing)pause();
   if(changedSection)draftDirty=true;else remember();
   loadScore(song);held=0;
  }
@@ -4260,7 +4270,7 @@ function audio(){
  return engine;
 }
 const stepTime=()=>15/bpm;
-function position(){return playing?Math.max(0,(Math.max(glowStart,engine.c.currentTime)-origin)/stepTime())%32:held}
+function position(){return playing?Math.max(0,(Math.max(glowStart,engine.c.currentTime)-origin)/stepTime())%32:arrangementPlayback?.time()?.position??held}
 const beatMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Pulse only a decorative leaf. Inheriting beat variables from the header and
 // footer recalculated every descendant's glass gradients on every audio frame.
@@ -4433,7 +4443,7 @@ function revealWhenDue(now){
  if(!document.hidden && !beatMotion.matches)dedicationSkywriting(dedication.text);
 }
 function syncLights(frameTime){
- if(!playing)return 0;
+ if(!playing)return arrangementPlayback?.pulse(frameTime)??0;
  schedule();
  const now=engine.c.currentTime;
  revealWhenDue(now);
@@ -4459,6 +4469,7 @@ function syncLights(frameTime){
  return syncPlaybackPulse(now);
 }
 function begin(s=0){
+ if(isStudioSky()){arrangementPlayback.play(s);return}
  skyMapCue=null;
  if(!audio())return;
  backgroundLoop=null;
@@ -4481,6 +4492,7 @@ function begin(s=0){
  schedule();prepareLoop();refresh();
 }
 function pause(){
+ if(arrangementPlayback?.active())arrangementPlayback.pause();
  backgroundLoop=null;
  clearTimeout(loopJob?.timer);loopJob=null;
  if(playing){
@@ -4497,11 +4509,12 @@ function pause(){
 }
 function changeTempo(value){
  if(isListening())return;
- const s=position();bpm=value;if(playing)begin(s);refresh();
+ const s=position(),shared=arrangementPlayback?.active();bpm=value;if(shared)arrangementPlayback.play(s);else if(playing)begin(s);refresh();
 }
 function changeWorld(i){
  if(isListening())return;
  if((i+worlds.length)%worlds.length===world)return;
+ if(arrangementPlayback?.active())pause();
  setSkyBeatGrid();remember();const previous=world;
  world=(i+worlds.length)%worlds.length;
  if(playing){
@@ -4526,6 +4539,7 @@ function replace(list,title=''){
  refresh();
 }
 function toggle(){
+ if(isStudioSky()){arrangementPlayback.toggle();return}
  if(playing){pause();return}
  if(pairFinished){pairFinished=false;held=0;showPart(0)}
  if(!notes.length && replyingTo){announce('Draw a reply in the sky first.');return}
@@ -4620,7 +4634,7 @@ sky.onpointerdown=e=>{
  if(move&&!existing){sky.releasePointerCapture(e.pointerId);return}
  gesture={id:e.pointerId,last:n,x:e.clientX,y:e.clientY,tapToErase:onStar&&!move,erase,move};hover=null;
  if(move||erase&&!notes.length)return;
- if(!notes.length)begin(n.s+.04);
+ if(!notes.length&&!arrangementPlayback?.active())begin(n.s+.04);
  if(!existing||gesture.erase)put(n);
  refresh();
 };
@@ -4672,7 +4686,7 @@ function endStroke(){
  const id=gesture.id;
  gesture=null;hover=null;
  if(sky.hasPointerCapture(id))sky.releasePointerCapture(id);
- if(!notes.length){pause();held=0;wish='';setDedication();dust=[]}
+ if(!notes.length&&!isStudioSky()){pause();held=0;wish='';setDedication();dust=[]}
  refresh();
 }
 sky.onpointerup=sky.onpointercancel=sky.onlostpointercapture=finishStroke;
@@ -5173,8 +5187,9 @@ $('tempo').onclick=()=>{
  $('done').onclick=()=>panel.close();
 };
 $('sound').onclick=()=>{
- const eng=audio();if(!eng)return;
- muted=!muted;if(muted)paintGlass(0,0);eng.out.gain.setTargetAtTime(muted?0:.8,eng.c.currentTime,.02);
+ muted=!muted;if(muted)paintGlass(0,0);
+ if(engine)engine.out.gain.setTargetAtTime(muted?0:.8,engine.c.currentTime,.02);
+ arrangementPlayback?.syncMute();
  setButtonIcon($('sound'),muted?'mute':'sound');$('sound').setAttribute('aria-label',muted?'Unmute':'Mute');
 };
 async function toggleFullscreen(){
@@ -5378,16 +5393,17 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();
   const n={...cursor};
   if(!eraseCell(n) && key==='enter'){
-   if(!notes.length)begin(n.s+.04);
+   if(!notes.length&&!arrangementPlayback?.active())begin(n.s+.04);
    put(n);
   }
-  if(!notes.length){pause();held=0;wish='';setDedication()}
+  if(!notes.length&&!isStudioSky()){pause();held=0;wish='';setDedication()}
   refresh();return;
  }
  if(e.code==='Space'){e.preventDefault();toggle()}
  else if(/^[1-9]$/.test(key)){
-  const s=playing?Math.round(position())%32:0;
-  if(put({p:skyPitchBase()+ +key+1,s},playing)&&!playing)begin(s);
+  const active=playing||arrangementPlayback?.active();
+  const s=active?Math.round(position())%32:0;
+  if(put({p:skyPitchBase()+ +key+1,s},active)&&!active)begin(s);
   refresh();
  }
 });
@@ -6103,13 +6119,15 @@ const studioVocals=(()=>{
   }
   return cache.promise;
  }
- function play(engine,buffer,at,offset,fx,solo=false){
+ function play(engine,buffer,at,offset,fx,solo=false,end=Infinity){
   const c=engine.c,source=c.createBufferSource(),level=gain(c,solo?fx.level/100:1,solo?engine.bus:engine.vocalBus);
   source.buffer=buffer;source.connect(level);
   const shift=solo?0:fx.offset/1000-offset;
-  if(-shift>=buffer.duration){level.disconnect();return null}
+  const when=at+Math.max(0,shift);
+  if(when>=end||-shift>=buffer.duration){level.disconnect();return null}
   source.onended=()=>level.disconnect();
-  source.start(at+Math.max(0,shift),Math.max(0,-shift));
+  source.start(when,Math.max(0,-shift));
+  if(Number.isFinite(end))source.stop(end);
   return {source,level,at};
  }
  function isPlaced(song){return song.vocalSection===undefined||song.order.includes(song.vocalSection)}
@@ -6766,6 +6784,7 @@ const studioSong = (() => {
   if(song.swing!==undefined && !integerIn(song.swing,50,75))return null;
   if(song.recordVelocity!==undefined && !integerIn(song.recordVelocity,1,127))return null;
   if(song.meter!==undefined&&!Object.hasOwn(meters,song.meter)||song.triplets!==undefined&&typeof song.triplets!=='boolean')return null;
+  if(song.loopSection!==undefined&&typeof song.loopSection!=='boolean')return null;
   if(song.snap!==undefined && typeof song.snap!=='boolean')return null;
   if((song.vocal!==undefined||song.vocalFX!==undefined)&&!studioVocals.validate(song))return null;
   if(song.voices!==undefined&&(!Array.isArray(song.voices)||song.voices.length!==3||!song.voices.every(v=>integerIn(v,0,voices.length-1))))return null;
@@ -7298,13 +7317,13 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  const linkedProjects=new WeakSet(),sectionHistories=new Map();
  let linkedWorld,skyBaseline=null,mapSlot=-1,mapSection=0;
  function linked(){return linkedProjects.has(project) && linkedWorld===world && !isListening() && !replyingTo}
- isStudioSky=()=>linked()&&skyBaseline!==null;
+ isStudioSky=()=>stagedSeed===null&&linked()&&skyBaseline!==null;
  let editSlot=-1,cueStep=0,restoreMapTask,handoffRequested=false,entryProject,entryNotes,lastStudioView;
  function slotFor(section,preferred=editSlot){
   return project.order[preferred]===section?preferred:project.order.indexOf(section);
  }
  function selectSlot(slot,step=0){
-  editSlot=slot;selectedSection=project.order[slot];cueStep=step;handoffRequested=true;
+  editSlot=slot;selectedSection=project.order[slot]??selectedSection;cueStep=step;handoffRequested=true;
  }
  // The link validator and Studio can construct identical notes in different key orders.
  const scoreFields=['name','color','tuning','root','scale','octave','spelling','wide','s','p','line','velocity','duration','offset'];
@@ -7331,6 +7350,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const item=source.lines?.[i];
    return item?{name:item.name,color:item.color}:null;
   });
+  planColumns();
   skyBaseline=skySignature(source);project.skySection=mapSection;project.skySignature=skyBaseline;save();
  }
  function readStudioSection(section){
@@ -7397,6 +7417,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    {duration:330,easing:'cubic-bezier(.2,.75,.25,1)'});
  }
  function drawMap(slot,section,detail=''){
+  syncLoopControls();
   mapSlot=slot;mapWorld=world;mapAudible=detail==='Sky copy'||!detail||detail==='Preview'&&skyScore&&matchesArrangement(section,true);
   const slots=$('mapSlots'),editable=linked() && skyBaseline!==null;
   if(mapAudible||editable)setSkyBeatGrid(meter().bar,meter().beat,Math.max(0,slot));else setSkyBeatGrid();
@@ -7421,7 +7442,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    const scene=scenes[part],first=project.order.indexOf(part),repeat=first<i;
    const b=button('',event=>{
     if(isListening()||replyingTo)return;
-    const wasPlaying=playing,previous=mapSlot;
+    const wasPlaying=playing||arrangementPlayback.active(),previous=mapSlot;
+    if(wasPlaying)pause();
     // The thumbnail is a timeline. Its label and keyboard activation cue the start.
     const rect=svg.getBoundingClientRect();
     const step=event.detail && event.clientY>=rect.top && event.clientY<=rect.bottom && rect.width?
@@ -7431,7 +7453,6 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     selectSlot(i,step);
     if(!readStudioSection(part)){announce('These pitches extend beyond the Sky grid. The Studio notes are safe.');return}
     if(previous!==i)animateSection(i>=previous?1:-1);
-    if(playing)pause();
     held=cursor.s=step;skyMapCue=step;selectedSection=part;
     if(wasPlaying)begin(step);else refresh();
     drawMap(i,part);slots.children[i].focus({preventScroll:true});
@@ -7458,18 +7479,24 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  }
  window.addEventListener('pagehide',()=>{if(project&&mode.hidden&&linked()&&skyBaseline)writeSkySection(score())});
  onSkyMapRefresh=()=>{
-  if(mapFrame||!project||!linked()||!$('skySongMap').offsetHeight||!mode.hidden)return;
+  if(mapFrame||!project||!linked()||!mode.hidden)return;
   mapFrame=requestAnimationFrame(()=>{
-   mapFrame=0;if(project && mode.hidden && linked() && skyBaseline!==null && $('skySongMap').offsetHeight && (activeLine+'|'+skySignature(score()))!==lastMapEdit)
+   mapFrame=0;
+   if(mode.hidden&&linked()&&skyBaseline!==null&&!skyEditing()&&(activeLine+'|'+skySignature(score()))!==lastMapEdit){
+    if(transport)writeSkySection(score());
     drawMap(mapSlot,mapSection);
+   }
   });
  };
  $('splitMapSlot').onclick=()=>{
   if(!linked()||mapSlot<0||project.scenes.length>=sections.length||project.order.filter(s=>s===mapSection).length<2)return;
+  const resume=arrangementPlayback.active();
+  if(resume)pauseAtPlayhead();
   selectedLayer=(world+activeLine)%3;writeSkySection(score());remember();
   selectedSection=project.scenes.length;editSlot=mapSlot;
   project.scenes.push(structuredClone(project.scenes[mapSection]));project.order[mapSlot]=selectedSection;save();
   readStudioSection(selectedSection);drawMap(mapSlot,selectedSection);resize();
+  if(resume)playFromCue();
   $('mapSlots').children[mapSlot].focus();announce('Independent section. Edits here affect only this slot.');
  };
  function showMap(on){
@@ -7573,9 +7600,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     'Draft unsaved. Download a project file to keep these edits.',true);
   }
  }
+ function planColumns(){
+  columns=studioSong.plan(project);
+  const loop=transport?.loop;
+  if(loop?.slot===-1)loop.detached=studioSong.plan({...project,order:[loop.section]});
+ }
  function update(saveChanges=true) {
   awaitingImport = false;
-  columns = studioSong.plan(project);
+  planColumns();
   if (saveChanges) save();
   refresh();
  }
@@ -7597,6 +7629,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function currentTime() {
   if (!transport) return null;
   const raw = Math.max(transport.offset,(audio.c.currentTime-transport.start)/transport.step);
+  if(transport.loop){
+   const {slot,section}=transport.loop;
+   return {slot,section,position:raw%steps,ended:false};
+  }
   const position = Math.min(columns.length-.0001,raw);
   const slot = Math.floor(position/steps);
   return {slot,section:project.order[slot],position:position%steps,ended:raw>=columns.length};
@@ -7721,7 +7757,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    selectedSection=mapSection;selectedLayer=skySource.world;editSlot=slotFor(mapSection,mapSlot);
    keyboard.midi=studioSong.pitches(project,selectedSection,selectedLayer)[5];
   }
-  columns = studioSong.plan(project);
+  planColumns();
   if(restoreMapOnly){
    if(linked()){
     held=cueStep;skyMapCue=cueStep;drawMap(editSlot,selectedSection);showMap(!project.skyMapHidden);
@@ -7735,7 +7771,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const slot = playing && !muted && !pair && (linked()||skyScore.notes.length) ?
    (linked()?preferred:project.order.findIndex(section => matchesArrangement(section))) : -1;
   const offset = slot*steps+position();
-  pause();
+  const running=currentTime();
+  if(running)selectSlot(running.slot,running.position);
+  if(playing)pause();
   if (panel.open) panel.close();
   if (!$('tintMenu').hidden) $('openTint').click();
   showMode(true);
@@ -7757,13 +7795,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   lastStudioView={project,layer:selectedLayer,section:returnSection,top:mode.scrollTop};
   if(focus&&!linked()&&!isListening()&&!replyingTo){
    const edited=entryProject===project&&entryNotes!==null&&entryNotes!==JSON.stringify(project.scenes.map(scene=>scene.tracks));
-   if(handoffRequested||edited||time)linkForEditing(returnSection);
+   if(handoffRequested||edited||time||starting)linkForEditing(returnSection);
   }
   const resume = focus && time && !time.ended && !pair && !muted && (linked() || skyScore.notes.length && matchesArrangement(time.section));
   awaitingImport = false;
+  const shared=focus&&linked()&&Boolean(transport||starting);
   const tail = resume || (copying && time && !time.ended && !muted);
-  stop(tail);
-  if (audio) {
+  if(shared){recording=false;releasePerformance()}else stop(tail);
+  if (!shared && audio) {
    const previous = audio;
    audio = null;showReduction(0);
    const close = () => previous.c.close().catch(() => {});
@@ -7784,7 +7823,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    drawMap(slot,returnSection,detail);showMap(true);
   }else showMap(false);
   armToolbar();resize();
-  if (resume) begin(time.position);
+  if (resume&&!shared) begin(time.position);
  }
 
  async function getAudio() {
@@ -7815,7 +7854,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    if (current.c.state !== 'running' && audio === current) throw new Error('Studio audio suspended');
   }
   await current.limiterReady;
-  if (mode.hidden || audio !== current) return null;
+  if ((mode.hidden&&!isStudioSky()) || audio !== current) return null;
   return current;
  }
  function syncMixer() {
@@ -7823,10 +7862,23 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   const now = audio.c.currentTime;
   project.muted.forEach((muted,i) => audio.lanes[i].gain.setTargetAtTime(muted ? 0 : (project.levels?.[i]??100)/100,now,.012));
   studioSong.setTone(audio,project);
+  if(muted)syncMute();
   if(monitor){
    try{monitor.update(project)}catch{disableMonitor('Live effects unavailable. Recording still works.')}
   }
   audio.echo.delayTime.setTargetAtTime(30/project.bpm,now,.012);
+ }
+ function syncMute(){
+  if(audio)audio.out.gain.setTargetAtTime(muted?0:.8*studioMix.amp(project.mix?.master??0),audio.c.currentTime,.015);
+ }
+ function followSky(time){
+  if(!mode.hidden||!isStudioSky()||!time||skyEditing())return;
+  if(time.slot!==mapSlot||time.section!==mapSection){
+   selectedLayer=(world+activeLine)%tracks.length;writeSkySection(score());
+   selectSlot(time.slot,time.position);selectedSection=time.section;
+   readStudioSection(time.section);drawMap(time.slot,time.section);
+  }
+  skyMapCue=time.position;
  }
  function scheduleVoice(event,at,offset=0) {
   const {voices} = transport;
@@ -7846,7 +7898,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   osc.frequency.value=accent?1440:960;level.gain.setValueAtTime(.09,time);
   level.gain.exponentialRampToValueAtTime(.0001,time+.045);
   osc.connect(level);level.connect(audio.out);osc.onended=()=>{osc.disconnect();level.disconnect()};
-  osc.start(time);osc.stop(time+.05);transport.clicks.push(osc);
+  const clicks=transport.clicks;clicks.add(osc);osc.addEventListener('ended',()=>clicks.delete(osc),{once:true});
+  osc.start(time);osc.stop(time+.05);
+ }
+ function scheduleVocal(at,position,end){
+  const {vocalBuffer,voices}=transport;
+  if(!vocalBuffer)return;
+  const note=studioVocals.play(audio,vocalBuffer,at,position*transport.step-studioVocals.startTime(project),studioVocals.settings(project),false,end);
+  if(note){transport.vocal=note;voices.add(note);note.source.addEventListener('ended',()=>voices.delete(note),{once:true})}
  }
  function schedule() {
   if (!transport) return;
@@ -7855,28 +7914,39 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    $('takeTime').textContent=Math.max(0,now-start).toFixed(1)+' s · Bar '+Math.min(barCount(),1+Math.floor(Math.max(0,now-start)/(step*meter().bar)))+' / '+barCount();
    if(now>=start+columns.length*step){stop();return}
   }
-  if (now >= start+transport.length+studioSong.tail) {
-   stop();
+  const loop=transport.loop,limit=loop?Infinity:columns.length;
+  if (!loop && now >= start+transport.length+studioSong.tail) {
+   if(mode.hidden)followSky({slot:0,section:project.order[0],position:0});
+   selectSlot(0);held=0;skyMapCue=0;stop();
    return;
   }
-  while(transport.nextClick<columns.length && start+transport.nextClick*step<now+.12){
-   const index=transport.nextClick;transport.nextClick+=meter().beat;
-   const time=start+index*step;
-   if(time>=now-.01&&(index<0||$('recordClick').checked))clickBeat(Math.max(time,now),index%meter().bar===0);
+  const columnAt=index=>loop?loop.base+index%steps:index;
+  while(transport.nextClick<limit && start+transport.nextClick*step<now+.12){
+   const index=transport.nextClick++,column=index<0?index:columnAt(index),time=start+index*step;
+   if(column%meter().beat===0 && time>=now-.01 && (index<0||$('recordClick').checked))clickBeat(Math.max(time,now),column%meter().bar===0);
   }
-  while (transport.next < columns.length && start+transport.next*step < now+.22) {
-   const index = transport.next++;
-   // If rendering ever stalls beyond the lookahead, keep the playhead aligned
-   // to the song timeline and avoid firing all overdue notes at once.
-   for (const event of columns[index]){
-    const onset=studioSong.onset(project,index,event),time=start+onset*step;
+  while (transport.next<limit && start+transport.next*step<now+.22) {
+   const index=transport.next++,column=columnAt(index);
+   if(loop && index%steps===0 && index>transport.offset)scheduleVocal(start+index*step,loop.base,start+(index+steps)*step);
+   for(const event of (loop?.detached??columns)[column]){
+    const onset=index+studioSong.onset(project,column,event)-column,time=start+onset*step;
     if(onset>=transport.offset&&time>=now-.03)scheduleVoice(event,Math.max(time,now));
    }
+  }
+  if(mode.hidden){
+   transport.attacks=transport.attacks.filter(attack=>attack.until>now);
+   followSky(currentTime());
   }
  }
  async function start(armed=false,offset=0,taking=false) {
   if (starting || transport) return;
   stopSolo();
+  const loop=project.loopSection&&!armed&&!taking?{section:selectedSection,slot:slotFor(selectedSection)}:null;
+  if(loop){
+   loop.base=Math.max(0,loop.slot)*steps;
+   if(loop.slot<0)loop.detached=studioSong.plan({...project,order:[loop.section]});
+   offset=loop.base+offset%steps;
+  }
   const attempt = {taking};
   starting = attempt;
   $('studioAudioError').textContent = '';
@@ -7886,21 +7956,20 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    if (starting !== attempt || !engine) return;
    const recorder=taking?await studioCapture.prepare(micSource):null;
    if(starting!==attempt||taking&&!micSource){recorder?.finish();return}
-   const vocal=!taking&&project.vocal&&studioVocals.isPlaced(project)?await studioVocals.stem(project):null;
+   const vocal=!taking&&loop?.slot!==-1&&project.vocal&&studioVocals.isPlaced(project)?await studioVocals.stem(project):null;
    if(starting!==attempt)return;
    const step = 15/project.bpm;
    syncMixer();
    const countSteps=(taking||armed)&&!offset&&$('recordCount').checked?meter().bar:0;
    const at = engine.c.currentTime+(taking ? .1 : .025)+countSteps*step;
    const length=Math.max(columns.length*step,vocal?studioVocals.duration(project.vocal)+studioVocals.startTime(project)+.25:0);
-   transport = {start:at-offset*step,step,countSteps,offset,next:Math.floor(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:[],voices:new Set(),length,attacks:[]};
+   transport = {loop,vocalBuffer:vocal,start:at-offset*step,step,countSteps,offset,next:Math.floor(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:new Set(),voices:new Set(),length,attacks:[]};
    if(recorder){
     capture=recorder;capture.begin(at,columns.length*step);
     showMicStatus();
     $('takeStatus').textContent='Recording with the backing track. Stop here or at the end of bar '+barCount()+'.';
    }else if(vocal){
-    const note=studioVocals.play(engine,vocal,at,offset*step-studioVocals.startTime(project),studioVocals.settings(project));
-    if(note){transport.vocal=note;transport.voices.add(note)}
+    scheduleVocal(at,offset,loop?at+(steps-offset%steps)*step:Infinity);
    }
    // Rejoin sounding layers at their sample offsets. Future attacks in the
    // fractional entry column stay with the normal swing-aware scheduler.
@@ -7909,8 +7978,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
     return Math.max(...(patch.partials??timbres[track]).map(part=>part[3]))+.02;
    });
    const longest=Math.max(...tails);
-   for(let i=Math.floor(offset);i>=0 && (offset-i-1)*step<longest;i--){
-    for(const event of columns[i]){
+   for(let i=Math.floor(offset);i>=(loop?.base??0) && (offset-i-1)*step<longest;i--){
+    for(const event of (loop?.detached??columns)[i]){
      const elapsed=offset-studioSong.onset(project,i,event);
      if(elapsed<=0||event.track===3||elapsed*step>=tails[event.track]||elapsed>=(event.duration??Infinity))continue;
      scheduleVoice(event,at,elapsed*step);
@@ -7921,7 +7990,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    timer = setInterval(schedule,25);
    schedule();
   } catch {
-   if (starting !== attempt || mode.hidden) return;
+   if (starting !== attempt) return;
+   if(mode.hidden)announce('Audio could not start. Press Play to try again.');
    stop();
    if(taking)$('takeStatus').textContent='Could not start recording. Reconnect your microphone and try again.';
    $('studioAudioError').textContent = 'Audio could not start. Press Play song to try again.';
@@ -7945,10 +8015,10 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    }
   }
   clearPlaybackKeys();
-  transport = null;karaoke=false;
+  transport = null;karaoke=false;paintGlass(0,0);
   recording = false;
   recordSnapshot = false;
-  if (project && !mode.hidden) refresh();
+  if(project)refresh();
  }
  async function audition(event) {
   try {
@@ -8107,7 +8177,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function recordPosition(){
   const time=currentTime();
   if(!recording || !time || time.ended || transport.countSteps&&audio.c.currentTime<transport.start)return null;
-  const raw=time.slot*steps+time.position, floor=Math.floor(raw);
+  const raw=Math.max(0,time.slot)*steps+time.position, floor=Math.floor(raw);
   let index=floor;
   if(project.triplets && project.snap!==false){
    const unit=4/3,quantized=Math.min(Math.floor((columns.length-.00001)/unit),Math.round(raw/unit))*unit;
@@ -8174,7 +8244,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   remember();
   stroke={id,section,drum,step,on:!project.scenes[section].drums[drum].includes(step)};
   paintHit(drum,step);
-  if(transport)columns=studioSong.plan(project);
+  if(transport)planColumns();
  }
  function moveStroke(e){
   if(!stroke || stroke.id!==e.pointerId)return;
@@ -8190,7 +8260,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   stroke.drum=drum;
   stroke.step=step;
-  if(count && transport)columns=studioSong.plan(project);
+  if(count && transport)planColumns();
  }
  function finishStroke(e){
   if(!stroke || (e && e.pointerId!==stroke.id))return;
@@ -8404,7 +8474,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function paintSky(time) {
   const {width,height} = drawing(canvas,ctx), area = drawingArea(width,height);
   ctx.fillStyle = '#d4eaff27';
-  const slot=time?.slot??Math.max(0,slotFor(selectedSection));
+  const slot=Math.max(0,time?.slot??slotFor(selectedSection));
   for(let i=0;i<=steps;i++)if((slot*steps+i)%meter().beat===0){
    ctx.fillRect(area.x+i*area.w/steps,area.y,(slot*steps+i)%meter().bar===0?2:1,area.h);
   }
@@ -8537,14 +8607,15 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   if (section !== shownSection) showSection(section);
   mode.dataset.spinning=Boolean(time && !time.ended);
   if(time && !time.ended && motionAllowed()){
-   for(const spin of platters)spin(time.slot*steps+time.position);
+   for(const spin of platters)spin(Math.max(0,time.slot)*steps+time.position);
   }
   paintBooth(time);displayKeys();
-  let pulse=time&&!time.ended?Math.floor(time.slot*steps+time.position):-1;
-  if(pulse>=0&&studioSong.swingStep(project,pulse)>time.slot*steps+time.position)pulse--;
+  const songStep=time?Math.max(0,time.slot)*steps+time.position:0;
+  let pulse=time&&!time.ended?Math.floor(songStep):-1;
+  if(pulse>=0&&studioSong.swingStep(project,pulse)>songStep)pulse--;
   const label = $('studioSection'), position = $('studioPosition');
   const bars = time ? time.ended ? 'Letting the last notes ring' :
-   'Bar '+barAt(time.slot*steps+time.position)+' of '+barCount()+' · Beat '+beatAt(time.slot*steps+time.position) : barCount()+' bars · '+(project.meter??'4/4');
+   'Bar '+barAt(songStep)+' of '+(time.slot<0?Math.ceil(steps/meter().bar):barCount())+' · Beat '+beatAt(songStep) : barCount()+' bars · '+(project.meter??'4/4');
   const occurrence=time?.slot??slotFor(section);
   const sectionLabel=(occurrence>=0?'Slot '+(occurrence+1)+' · ':'')+sections[section];
   if(label.textContent!==sectionLabel)label.textContent=sectionLabel;
@@ -8554,6 +8625,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   markPosition($('studioOrder'),time?(time.ended?-1:time.slot):editSlot,time?.position??cueStep);
   clips.forEach(({box},i) => {
    const active = String(time?i===time.slot&&!time.ended:i===slotFor(section));
+   if(box.dataset.current!==active)box.querySelector('.slotCue').setAttribute('aria-pressed',active);
    if (box.dataset.current !== active) box.dataset.current = active;
   });
   $('studioClear').disabled = !project.scenes[section].tracks[selectedLayer].length;
@@ -8567,8 +8639,16 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  function layerName(i){
   return project.layerStyles?.[i]?.name ?? (project.voices ? tracks[i].role : tracks[i].name);
  }
+ function syncLoopControls(){
+  for(const id of ['studioLoopSection','mobileLoopSection','skyLoopSection']){
+   $(id).setAttribute('aria-pressed',String(project?.loopSection===true));
+   $(id).disabled=Boolean(capture||recording||starting);
+  }
+  $('skyLoopSection').hidden=!isStudioSky();
+ }
  function refresh() {
-  if (mode.hidden) return;
+  syncLoopControls();
+  if (mode.hidden){refreshSky();return}
   refreshRack();
   $('recordSnap').checked=project.snap!==false;
   $('songMeter').value=project.meter??'4/4';$('recordTriplet').checked=project.triplets===true;
@@ -8881,7 +8961,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   while(sectionButtons.length<project.scenes.length){
    const i=sectionButtons.length;
    const control=button(sections[i],()=>{
-    endGesture();stop();handoffRequested=true;if(selectedSection!==i)cueStep=0;selectedSection=i;editSlot=slotFor(i);refresh();
+    const resume=Boolean(transport&&!recording);endGesture();stop();handoffRequested=true;cueStep=0;selectedSection=i;editSlot=slotFor(i);
+    if(resume)playFromCue();else refresh();
    });
    control.setAttribute('aria-pressed',i===visibleSection());
    $('studioSections').append(control);sectionButtons.push(control);
@@ -8905,7 +8986,8 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    remove.title='Remove slot '+(slot+1);remove.setAttribute('aria-label',remove.title);
    surface.setAttribute('aria-hidden','true');
    const strip=button('',()=>{
-    endGesture();stop();selectSlot(slot);refresh();
+    const resume=Boolean(transport&&!recording);endGesture();stop();selectSlot(slot);
+    if(resume)playFromCue();else refresh();
    },'mapTimeline slotCue');
    strip.append(element('span','slotNumber',String(slot+1)),surface,playhead());
    box.append(select,remove,strip);$('studioOrder').append(box);
@@ -9203,12 +9285,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  }
  const lyricDefaults=[['Moon on the water','Light on the shore','Leave a little silence','Let the tide return','Sing across the water','Bring me home'],['Petals on the water','Drift into the blue','Hear the lanterns singing','I will sing with you','Let the evening linger','Float into the dawn'],['Underneath the branches','Follow where they sway','Listen to the hillside','Echo far away','Through the quiet forest','Home before the day']];
  function paintBooth(time){
-  const on=karaoke&&time&&!time.ended,bar=on?Math.floor((time.slot*steps+time.position)/meter().bar):0;
+  const on=karaoke&&time&&!time.ended,bar=on?Math.floor((Math.max(0,time.slot)*steps+time.position)/meter().bar):0;
   if($('lyricStage').hidden===!!on)$('lyricStage').hidden=!on;
   if($('singAlong').getAttribute('aria-pressed')!==String(!!on)){$('singAlong').setAttribute('aria-pressed',String(!!on));$('singAlong').textContent=on?'Stop karaoke':'Start karaoke'}
   if(!on)return;
   const verses=project.lyrics?.trim()?project.lyrics.split('\n'):lyricDefaults[project.world];
-  const beat=beatAt(time.slot*steps+time.position)-1;
+  const beat=beatAt(Math.max(0,time.slot)*steps+time.position)-1;
   const write=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
   write('lyricBar','BAR '+(bar+1)+' / '+barCount()+'   ·   BEAT '+(beat+1));write('lyricLine',verses[bar]||'Instrumental');write('lyricNext',verses[bar+1]||'');
  }
@@ -9577,18 +9659,62 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  };
  $('studioMidi').onclick = event => exportSong('mid',event.currentTarget);
  $('studioWav').onclick = event => exportSong('wav',event.currentTarget);
- playButton.onclick = () => {
-  if(transport){
-   const time=currentTime();stop();
-   if(time.ended)selectSlot(0);else selectSlot(time.slot,time.position);
-   refresh();
-  }else{
-   const offset=editSlot>=0&&project.order[editSlot]===selectedSection?editSlot*steps+cueStep:0;
-   start(false,offset);
+ function playFromCue(){
+  if(mode.hidden){writeSkySection(score());selectedLayer=(world+activeLine)%tracks.length}
+  const slot=slotFor(selectedSection);
+  const offset=slot>=0?slot*steps+cueStep:project.loopSection?cueStep:0;
+  start(false,offset);
+ }
+ function pauseAtPlayhead(){
+  const time=currentTime();
+  if(time){
+   followSky(time.ended?{slot:0,section:project.order[0],position:0}:time);
+   selectSlot(time.ended?0:time.slot,time.ended?0:time.position);
+   held=skyMapCue=cueStep;
+   if(mode.hidden&&isStudioSky()){
+    writeSkySection(score());project.skySlot=editSlot;project.skyStep=cueStep;save();
+   }
   }
+  stop();
+ }
+ function toggleTransport(){
+  if(transport||starting)pauseAtPlayhead();else playFromCue();
+ }
+ playButton.onclick=toggleTransport;
+ arrangementPlayback={
+  active:()=>mode.hidden&&Boolean(transport||starting),
+  time:()=>mode.hidden?currentTime():null,
+  play(step){if(transport||starting)stop();cueStep=step;playFromCue()},
+  pulse(frameTime){
+   if(!mode.hidden||!transport||muted||document.hidden)return 0;
+   const now=audio.c.currentTime;
+   for(const hit of transport.attacks){
+    if(hit.lit||hit.at>now||hit.until<=now||!audible(hit.event.track))continue;
+    hit.lit=true;
+    transport.lastStrike=hit.at;
+    const {track,midi}=hit.event;
+    if(track===3)continue;
+    const line=(track-world+tracks.length)%tracks.length;
+    const note=notes.find(n=>(n.line??0)===line&&n.s===hit.step%steps&&notePitch(track,n.p,lineTuning(world,tuning,line,secondOctave,lines))===midi);
+    if(note)trigger(note,frameTime);
+   }
+   if(beatMotion.matches)return 0;
+   const [beat,accent]=glassLevels(now,transport.start,project.bpm,transport.start,transport.lastStrike??-Infinity,1);
+   if(instrument.classList.contains('liquid'))paintGlass(beat,accent);
+   return .76*beat+.24*accent;
+  },
+  pause:pauseAtPlayhead,toggle:toggleTransport,syncMute
  };
+ function toggleSectionLoop(){
+  const resume=Boolean(transport);
+  if(resume)pauseAtPlayhead();
+  project.loopSection=!project.loopSection;save();
+  if(resume)playFromCue();else refresh();
+ }
+ $('skyLoopSection').onclick=$('mobileLoopSection').onclick=$('studioLoopSection').onclick=toggleSectionLoop;
  recordButton.onclick = () => {
   if (!transport || currentTime().ended) { stop(); start(true); }
+  else if(transport.loop){const time=currentTime();pauseAtPlayhead();start(true,Math.max(0,time.slot)*steps+time.position)}
   else { recording = !recording; recordSnapshot = false; refresh(); }
  };
  const toneSwitches=[['studioBass','bass'],['studioTreble','treble'],['studioLofi','lofi']];
@@ -9622,7 +9748,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   });
   function platterPosition(){
    const time=currentTime();
-   return time ? time.slot*steps+time.position : cue();
+   return time ? Math.max(0,time.slot)*steps+time.position : cue();
   }
   async function seek(step){
    const singing=karaoke;
