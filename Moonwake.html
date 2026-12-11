@@ -857,6 +857,24 @@ header:has(#tintMenu:not([hidden])){z-index:3}
 
 #instrument.expanded #skyRegister{display:none}
 
+/* Keep listening, editing and sharing in a predictable order on short screens. */
+dialog:has(.entryCard){width:min(440px,94vw);padding:clamp(20px,4vw,30px);overscroll-behavior:contain}
+.entryCard #entryArt{min-height:clamp(112px,18dvh,164px);padding:26px 16px 14px}
+.entryEdits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;margin:14px 0 10px}
+.entryEdits p{grid-column:1/-1;color:var(--paper);font-size:14px;font-weight:600;margin:0}
+.entryEdits .pill{min-height:44px;padding:5px 8px;justify-content:center;border-radius:12px;background:#152c40}
+.entryEdits button:last-child{border-color:#e1c385;color:var(--gold)}
+.entryLinks{padding-top:0;margin-top:12px}
+.entryLinks summary{cursor:pointer;padding:12px 2px;color:var(--gold);font-size:15px}
+.entryLinks summary:focus-visible,.noteInspector summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.entryFoot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:4px}
+.entryFoot .pill,dialog:has(.entryCard) .entryFoot #backBoard{width:auto;min-height:40px;margin:0;padding:4px 6px;color:#d5e4ef;background:transparent;border:0;font-size:14px}
+.entryFoot button:hover{text-decoration:underline}
+#skyRegister:not([hidden]){max-width:calc(100% - 18px);gap:8px;min-height:34px;padding:2px 12px;font-size:13px}
+#skyRegister input{width:clamp(60px,14vw,160px);min-width:40px;height:30px;margin:0;cursor:ew-resize}
+#skyRegisterName{font-variant-numeric:tabular-nums}
+@media(max-width:360px){#skyRegister:not([hidden]){font-size:12px;padding-inline:8px;gap:5px}}
+
 #instrument header .studioActions,#studioPanel header :is(nav,#liquidGlass,#openTint){display:none}
 header{min-height:44px}
 @media(max-width:730px){header{min-height:36px}}
@@ -1557,12 +1575,29 @@ header:has(#developerCard:not([hidden])){z-index:30}
 #bounceLevels:not(:empty){grid-column:1/-1;color:var(--studio-text);font:12px system-ui}
 #bounceLevels:empty{display:none}
 
-.noteInspector summary{cursor:pointer;color:var(--studio-gold);font:inherit}
-.noteFields{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-top:12px}
-.noteFields label{display:grid;gap:4px;font-size:.8rem}
-.noteFields input{width:6.5em;max-width:100%}
-.noteFields select{max-width:100%}
-.noteFields output{flex-basis:100%}
+#copyOriginal:not([hidden]){display:inline-block;margin:3px 0 0;padding:5px 0;color:var(--studio-gold);font-size:13px;text-underline-offset:3px}
+.noteInspector summary{cursor:pointer;padding:8px 3px;line-height:1.5;color:var(--studio-gold);font-weight:600}
+#noteContext{display:inline-block;margin-inline-start:8px;color:var(--studio-text);font-size:13px;font-weight:400}
+.noteFields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:12px 14px;margin-top:7px;padding-top:14px;border-top:1px solid var(--studio-edge)}
+.noteFields label:not([hidden]){display:grid;gap:5px;min-width:0;font-size:14px;color:var(--studio-text)}
+.noteFields label>span,.noteActions{display:flex;align-items:center;gap:8px}
+#eventName{color:var(--studio-gold);font-variant-numeric:tabular-nums}
+#studioPanel .noteFields :is(select,input,button){width:100%;min-height:40px;font-size:14px;color:var(--paper)}
+.noteFields .noteActions{grid-column:1/-1;justify-content:flex-start}
+#studioPanel .noteActions button{width:auto;padding-inline:18px}
+#studioPanel #applyEvent{background:var(--studio-gold);color:#102033;border-color:var(--studio-gold);font-weight:600}
+.noteFields #eventHelp{grid-column:1/-1;color:var(--studio-gold);font-size:14px}
+#eventHelp:empty{display:none}
+.noteImport{grid-column:1/-1;padding-top:12px;border-top:1px solid var(--studio-edge)}
+#studioPanel #midiFile{background:transparent;border:0;padding:2px 0}
+#midiFile::file-selector-button{background:#1c3346;color:var(--paper);border:1px solid var(--studio-edge);border-radius:7px;padding:8px 12px;margin-right:8px}
+@media(max-width:680px){
+ .noteFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .noteFields label:first-child{grid-column:1/-1}
+ #studioPanel .noteFields :is(select,input,button){min-height:44px;font-size:16px}
+ #studioPanel .noteActions button{flex:1}
+ #studioPanel .studioBridge button{min-height:40px}
+}
 </style>
 </head>
 <body>
@@ -1730,6 +1765,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
         <div>
           <h1 id="studioTitle" tabindex="-1">Paper Moon</h1>
           <p id="studioPosition">6 bars · 4/4</p>
+          <a id="copyOriginal" hidden>Local copy · View original</a>
         </div>
         <div class="studioActions">
           <label class="studioTempo">BPM <input id="studioTempo" type="number" min="48" max="144" value="82" inputmode="numeric"></label>
@@ -1762,18 +1798,18 @@ header:has(#developerCard:not([hidden])){z-index:30}
         </aside>
       </div>
       <details class="studioModule noteInspector" id="noteInspector">
-        <summary>Note editor</summary>
+        <summary>Note editor <span id="noteContext"></span></summary>
         <div class="noteFields">
           <label>Event<select id="eventPick"><option value="">New note</option></select></label>
           <label>Step<input id="eventStep" type="number" min="1" max="32" value="1" required></label>
-          <label>MIDI pitch<input id="eventPitch" type="number" min="0" max="127" value="60" required></label>
+          <label><span>MIDI pitch <output id="eventName" for="eventPitch"></output></span><input id="eventPitch" type="number" min="0" max="127" value="60" required></label>
           <label>Velocity<input id="eventVelocity" type="number" min="1" max="127" value="88" required></label>
           <label>Length in steps<input id="eventLength" type="number" min="0.01" max="32" step="any" value="1" required></label>
           <label>Delay in steps<input id="eventOffset" type="number" min="0" max="0.99999999" step="any" value="0" required></label>
           <label>Voicing<select id="eventChord"><option value="0">Single note</option><option value="0,4,7">Major triad</option><option value="0,3,7">Minor triad</option><option value="4,7,12">Major · first inversion</option><option value="7,12,16">Major · second inversion</option><option value="3,7,12">Minor · first inversion</option><option value="7,12,15">Minor · second inversion</option><option value="0,4,7,10">Dominant seventh</option><option value="0,4,7,11">Major seventh</option><option value="0,3,7,10">Minor seventh</option><option value="0,3,6">Diminished triad</option><option value="0,4,8">Augmented triad</option></select></label>
-          <button id="applyEvent" type="button">Add note</button><button id="removeEvent" type="button" disabled>Delete note</button>
+          <div class="noteActions"><button id="applyEvent" type="button">Add note</button><button id="removeEvent" type="button" disabled>Delete note</button></div>
           <output id="eventHelp" aria-live="polite"></output>
-          <label>Import MIDI clip<input type="file" id="midiFile" accept=".mid,.midi,audio/midi"></label>
+          <label class="noteImport">Import MIDI clip<input type="file" id="midiFile" accept=".mid,.midi,audio/midi"></label>
           <label id="filePartLabel" hidden>File part<select id="filePart"></select></label>
           <label id="fileClipLabel" hidden>32-step clip<input id="fileClip" type="number" value="1" min="1" required></label>
           <button id="useMidiClip" type="button" hidden>Replace layer with clip</button>
@@ -3013,6 +3049,7 @@ function listenToEntry(entry){
  }
  pause();pair=null;partIndex=0;pairFinished=false;replyingTo=null;received={...entry.song,wish:''};
  entryCredit=entry.title+' · '+artistLabel(entry);
+ boardEntry=entry;
  loadScore(received);undoStack=[];redoStack=[];held=0;cardReady=true;
  refresh();paintScene();
 }
@@ -3142,7 +3179,7 @@ function showEntry(entry,tab='top',heading='Listen & vote'){
  openBox(heading,
   '<section class="entryCard"><div id="entryArt"><div class="entryCredit"><strong dir="auto"></strong><span dir="auto"></span></div></div>'+
   '<div id="entryMeta"></div><div class="entryActions"><button id="entryPlay" class="primary" data-icon="play">'+icon('play')+'<span>Play</span><b id="entryBeatRim" class="beatRim" aria-hidden="true"></b></button></div>'+
-  '<p id="voteStatus" class="fine" role="status"></p><div class="entryLinks">'+shareControls()+'</div></section>'+
+  '<p id="voteStatus" class="fine" role="status"></p><div class="entryEdits"></div><details class="entryLinks"><summary>Share entry</summary>'+shareControls()+'</details></section>'+
   '<button id="backBoard">'+(tab==='mine'?'My tunes':'View leaderboard')+'</button>');
  const art=$('entryArt'),play=$('entryPlay');
  art.style.backgroundImage='linear-gradient(transparent 12%,#01071a40 43%,#020916ed),url("'+w.file+'")';
@@ -3157,9 +3194,17 @@ function showEntry(entry,tab='top',heading='Listen & vote'){
  const vote=voteButton(entry,$('voteStatus'));
  actions.append(vote);
  const reply=document.createElement('button');reply.className='pill';reply.textContent='Reply with a melody';
- const copy=document.createElement('button');copy.className='pill';copy.textContent='Edit a copy';
- copy.onclick=editCopy;$('backBoard').before(copy);
- reply.onclick=()=>startReply({...entry.song,wish:''});$('backBoard').before(reply);
+ const copy=document.createElement('button');copy.className='pill';copy.textContent='Edit in Sky';
+ copy.onclick=()=>editCopy();
+ const studio=document.createElement('button');studio.className='pill';studio.textContent='Edit in Studio';
+ studio.onclick=()=>editCopy(true);
+ const edits=art.parentElement.querySelector('.entryEdits');
+ const label=document.createElement('p');label.textContent='Your local copy';
+ edits.append(label,copy,studio);
+ const foot=document.createElement('div');foot.className='entryFoot';
+ $('backBoard').before(foot);foot.append(reply,$('backBoard'));
+ art.parentElement.querySelector('.entryLinks').open=heading==='Share entry'||heading==='Published';
+ reply.onclick=()=>startReply({...entry.song,wish:''});
  const text=entry.title+' by '+artist+' · Listen and vote on Moonwake';
  $('melodyURL').value=url;
  $('melodyURL').setAttribute('aria-label','Leaderboard entry link');
@@ -3187,6 +3232,7 @@ async function openEntry(code){
 function openChartLink(){
  if(location.hash==='#board')showBoard();
  else if(location.hash.startsWith('#t/'))openEntry(location.hash.slice(3));
+ else if(copyCode&&!seed)openEntry(copyCode);
  else return false;
  return true;
 }
@@ -3902,7 +3948,11 @@ const incomingCard=linkedScore()??embeddedScore();
 let pair=incomingCard?.parts??null, partIndex=0, pairStart=0, pairFinished=false;
 let received=pair?null:incomingCard, replyingTo=null;
 // Shared postcards and board entries must never overwrite a local composing session.
-const skyDraftKey='moonwake.sky.v1';
+const copyParam=new URLSearchParams(location.search).get('copy');
+const copyCode=/^[a-f0-9]{16}$/.test(copyParam??'')?copyParam:null;
+const draftSuffix=copyCode?'.copy.'+copyCode:'';
+const skyDraftKey='moonwake.sky.v1'+draftSuffix;
+let copyTitle='';
 let draftRevision=null,draftDirty=false,draftBlocked=false,stagedSeed=null;
 const validSurpriseSeed=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff;
 function readSkyDraft(){
@@ -3910,7 +3960,11 @@ function readSkyDraft(){
   draftRevision=localStorage.getItem(skyDraftKey);
   if(!draftRevision)return null;
   const draft=JSON.parse(draftRevision);
+  if(copyCode && typeof draft.copyTitle==='string')copyTitle=draft.copyTitle.slice(0,40);
   const extra=validSurpriseSeed(draft.surpriseSeed)?{surpriseSeed:draft.surpriseSeed}:{};
+  const view=draft.pitchView;
+  if(view && Number.isInteger(view.line)&&view.line>=0&&view.line<3 && Number.isInteger(view.base)&&view.base>=0&&view.base<=115)
+   extra.pitchView={line:view.line,base:view.base};
   if(draft.notes?.length===0){
    const checked=melodyLinks.validate({...draft,notes:[{s:0,p:0}]});
    return {...checked,...extra,notes:[]};
@@ -3942,6 +3996,10 @@ const fullscreenControls=[$('full'),$('studioFull')];
 for(const control of fullscreenControls)control.hidden=!document.fullscreenEnabled;
 const cursor={s:0,p:6};
 const pitchWindows=new WeakMap();
+if(seed?.pitchView && seed.pitchView.line<starlineCount(seed)){
+ const view=seed.pitchView,key=lineTuning(world,tuning,view.line,secondOctave,lines);
+ if(key?.wide){activeLine=view.line;pitchWindows.set(key,view.base)}
+}
 function skyPitchBase(line=activeLine){
  const key=lineTuning(world,tuning,line,secondOctave,lines);
  if(!key?.wide)return 0;
@@ -3965,7 +4023,8 @@ $('skyRegisterRange').oninput=e=>{
  const key=currentLineKey();if(!key.wide)return;
  pitchWindows.set(key,+e.target.value);hover=null;syncPitchWindow();describeCell();
 };
-let boardDraft=null,entryCredit='';
+$('skyRegisterRange').onchange=()=>{if(!isListening()&&!replyingTo)saveSkyDraft()};
+let boardDraft=null,entryCredit='',boardEntry=null;
 function isListening(){return !!(received||pair)}
 function describeCell(){
  const occupied=notes.some(n=>onActiveLine(n) && n.s===cursor.s && n.p===cursor.p);
@@ -3994,9 +4053,20 @@ function startReply(original){
  refresh();paintScene();sky.focus();
 }
 $('replyAction').onclick=()=>startReply(pair?pair[1]:received);
-function editCopy(){
+function editCopy(studio=false){
  const source=pair?.[partIndex]??received;
  if(!source)return;
+ if(boardDraft && boardEntry?.code && received===source){
+  const {code,title}=boardEntry;
+  const key='moonwake.sky.v1.copy.'+code;
+  try{
+   if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify({...source,copyTitle:title}));
+  }catch{announce('Storage is unavailable. Enable local storage to save your copy.');return}
+  const url=new URL(location.href);
+  url.searchParams.set('copy',code);url.hash=studio===true?'edit-studio':'';
+  if(copyCode===code){history.replaceState(null,'',url);location.reload()}else location.assign(url);
+  return;
+ }
  pause();if(panel.open)panel.close();
  pair=null;received=null;replyingTo=null;pairFinished=false;partIndex=0;boardDraft=null;entryCredit='';
  loadScore(source);held=0;cardReady=false;undoStack=[];redoStack=[];
@@ -4067,7 +4137,8 @@ function saveSkyDraft(){
   if(localStorage.getItem(skyDraftKey)!==draftRevision){
    draftBlocked=true;announce('Another tab saved a draft. Save this melody separately.');return;
   }
-  const draft=JSON.stringify({world,bpm,notes,tuning,secondOctave,lines,...(stagedSeed!==null?{surpriseSeed:stagedSeed}:{})});
+  const pitchView=currentLineKey().wide?{line:activeLine,base:skyPitchBase()}:undefined;
+  const draft=JSON.stringify({world,bpm,notes,tuning,secondOctave,lines,pitchView,...(copyTitle?{copyTitle}:{}),...(stagedSeed!==null?{surpriseSeed:stagedSeed}:{})});
   localStorage.setItem(skyDraftKey,draft);draftRevision=draft;
  }catch{draftBlocked=true;announce('Local storage unavailable. Save a copy before closing.')}
 }
@@ -4076,13 +4147,21 @@ function remember(){
  undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();
  redoStack=[];draftDirty=true;
 }
-function displayStudioSection(song,index,changedSection=false){
+function displayStudioSection(song,index,changedSection=false,editedNote){
  if(isListening()||replyingTo)return;
  if(JSON.stringify(score())!==JSON.stringify(song)){
+  pause();
   if(changedSection)draftDirty=true;else remember();
-  pause();loadScore(song);held=0;
+  loadScore(song);held=0;
  }
- activeLine=index;refresh();warmInstrument(world,tuning);resize();
+ activeLine=index;
+ const key=currentLineKey();
+ if(editedNote && key.wide){
+  const base=skyPitchBase();
+  if(editedNote.midi<base||editedNote.midi>base+12)pitchWindows.set(key,clamp(editedNote.midi-6,0,115));
+  cursor.p=editedNote.midi;cursor.s=editedNote.step;
+ }
+ refresh();warmInstrument(world,tuning);resize();
 }
 function applyStudioLayer(layer){
  if(isListening())return;
@@ -7141,7 +7220,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  const {steps,rows,drumSteps,tracks,kit,sections,maxSlots} = studioSong;
  const mode = $('studioPanel'), instrument = $('instrument'), canvas = $('studioSky');
  const header = instrument.querySelector('header');
- const ctx = canvas.getContext('2d'), storageKey = 'moonwake.studio.song.v1';
+ const ctx = canvas.getContext('2d'), storageKey = 'moonwake.studio.song.v1'+draftSuffix;
  const playButton = $('studioPlay'), recordButton = $('studioRecord');
  const shortcuts = ['a','w','s','d','r','f','t','g','y','h','j','i','k'];
  const pitchName = midi=>{
@@ -7154,7 +7233,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  let manualKeyBase=[null,null,null],lastKeyHome,lastKeyboardSpelling;
  let project, columns, audio, starting, timer, transport;
  let selectedLayer = 0, selectedSection = 0, beatBank = 0, patternFrame = '';
- let recording = false, recordSnapshot = false, gesture, resizeFrame = 0;
+ let recording = false, recordSnapshot = false, gesture, resizeFrame = 0,lastEditedNote;
  let diskDraft, skyScore, skySource, keyBase, shownSection, grids, scale, awaitingImport = false;
 
  const linkedProjects=new WeakSet(),sectionHistories=new Map();
@@ -7199,7 +7278,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    sectionHistories.set(mapSection,[undoStack,redoStack]);
    [undoStack,redoStack]=sectionHistories.get(section)??[[],[]];
   }
-  displayStudioSection(same?source:next,layerIndex,changedSection&&!preview);
+  const edited=!preview&&project.scenes[section].tracks[selectedLayer].includes(lastEditedNote)?lastEditedNote:undefined;
+  displayStudioSection(same?source:next,layerIndex,changedSection&&!preview,edited);
+  if(edited)lastEditedNote=undefined;
   if(!preview){skyBaseline=skySignature(score());mapSection=section}
   if(!preview&&linked()){
    project.skySection=section;project.skySignature=skyBaseline;save();
@@ -7503,6 +7584,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    } catch {}
    if (!project) {
     project = studioSong.create(skyScore);
+    if(copyTitle)project.name=copyTitle;
     if (isListening() || replyingTo) project.followsSky = false;
     fresh = true;
    }
@@ -7525,7 +7607,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   }
   // If the saved arrangement already contains this Sky, keep its other
   // sections, drum patterns and mixer when reconnecting after a reload.
-  if(!fresh && !linked() && skyScore.lines && project.world===world && !isListening() && !replyingTo){
+  if(!fresh && !linked() && (skyScore.lines||copyCode) && project.world===world && !isListening() && !replyingTo){
    const stored=project.skySection;
    const match=Number.isInteger(stored)&&project.scenes[stored]&&project.skySignature===skySignature(skyScore)?stored:
     project.scenes.findIndex((_,section)=>matchesArrangement(section,true));
@@ -7544,7 +7626,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
    selectedLayer = (skyScore.lines || skyScore.notes.some(n=>n.line) && skySource.notes.length) ? skySource.world : Math.max(0,project.scenes[0].tracks.findIndex(line => line.length));
    keyboard.midi = studioSong.pitches(project,selectedSection,selectedLayer)[5];
   }
-  if(!isListening() && !replyingTo && (continueSky || fresh && skyScore.lines)){
+  if(!isListening() && !replyingTo && (continueSky || fresh && (skyScore.lines||copyCode))){
    if(!linked()){sectionHistories.clear();mapSection=0;mapSlot=0;skyBaseline=skySignature(skyScore)}
    linkedProjects.add(project);linkedWorld=world;
   }
@@ -8494,9 +8576,12 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   $('eventChord').value='0';$('eventChord').disabled=Boolean(note);
   $('applyEvent').textContent=note?'Save note':'Add notes';
   $('removeEvent').disabled=!note;
-  $('eventHelp').textContent=pitchName(+$('eventPitch').value);
+  $('eventHelp').textContent='';
+  $('eventName').textContent=pitchName(+$('eventPitch').value);
  }
  function refreshEvents(){
+  const count=eventList().length;
+  $('noteContext').textContent=layerName(selectedLayer)+' · '+count+(count===1?' note':' notes');
   if(!$('noteInspector').open)return;
   const pick=$('eventPick'),saved=pick.value;
   pick.replaceChildren(new Option('New note',''));
@@ -8507,7 +8592,7 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  }
  $('noteInspector').ontoggle=refreshEvents;
  $('eventPick').onchange=loadEvent;
- $('eventPitch').oninput=e=>{$('eventHelp').textContent=e.target.checkValidity()?pitchName(+e.target.value):''};
+ $('eventPitch').oninput=e=>{$('eventName').textContent=e.target.checkValidity()?pitchName(+e.target.value):''};
  $('applyEvent').onclick=()=>{
   if(transport){textStatus('Stop playback to edit an event.');return}
   if([...$('noteInspector').querySelectorAll('input')].some(input=>!input.reportValidity()))return;
@@ -8521,7 +8606,9 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
   remember();
   if(old)line.splice(line.indexOf(old),1);
   for(const midi of pitches)line.push({step,midi,velocity:+$('eventVelocity').value,duration:+$('eventLength').value,offset:+$('eventOffset').value});
+  lastEditedNote=line.find(n=>n.step===step&&n.midi===pitches[0]);
   update();$('eventPick').value=step+'/'+pitches[0];loadEvent();
+  $('eventHelp').textContent=(old?'Saved ':'Added ')+pitchName(root)+' at step '+(step+1)+'.';
  };
  $('removeEvent').onclick=()=>{
   if(transport)return;
@@ -9499,6 +9586,14 @@ function mountStudioEQ(getSong,remember,apply,commit,slider){
  document.addEventListener('visibilitychange',() => { if(document.hidden&&!mode.hidden){leaveBooth();stop()} });
  window.addEventListener('hashchange',() => closeMode(false),true);
  window.addEventListener('pagehide',() => { if (!mode.hidden) { leaveBooth();endGesture();stop(); } });
+ if(copyCode){
+  const original=new URL(location.href);original.searchParams.delete('copy');original.hash='t/'+copyCode;
+  $('copyOriginal').href=original.href;$('copyOriginal').hidden=false;
+ }
+ if(copyCode && seed && location.hash==='#edit-studio'){
+  const url=new URL(location.href);url.hash='';window.history.replaceState(null,'',url);
+  openMode();
+ }
 })();
 
 </script>
