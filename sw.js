@@ -1,8 +1,8 @@
 // package_release.py inserts the exact public assets and revision of this build.
 const assets = {
-  "index.html": "sha256-QyQMvYHQQfpZcp6r1GXEsTxnhiLIDU9Z+yPrtItW1fs=",
-  "to-the-stars.html": "sha256-9eVFNiacBXCwh4+VU6XQtxd38dP48yM+LXawvJmgL4I=",
-  "Moonwake.html": "sha256-1AxZzWCNRYMJYTFNFosXWAdasOULS0T8oaXGUg3pxjY=",
+  "index.html": "sha256-IKr5PvryNnm33Pjw4DCRK3ZqkVm63fafNFCt7rxynps=",
+  "to-the-stars.html": "sha256-VQ6UaiwtbgrB/4QgfActesgox8FlgkC+M1wPXinkqZs=",
+  "Moonwake.html": "sha256-o/Y2rgUo26no0QXMGIj84GwrH/q9uWG/5Evsi4f93sA=",
   "l/index.html": "sha256-vodQU0EeeXTaYDtAZWjONmbmRmYdT9C5wbZxa4is1PA=",
   "art/lunar-bay.webp": "sha256-x5rOAFgO0PtYgxA+CotuvRTYT4aJ82VwzTo/clSVqfg=",
   "art/lunar-bay-tall.webp": "sha256-yxylNcVbV1NTTVTttraCS2MbrLFHIsniE+sh3zbfeHI=",
@@ -20,7 +20,7 @@ const assets = {
 };
 const scope = self.registration.scope;
 const prefix = 'moonwake:' + scope + ':';
-const revision = prefix + 'ed186ba3326b73acfaac';
+const revision = prefix + '38ed4f418b37a548d535';
 
 self.addEventListener('install', event => {
   // Install atomically. A partial rollout must never replace a working offline copy.
