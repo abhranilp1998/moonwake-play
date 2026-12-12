@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="./">
+<title>Afterglow · Moonwake listening session</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#141b25;color:#f2f2ed}
+*{box-sizing:border-box}
+body{max-width:38rem;margin:0 auto;padding:clamp(1.3rem,5vw,4rem) 1.3rem 3rem}
+h1{font:normal clamp(2.7rem,9vw,4.4rem)/1.05 Georgia,serif;margin:.3em 0 .5em}
+p,li{font-size:1.04rem;line-height:1.55}
+li+li{margin-top:.45rem}
+ol{padding-left:1.4rem}
+audio{width:100%;max-width:27rem;margin:.45rem 0}
+figure{margin:1.3rem 0}
+figcaption{font-weight:650}
+button,a{font:inherit;line-height:1.35}
+button{padding:.75rem 1rem;border-radius:.45rem;background:#f2d6a1;color:#24212a;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #aeeae3;outline-offset:4px}
+a{color:#aeeae3}
+#after{margin-top:2rem;border-top:1px solid #526071;padding-top:.75rem}
+#advance{background:transparent;color:#aeeae3;border:1px solid #849caa}
+</style>
+</head>
+<body>
+<main>
+<h1>Afterglow</h1>
+<p id="intro">Listen to the opening phrase. Then try these three edits in your own copy of the song.</p>
+<figure id="reference"><figcaption id="clipLabel">How the first four beats should sound</figcaption><audio controls preload="metadata" aria-labelledby="clipLabel" src="reference.wav"></audio></figure>
+<ol>
+<li id="first">Your copy has one wrong piano note. Change it so the opening tune sounds like the clip.</li>
+<li>Have the piano play that tune again in the next four beats, with the same pauses.</li>
+<li>Make the piano quieter while the voice is speaking. Bring it back to its earlier volume when the voice stops.</li>
+</ol>
+<p id="cross" hidden>When you return to Studio, check which repeat is selected. Listen to the first one as well.</p>
+<button id="begin" type="button">Open song in Studio</button>
+<p id="status" role="status"></p>
+<p>Use your browser’s Back button to hear the clip again or finish the round.</p>
+<section id="after" hidden>
+<p>Ready for the next song?</p>
+<button id="advance" type="button">I finished the Studio round</button>
+<p id="next" hidden><a href="../sky/">Open the Sky round</a></p>
+</section>
+</main>
+<script>
+const mode='studio', key='moonwake.artist-trial.v2.'+mode;
+const find=id=>document.getElementById(id);
+if(mode==='sky'){
+  find('intro').textContent='This song has two repeats of the same verse. You’ll start in Sky on the second one.';
+  find('first').textContent='Change the wrong note in the second repeat to match the clip. Keep the first repeat as you found it. Finish the next two edits in Studio.';
+  find('cross').hidden=false;
+}
+function refresh(){
+  const started=!!localStorage.getItem(key);
+  find('begin').textContent=(started?'Reopen song in ':'Open song in ')+(mode==='sky'?'Sky':'Studio');
+  find('after').hidden=!started||mode==='sky';
+  const done=localStorage.getItem(key+'.finished')==='yes';
+  find('advance').hidden=done;
+  find('next').hidden=!done;
+}
+find('advance').onclick=()=>{
+  localStorage.setItem(key+'.finished','yes');
+  refresh();
+  find('next').querySelector('a').focus();
+};
+find('begin').onclick=async()=>{
+  find('begin').disabled=true;
+  try{
+    let id=localStorage.getItem(key);
+    if(!id){
+      const response=await fetch('seed.json');
+      if(!response.ok)throw Error('load');
+      const {sky,song}=await response.json();
+      id=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem('moonwake.sky.v1.copy.'+id,JSON.stringify(sky));
+      localStorage.setItem('moonwake.studio.song.v1.copy.'+id,JSON.stringify(song));
+      localStorage.setItem(key,id);
+    }
+    const player=new URL('../../?artist-round=studio',document.baseURI);
+    player.searchParams.set('copy',id);
+    if(mode==='studio')player.hash='edit-studio';
+    location.assign(player.href);
+  }catch{
+    find('status').textContent='The session could not open. Check the connection and allow this browser to save data, then try again.';
+    find('begin').disabled=false;
+  }
+};
+window.addEventListener('pageshow',()=>{find('begin').disabled=false;try{refresh()}catch{}});
+</script>
+</body>
+</html>
