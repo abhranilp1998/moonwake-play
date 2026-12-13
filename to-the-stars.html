@@ -1450,11 +1450,10 @@ header:has(#developerCard:not([hidden])){z-index:30}
 @media(max-width:760px) and (min-width:651px){
  #studioPanel .studioDeck{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:520px),(pointer:coarse){
- #drumRack .patternRack .studioStep{min-height:42px}
-}
-
 .patternRack #studioPattern .studioStep{min-height:27px}
+@media(max-width:520px),(pointer:coarse){
+ .patternRack #studioPattern .studioStep{min-height:44px}
+}
 .channelMaster label{display:grid;grid-template-columns:auto minmax(0,1fr) 35px;align-items:center;gap:8px;font:600 12px system-ui}
 .channelMaster output,.faderGrid output{color:var(--rack-light);font:11px system-ui;text-align:right;font-variant-numeric:tabular-nums}
 #studioPanel :is(.channelMaster,.faderGrid) input[type=range]{
