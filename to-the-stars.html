@@ -884,6 +884,14 @@ dialog:has(.entryCard){width:min(440px,94vw);padding:clamp(20px,4vw,30px);oversc
 @media(max-width:360px){#skyRegister:not([hidden]){font-size:12px;padding-inline:8px;gap:5px}}
 
 #skyLoopSection{flex:none;padding:3px 7px;border:1px solid #aac0d459;border-radius:7px;font:600 12px system-ui}
+/* On the Galaxy Tab, sampling the moving sky beneath the controls cost
+   almost a frame per draw. Keep the tinted lenses, highlights and beat rims. */
+@media(any-pointer:coarse){
+ #instrument[data-performing] :is(#modeSwitch,.glassTrack,.pill,.dock,.place,nav button,#skyTools,#skySongMap,#tintMenu,.lineToolbar,.freeHead),
+ #instrument[data-performing] #scorePlane::before{
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+}
 #skyLoopSection[aria-pressed=true],#studioPanel :is(#studioLoopSection,#mobileLoopSection)[aria-pressed=true]{background:var(--gold,#ffdda0);color:#112438}
 .mapHeading strong,#splitMapSlot{flex-shrink:0}
 @media(max-width:520px){.mapHeading{flex-wrap:wrap;gap:2px 7px}.mapHeading #mapPart{flex:1}.mapHeading #splitMapSlot{order:1}}
@@ -1053,7 +1061,9 @@ header{min-height:44px}
 #studioKeys button.studioKey{
  display:flex;flex-direction:column;justify-content:end;gap:1px;padding:0 0 7px;min-height:0;
  border:1px solid #b8aea6;border-radius:0 0 5px 5px;background:linear-gradient(#c5c1bd,#faf2e5 44%,#e8d9c2);
- color:#252c3a;box-shadow:inset 0 -3px #ccc0ad;font-size:12px;font-weight:700;touch-action:manipulation;
+ color:#252c3a;box-shadow:inset 0 -3px #ccc0ad;font-size:12px;font-weight:700;touch-action:pan-x pinch-zoom;
+ /* Override the generic button shrink while a finger is on the key. */
+ transform:none;
 }
 #studioKeys button.studioBlackKey{
  position:absolute;top:0;left:var(--key-left);width:8.1%;height:60%;z-index:1;transform:translateX(-50%);padding-bottom:5px;
@@ -1167,8 +1177,12 @@ header{min-height:44px}
 .toneControls button::before{content:"";width:6px;height:6px;border-radius:50%;background:#67737b;box-shadow:inset 0 1px 2px #0008}
 .toneControls button[aria-pressed=true]::before{background:#b8f4c4;box-shadow:0 0 7px #91e5ad}
 @media(prefers-reduced-motion:no-preference){
- #studioPanel .studioPad,#studioKeys .studioKey{transition:translate .22s cubic-bezier(.22,1.8,.5,1),background .13s}
- #studioKeys .studioKey[data-playing=true]{translate:0 2px}
+ #studioPanel .studioPad{transition:translate .22s cubic-bezier(.22,1.8,.5,1),background .13s}
+ #studioKeys .studioKey{transition:background .13s}
+}
+@media(pointer:coarse){
+ #studioPanel .studioPad{transition-property:translate}
+ #studioKeys .studioKey{transition:none}
 }
 @media(max-width:650px){
  #studioPanel .studioStage{min-height:clamp(205px,30vh,320px)}
@@ -1322,7 +1336,11 @@ header:has(#developerCard:not([hidden])){z-index:30}
 #eqRack input:disabled{opacity:.4}
 .mapTimeline{display:block;position:relative;min-width:0;overflow:hidden}
 .mapTimeline>svg{display:block}
-.songPlayhead{position:absolute;top:0;bottom:0;width:2px;pointer-events:none;background:#fff3cc;box-shadow:0 0 4px #031222,0 0 6px #ffe29b;transform:translateX(-1px)}
+.songPlayhead{position:absolute;top:0;bottom:0;pointer-events:none;transform:translateX(-1px)}
+.songPlayhead,.movingPlayhead::after{width:2px;background:#fff3cc;box-shadow:0 0 4px #031222,0 0 6px #ffe29b}
+/* Translate a track-width layer instead of laying out a moving left edge. */
+.movingPlayhead{left:0;width:100%;background:none;box-shadow:none;will-change:transform}
+.movingPlayhead::after{content:"";position:absolute;inset:0 auto 0 0}
 .songPlayhead::before{content:"";position:absolute;top:0;left:-2px;border:3px solid transparent;border-top-color:#fff0c3}
 @media(max-width:650px){
  #eqRack{padding:12px}
@@ -1550,16 +1568,17 @@ header:has(#developerCard:not([hidden])){z-index:30}
 /* A stationary overview keeps distant bass, chords and lead attacks visible together. */
 #studioPanel .keyRail #followKeys{width:auto;padding:5px 9px;font-size:12px}
 #studioPanel #followKeys[aria-pressed=true]{color:var(--rack-light);border-color:var(--rack-light)}
-.keyOverviewRow{display:grid;gap:4px}
+.keyOverviewRow{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 #keyOverview{position:relative;overflow:hidden;height:29px;border-radius:4px;background:#0a1620}
 #keyOverview i{position:absolute;left:calc(100% * var(--i) / var(--white-count));height:100%;width:calc(100% / var(--white-count) - .8px);background:#8596a2;border-radius:0 0 1px 1px}
 #keyOverview i.sharp{height:62%;width:calc(64% / var(--white-count));transform:translateX(-50%);background:#101b2d;z-index:1}
 #keyOverview i[data-playing=true]{background:var(--note-fill,#fac772);box-shadow:0 0 6px var(--note-fill,#fac772);z-index:2}
 #studioKeys button.studioKey[data-sounding=true]{background:var(--note-fill);box-shadow:inset 0 -4px #0003,inset 0 2px 5px #fff7;color:#101d2a;border-color:#fff6}
-#keyNotes{min-height:15px;font:600 11px/15px system-ui;color:var(--rack-light);overflow-wrap:anywhere}
-.keyReadout{display:flex;align-items:baseline;gap:6px;justify-content:space-between;color:var(--studio-text);font:11px/15px system-ui}
+/* An empty baseline-aligned span adds descent to this row between
+   attacks. Keep one line even for wide chords so the piano stays still. */
+.keyReadout{display:flex;align-items:center;gap:6px;justify-content:space-between;color:var(--studio-text);font:11px/15px system-ui}
 .keyReadout span:first-child{flex:none}
-#keyNotes{text-align:right}
+#keyNotes{min-width:0;height:1lh;font:600 11px/15px system-ui;color:var(--rack-light);white-space:nowrap;text-align:right;overflow:auto hidden;scrollbar-width:none}
 /* Rotated vinyl bounds can extend past the narrow layout despite the round face. */
 #studioPanel .mixConsole{overflow:clip}
 
@@ -1619,8 +1638,37 @@ header:has(#developerCard:not([hidden])){z-index:30}
 .draftStatus{position:sticky;top:0;z-index:5;background:#382c22;color:#fff1d6;padding:8px 12px;border-radius:7px}
 .draftStatus button{margin-left:8px}
 .performanceSettings{margin:8px 0;padding:8px;border:1px solid #ffffff2a;border-radius:8px}
+.hardwarePanel{display:grid;gap:8px;margin-top:10px;font-size:13px;min-width:0}
+.hardwarePanel[hidden]{display:none}
+.hardwarePanel details{padding:8px 0;border-top:1px solid #ffffff24}
+.hardwarePanel summary{font-weight:600;cursor:pointer}
+.hardwarePanel p,.hardwarePanel output{display:block;margin:6px 0;line-height:1.45;overflow-wrap:anywhere}
+.hardwarePanel label,.hardwareActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0}
+#timingPanel input{width:6em}
+#timingList{max-height:11rem;overflow:auto}
+#timingList button:first-child{flex:1;text-align:left}
+.hardwarePanel select{max-width:100%;min-width:0}
 .performanceSettings summary{cursor:pointer}.performanceSettings label{align-items:center}
 #mobileTransport{display:none}
+/* Installed tablets can keep the transport in the sticky header as the
+   instruments scroll into view. Reuse the phone controls and audio handlers. */
+@media(min-width:731px) {
+ #studioPanel>header #mobileTransport:not([hidden]){display:flex;align-items:center;gap:6px;min-width:0;max-width:480px;pointer-events:auto}
+ #studioPanel>header #mobilePart{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--studio-text)}
+ #studioPanel>header #mobileTransport button{flex:none;min-height:44px;white-space:nowrap}
+ #studioPanel>header #mobilePlay{min-width:64px;background:var(--studio-gold);color:#132031;font-weight:600}
+}
+@media(min-width:731px) and (max-width:850px) and (min-height:501px) {
+ #studioPanel>header #mobileTransport{grid-area:2/1/3/-1;justify-self:end}
+}
+@media(min-width:731px) and (max-width:930px) {
+ #studioPanel>header #mobilePart{display:none}
+ #studioPanel>header #mobileTransport button{padding-inline:6px}
+}
+@media(min-width:731px) and (max-width:850px) and (max-height:500px) {
+ #studioPanel>header:has(#mobileTransport){column-gap:5px}
+ #studioPanel>header #mobileTransport button{min-width:0;padding-inline:4px}
+}
 @media(max-width:730px){
  #mobileTransport:not([hidden]){position:fixed;display:flex;align-items:center;gap:8px;bottom:max(8px,env(safe-area-inset-bottom));left:10px;right:10px;z-index:7;padding:7px 10px;background:#102437f5;color:#fff;border:1px solid #83a4ac;border-radius:14px;box-shadow:0 3px 20px #0008}
  #mobilePart{flex:1;font-size:12px;line-height:1.3}
@@ -1702,6 +1750,11 @@ header:has(#developerCard:not([hidden])){z-index:30}
 }
 
 #studioPanel>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:8}
+@media(any-pointer:coarse){
+ #studioPanel[data-spinning=true]>header :is(#modeSwitch,.glassTrack,.pill){
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+}
 #studioPanel.pastHeading>header::before{
  content:"";position:absolute;inset:-4px calc(-1 * var(--pad));z-index:-1;
  background:#101d2bf5;border-bottom:1px solid var(--studio-edge);pointer-events:none
@@ -1808,6 +1861,51 @@ header:has(#developerCard:not([hidden])){z-index:30}
  #noteInspector .basicFields label:nth-child(2){grid-column:1/-1;grid-row:2}
 }
 
+/* One action travels with the shared Sky / Studio header. */
+#instrument #installApp,#studioPanel #installApp {
+ flex:none;gap:6px;white-space:nowrap;height:44px;padding:0 16px;
+ border-radius:24px;border:1px solid #ffedc6;background:var(--gold);color:#0b2037;
+ font:600 14px/1 Arial,sans-serif;box-shadow:0 2px 12px #0311224d;
+}
+#instrument #installApp:hover,#studioPanel #installApp:hover {background:#fff1cf;color:#0b2037}
+header #installApp svg {width:18px;height:18px}
+@media(max-width:850px) and (min-height:501px),(max-width:650px) {
+ header #installApp {grid-area:2/1/3/-1;justify-self:end}
+}
+@media(max-width:540px),(min-width:851px) and (max-width:1250px) {
+ header:has(#installApp) #liquidGlass span:last-child {display:none}
+}
+@media(max-width:455px),(min-width:651px) and (max-width:970px) {
+ #instrument #installApp,#studioPanel #installApp {font-size:13px;padding:0 10px}
+ header #installApp svg {display:none}
+}
+@media(max-width:380px),(min-width:651px) and (max-width:930px) {
+ #instrument>header:has(#installApp) .glassTools {gap:2px}
+ header:has(#installApp) #modeSwitch {margin-right:0}
+ header:has(#installApp) #liquidGlass {padding:0 4px 0 0}
+ header:has(#installApp) #openTint {min-width:34px;padding:0}
+ header:has(#installApp) #openTint span {display:none}
+ header:has(#installApp) #openTint i {display:block}
+}
+@media(max-width:345px) {
+ header:has(#installApp) .glassTrack {--trackW:42px;--trackH:26px}
+ #instrument #installApp {padding:0 6px}
+}
+@media(min-width:651px) and (max-width:780px) and (max-height:500px) {
+ #instrument>header:has(#installApp) {column-gap:4px;--group-gap:3px}
+ #instrument>header:has(#installApp) .brand {font-size:20px}
+ #instrument>header:has(#installApp) .brand>svg {display:none}
+}
+@media(min-width:651px) and (max-width:1110px) {
+ #instrument>header:has(#installApp) nav #random {min-width:38px;width:38px;padding:0}
+ #instrument>header:has(#installApp) nav #random span {display:none}
+}
+@media(min-width:1161px) and (max-width:1380px) {
+ #instrument>header:has(#installApp) nav #wish {width:42px;padding:0}
+ #instrument>header:has(#installApp) nav #wish span {display:none}
+}
+#panel:has(#installDetails) h2 {font-size:clamp(23px,6vw,30px)}
+#panel:has(#installDetails) #installNow {margin:4px 0 0}
 #installMoonwake {
  width:100%;justify-content:space-between;padding:0 4px;color:var(--gold);
  border-radius:0;border-top:1px solid #ffffff2e;margin-top:10px;font-size:14px;
@@ -2006,7 +2104,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
           <a id="copyOriginal" hidden>Local copy · View original</a>
         </div>
         <div class="studioActions">
-          <label class="studioTempo">BPM <input id="studioTempo" type="number" min="48" max="144" value="82" inputmode="numeric"></label>
+          <label class="studioTempo">BPM <input id="studioTempo" type="number" min="48" max="144" step="any" value="82" inputmode="decimal"></label>
           <button id="studioSurprise" type="button" data-icon="shuffle">Surprise me</button>
           <button id="studioUndo" type="button" aria-label="Undo last Studio change" title="Undo" data-icon="undo" disabled></button>
           <button id="studioRedo" type="button" aria-label="Redo last Studio change" title="Redo" data-icon="redo" disabled></button>
@@ -2126,8 +2224,41 @@ header:has(#developerCard:not([hidden])){z-index:30}
            <label><input type="checkbox" id="recordSnap" checked> Snap keys and pads to the nearest sixteenth</label>
            <label>Song meter <select id="songMeter"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
            <small>Tempo counts quarter notes. Each section spans <span id="sectionWidth">32</span> sixteenths.</small>
+           <details id="timingPanel" class="hardwarePanel"><summary>Tempo and meter map</summary>
+            <p>Count steps from the start of the song. A meter change starts a new bar. Set the opening tempo and meter with BPM and Song meter.</p>
+            <div id="timingList"></div>
+            <div class="hardwareActions">
+             <label>Song step <input id="timingStep" type="number" min="1" step="any" required></label>
+             <label>BPM <input id="timingBpm" type="number" min="48" max="144" step="any" placeholder="Keep"></label>
+             <label>Meter <select id="timingMeter"><option value="">Keep</option><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+             <button type="button" id="timingSet">Set change</button>
+            </div>
+            <output id="timingStatus" role="status"></output>
+           </details>
            <label><input type="checkbox" id="recordTriplet"> Snap to eighth-note triplets</label>
-           <label><input type="checkbox" id="recordClick"> Metronome</label><label><input type="checkbox" id="recordCount"> One-bar recording count-in</label><button type="button" id="midiInput">Connect MIDI keyboard</button><label id="midiPortRow" hidden>MIDI input<select id="midiPort"><option value="">All inputs</option></select></label><output id="midiDevice" aria-live="polite"></output><div id="performanceSliders" class="faderGrid"></div></details>
+           <label><input type="checkbox" id="recordClick"> Metronome</label><label><input type="checkbox" id="recordCount"> One-bar recording count-in</label><button type="button" id="midiInput">Connect MIDI keyboard</button><label id="midiPortRow" hidden>MIDI input<select id="midiPort"><option value="">All inputs</option></select></label><output id="midiDevice" aria-live="polite"></output>
+           <div class="hardwarePanel" id="midiHardware" hidden>
+            <label>MIDI receive channel <select id="midiChannel"><option value="">All MIDI channels</option></select></label>
+            <label>Incoming notes <select id="midiDestination"><option value="layer">Selected Starline</option><option value="multi">Channels 1–3 to Starlines, 10 to drums</option><option value="kit">Drum pads</option></select></label>
+            <small id="midiPadGuide" hidden>Pad notes in order are 36, 38, 42, 50, 37, 82, 39 and 51. Other drum notes are ignored.</small>
+            <details><summary>MIDI Learn</summary>
+             <p>Choose a mixer control and press Learn. Turn a knob through the current value to take control.</p>
+             <label>Control <select id="learnTarget"></select></label>
+             <div class="hardwareActions"><button type="button" id="midiLearn" aria-pressed="false">Learn</button>
+              <button type="button" id="midiForget" disabled>Remove mapping</button></div>
+             <output id="learnStatus" role="status"></output>
+            </details>
+            <details id="midiSendPanel"><summary>External MIDI instrument</summary>
+             <label>Send MIDI to <select id="midiOut"><option value="">Off</option></select></label>
+             <div id="midiRoutes"></div>
+             <label><input type="checkbox" id="midiExternalOnly"> Silence local instruments on routed tracks</label>
+             <label><input type="checkbox" id="midiForward"> Forward incoming keys to output</label>
+             <p>Use separate channels. Leave forwarding off when a keyboard plays its own sounds. Record the hardware audio separately to include it in WAV.</p>
+             <button type="button" id="midiPanic" disabled>Panic · stop MIDI output</button>
+             <output id="midiSendStatus" role="status"></output>
+            </details>
+           </div>
+           <div id="performanceSliders" class="faderGrid"></div></details>
           <p id="studioKeyHelp">Tap a key or play A–K.</p>
           <div class="midiFX"><button id="midiReverb" aria-pressed="true">Reverb</button><button id="midiEcho" aria-pressed="true">Echo</button><div id="midiSpace" class="channelMaster"></div></div>
           <div id="layerVolumes" role="group" aria-label="Starline volumes"></div>
@@ -2189,6 +2320,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
             <label>Master preset <select id="masterPreset"><option value="flat">Neutral</option><option value="warm">Warm</option><option value="bright">Bright</option></select></label>
             <button id="applyMasterPreset" type="button" title="Set master EQ, input gain and limiter ceiling">Apply preset</button>
             <button id="compareMaster" type="button" aria-pressed="false" title="Monitor with master EQ, preamp and limiter bypassed">Compare unprocessed</button>
+            <button id="floatMaster" type="button" title="Save the mastered stereo mix at full render precision">Export 32-bit float WAV</button>
             <button id="analyzeMaster" type="button">Measure full mix</button>
           </div>
           <button type="button" id="masterLimiter" aria-pressed="true" aria-describedby="limitHint">Limiter</button>
@@ -2220,8 +2352,16 @@ header:has(#developerCard:not([hidden])){z-index:30}
               <label>Audio input <select id="audioInput"><option value="">System default</option></select></label>
               <label>Input channel <select id="micChannel"><option value="mix">Mono mix</option><option value="0">Input 1</option><option value="1">Input 2</option></select></label>
               <label id="audioOutputRow" hidden>Studio output <select id="audioOutput"><option value="">System default</option></select></label>
+              <button type="button" id="chooseStudioOutput" hidden>Choose another output…</button>
+              <output id="interfaceInfo" aria-live="polite"></output>
               <div class="vocalControls"><button id="connectMic">Connect microphone</button><meter id="micLevel" aria-label="Microphone level" min="0" max="1" value="0"></meter></div>
               <span id="micStatus" role="status">Microphone off</span>
+              <details id="latencyPanel" class="hardwarePanel"><summary>Recording alignment</summary>
+               <p>Connect a line output to the selected line input. Turn off direct monitoring and lower the output level. Two quiet test tones measure the return. Disconnect the loopback before recording.</p>
+               <button type="button" id="measureLatency" disabled>Measure loopback</button>
+               <label>New takes · advance (ms) <input id="inputLatency" type="number" min="0" max="500" step="0.1" value="0"></label>
+               <output id="latencyStatus" role="status">No correction. Measure or enter a known delay.</output>
+              </details>
               <div class="monitorPanel">
                 <div class="vocalControls"><button id="liveMonitor" aria-pressed="false" disabled aria-describedby="monitorHint">Live monitor</button><span id="livePitch"></span></div>
                 <label class="monitorVolume">Headphones<input type="range" min="0" max="100" value="25" id="monitorLevel" aria-label="Headphone monitor volume"><output id="monitorPercent" for="monitorLevel">25%</output></label>
@@ -2229,6 +2369,7 @@ header:has(#developerCard:not([hidden])){z-index:30}
               </div>
               <div class="vocalControls"><button id="recordTake" aria-pressed="false" disabled>Record vocal</button><span id="takeTime"></span></div>
               <div id="takeActions" hidden>
+                <label>Take advance (ms) <input id="takeAdvance" type="number" min="0" max="500" step="0.1" value="0"></label>
                 <canvas id="vocalWave" width="640" height="64" aria-label="Dry vocal waveform with selected trim range" role="img"></canvas>
                 <div class="vocalClipFields">
                  <label>Start (ms)<input id="clipStart" type="number" min="0" step="1"></label>
@@ -2300,6 +2441,69 @@ const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);retu
 // Reuse a bounded set of pitched samples across device reconnects,
 // offline renders and the live player. Studio keeps its own chromatic cache.
 const skySamples=new Map();
+// On the tablet the default interactive route only allows 4 ms per buffer.
+// Chrome on the SM-X510 maps a 12 ms request to 640 frames at 48 kHz.
+// Keep the native rate and a larger fallback for Sky and fixed-block engines.
+function liveAudioContext(fastStudio=false){
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(navigator.userAgentData?.platform==='Android'||/Android/i.test(navigator.userAgent)){
+  if(fastStudio&&'renderQuantumSize' in Context.prototype&&'playbackStats' in Context.prototype){
+   try{return new Context({latencyHint:.012,renderSizeHint:640})}
+   catch(error){if(error.name!=='NotSupportedError'&&error.name!=='TypeError')throw error}
+  }
+  try{return new Context({latencyHint:.024})}
+  catch(error){if(error.name!=='TypeError')throw error}
+ }
+ return new Context({latencyHint:'interactive'});
+}
+// Sky and Studio use the same deterministic stereo room. Reuse its read-only
+// samples across live contexts without keeping an old context or effect alive.
+let liveImpulse;
+// Build the same noise sequence in short batches. Only publish a finished
+// buffer, so a key pressed during warmup never gets a partial reverb tail.
+function* fillImpulse(impulse){
+ let rand=467;
+ for(let i=0;i<2;i++){
+  const a=impulse.getChannelData(i);
+  for(let start=0;start<a.length;start+=8192){
+   const end=Math.min(start+8192,a.length);
+   for(let k=start;k<end;k++){
+    rand=(rand*16807)%2147483647;
+    a[k]=(2*rand/2147483647-1)*Math.pow(1-k/a.length,3.6)*Math.min(1,k/500);
+   }
+   yield;
+  }
+ }
+}
+function roomImpulse(c){
+ const live=typeof c.startRendering!=='function';
+ if(live && liveImpulse?.sampleRate===c.sampleRate)return liveImpulse;
+ const impulse=c.createBuffer(2,Math.floor(c.sampleRate*3),c.sampleRate);
+ for(const batch of fillImpulse(impulse)){/* Finish synchronously on demand. */}
+ if(live)liveImpulse=impulse;
+ return impulse;
+}
+function* prepareRoom(){
+ if(liveImpulse)return;
+ // The common Android route is 48 kHz. Other rates still use roomImpulse.
+ const impulse=new AudioBuffer({numberOfChannels:2,length:48000*3,sampleRate:48000});
+ yield* fillImpulse(impulse);
+ if(!liveImpulse)liveImpulse=impulse;
+}
+// The Web Audio compressor has a fixed 6 ms predelay, independent of attack.
+const compressorFrames=rate=>Math.floor(rate*.006);
+// Chromium adds one rendering block on each trip around a delay cycle.
+// Move any extra frames outside the feedback loop so both the first echo
+// and the repeat spacing match the 128-frame export and regular player.
+function connectEchoReturn(c,source,output){
+ const extra=Math.max(0,(c.renderQuantumSize??128)-128)/c.sampleRate;
+ if(extra){
+  const align=c.createDelay(1);
+  align.delayTime.value=extra;
+  source.connect(align).connect(output);
+ }else source.connect(output);
+ return extra;
+}
 let reflectionLevel=.5;
 function studio(c,reflections=reflectionLevel,separateSends=false){
  const limiter=c.createDynamicsCompressor();
@@ -2313,15 +2517,12 @@ function studio(c,reflections=reflectionLevel,separateSends=false){
  const returns=separateSends?c.createGain():limiter;
  if(!separateSends)bus.connect(send);
  echo.connect(low);
- const tap=gain(c,.34,returns);low.connect(tap);low.connect(gain(c,.28,echo));
- const room=c.createConvolver(),impulse=c.createBuffer(2,Math.floor(c.sampleRate*3),c.sampleRate);
- let rand=467;
- for(let i=0;i<2;i++){let a=impulse.getChannelData(i);for(let k=0;k<a.length;k++){
-  rand=(rand*16807)%2147483647;
-  a[k]=(2*rand/2147483647-1)*Math.pow(1-k/a.length,3.6)*Math.min(1,k/500);
- }}
- room.buffer=impulse;send.connect(room);room.connect(gain(c,.64,returns));
- return {c,bus,out,send,echo,room,returns,samples:new Map()};
+ const tap=gain(c,.34,returns);
+ const echoOffset=connectEchoReturn(c,low,tap);
+ low.connect(gain(c,.28,echo));
+ const room=c.createConvolver();
+ room.buffer=roomImpulse(c);send.connect(room);room.connect(gain(c,.64,returns));
+ return {c,bus,out,send,echo,echoOffset,room,returns,samples:new Map()};
 }
 // Offline rendering owns a fixed graph. Live playback also needs to retire
 // sounding and future voices when the listener pauses or changes the score.
@@ -2560,26 +2761,56 @@ function harmony(engine,w,column,t,step,tuning){
  }
  return [];
 }
-function waveFile(buffer,frames,onLevels){
- const data=new ArrayBuffer(44+frames*4),dv=new DataView(data);
+let wavQueue=Promise.resolve();
+function queueWavExport(run){
+ const job=wavQueue.then(run);
+ wavQueue=job.then(()=>{},()=>{});
+ return job;
+}
+function waveChunks(header,frames,frameBytes,write){
+ const chunk=32768,bytes=new Uint8Array(Math.min(chunk,frames)*frameBytes),view=new DataView(bytes.buffer);
+ const parts=[header];
+ for(let start=0;start<frames;start+=chunk){
+  const count=Math.min(chunk,frames-start);
+  write(view,start,count);
+  // Each Blob takes a copy of this chunk before the scratch buffer is reused.
+  parts.push(new Blob([bytes.subarray(0,count*frameBytes)]));
+ }
+ return new Blob(parts,{type:'audio/wav'});
+}
+// Both formats trim the same lookahead. Float carries every rendered sample,
+// including peaks above unity, without allocating a second full-length mix.
+function waveFile(buffer,frames,onLevels,floating=false){
+ const stride=floating?8:4,header=new ArrayBuffer(floating?56:44),dv=new DataView(header);
  const txt=(at,s)=>[...s].forEach((ch,i)=>dv.setUint8(at+i,ch.charCodeAt(0)));
  const u32=(at,n)=>dv.setUint32(at,n,true),u16=(at,n)=>dv.setUint16(at,n,true);
- txt(0,'RIFF');u32(4,36+frames*4);txt(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,2);
- u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*4);u16(32,4);u16(34,16);txt(36,'data');u32(40,frames*4);
- const offset=buffer.length-frames;
- let peak=0,squares=0,clipped=false;
- for(let ch=0;ch<2;ch++){
-  const a=buffer.getChannelData(ch);
-  for(let i=0;i<frames;i++){
-   const sample=Math.trunc(Math.min(1,Math.max(-1,a[i+offset]))*32767);
-   dv.setInt16(44+i*4+ch*2,sample,true);
-   if(onLevels){if(Math.abs(a[i+offset])>1)clipped=true;peak=Math.max(peak,Math.abs(sample));squares+=sample*sample}
+ txt(0,'RIFF');u32(4,header.byteLength-8+frames*stride);txt(8,'WAVEfmt ');u32(16,16);u16(20,floating?3:1);u16(22,2);
+ u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*stride);u16(32,stride);u16(34,stride*4);
+ if(floating){txt(36,'fact');u32(40,4);u32(44,frames)}
+ txt(header.byteLength-8,'data');u32(header.byteLength-4,frames*stride);
+ const offset=buffer.length-frames,channels=[buffer.getChannelData(0),buffer.getChannelData(1)];
+ let peak=0,clipped=false;
+ const energy=[0,0];
+ const wav=waveChunks(header,frames,stride,(chunk,start,count)=>{
+  for(let ch=0;ch<2;ch++){
+   const a=channels[ch];
+   for(let i=0;i<count;i++){
+    const raw=a[offset+start+i];
+    const sample=floating?raw:Math.trunc(Math.min(1,Math.max(-1,raw))*32767);
+    if(floating)chunk.setFloat32(i*8+ch*4,sample,true);
+    else chunk.setInt16(i*4+ch*2,sample,true);
+    if(onLevels){
+     if(Math.abs(raw)>1)clipped=true;
+     peak=Math.max(peak,Math.abs(sample));energy[ch]+=sample*sample;
+    }
+   }
   }
- }
- if(onLevels)onLevels({clipped,peak:peak/32768,rms:Math.sqrt(squares/(frames*2))/32768});
- return new Blob([data],{type:'audio/wav'});
+ });
+ const scale=floating?1:32768;
+ if(onLevels)onLevels({clipped,peak:peak/scale,rms:Math.sqrt((energy[0]+energy[1])/(frames*2))/scale});
+ return wav;
 }
-async function renderSkyLoop({notes,world,bpm,tuning,secondOctave,lines},dry=false){
+async function renderSkyLoop({notes,world,bpm,tuning,secondOctave,lines},dry=false,floating=false){
  const highNotes=notes.some(n=>notePitch(world,n.p,lineTuning(world,tuning,n.line,secondOctave,lines))>=127);
  const rate=dry&&!highNotes?24000:44100,frames=Math.round(rate*480/bpm),step=frames/(32*rate);
  // Pre-roll two cycles so the last cycle includes the reverb and delay from its own ending.
@@ -2591,18 +2822,23 @@ async function renderSkyLoop({notes,world,bpm,tuning,secondOctave,lines},dry=fal
   for(const {n,time} of chordAttacks(world,notes,i%32,i*step,step))strike(eng,world,n.p,time,1,lineTuning(world,tuning,n.line,secondOctave,lines),n,step);
  }
  const rendered=await offline.startRendering();
- if(!dry)return waveFile(rendered,frames);
+ if(!dry)return waveFile(rendered,frames,undefined,floating);
  // Only retain the last pass. The live mixer still supplies echo and reverb.
  const loop=offline.createBuffer(2,frames,rate);
  for(let ch=0;ch<2;ch++)loop.copyToChannel(rendered.getChannelData(ch).subarray(frames*2),ch);
  return loop;
 }
-const bounce=song=>renderSkyLoop(song);
+const bounce=(song,floating=false)=>renderSkyLoop(song,false,floating);
 
 const $=id=>document.getElementById(id);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),tau=Math.PI*2;
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 let reduced=motionPreference.matches;
+const standaloneDisplay=matchMedia('(display-mode: standalone)');
+// Fullscreen entered from a tab is still a tab. Keep an app launch in app mode
+// when its own fullscreen button temporarily changes the display media query.
+let appWindow=!!navigator.standalone||standaloneDisplay.matches;
+standaloneDisplay.addEventListener?.('change',e=>{if(e.matches)appWindow=true});
 const sky=$('sky'),ctx=sky.getContext('2d'),water=$('water');
 const paintings=worlds.map(()=>{const pic=new Image();pic.alt='';pic.onload=()=>pic.classList.remove('loading');$('scene').append(pic);return pic});
 let portrait;
@@ -2638,6 +2874,27 @@ function layOutStarDust() {
  }
 }
 const motes=Array.from({length:65},()=>[Math.random(),Math.random(),.3+Math.random(),Math.random()*tau]);
+// Spend spare frames on smoother reflections only while performing. Sustained
+// headroom earns the higher rate. Slow frames back off without touching audio.
+function skyFrameDue(active,elapsed){
+ // Follow the display clock during play. A fixed 15 ms cutoff halves the
+ // usable callbacks on a 90 Hz panel. Keep idle and reduced motion limits.
+ return elapsed>=(reduced?55:active?0:32);
+}
+let smoothFrames=0,fastFrames=0;
+function waterRate(active,elapsed){
+ if(!active||!appWindow||reduced){
+  smoothFrames=fastFrames=0;
+  return active?30:15;
+ }
+ if(elapsed>45)smoothFrames=0;
+ else smoothFrames=clamp(smoothFrames+(elapsed<=20?1:-10),0,90);
+ // Infinity lets the reflection pass follow each animation frame. A slow
+ // frame drops the extra work first, before it can starve the main scene.
+ fastFrames=elapsed>15?0:Math.min(90,fastFrames+1);
+ if(fastFrames>=90&&smoothFrames>=60)return Infinity;
+ return smoothFrames>=60?60:30;
+}
 function refraction(){
  if(reduced)return null;
  const gl=water.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'low-power'});
@@ -2684,8 +2941,8 @@ function refraction(){
  const ringData=new Float32Array(24);
  return {
   load(pic){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,pic);active=true}catch{active=false;water.style.opacity='0'}},
-  frame(t){
-   if(!active || t-lastDraw<(playing ? 1/30 : 1/15))return;
+  frame(t,rate=playing?30:15){
+   if(!active || t-lastDraw<1/rate-.001)return;
    lastDraw=t;
    gl.viewport(0,0,water.width,water.height);
    gl.scissor(0,0,water.width,water.height);gl.clear(gl.COLOR_BUFFER_BIT);
@@ -2942,13 +3199,20 @@ function markBeat(beat){
 }
 function frame(ms){
  requestAnimationFrame(frame);
- if($('instrument').hidden)return;
- if(ms-lastFrame<(reduced?55:playing||gesture?15:32))return;lastFrame=ms;
+ if($('instrument').hidden||document.hidden)return;
+ const activeMotion=!!(playing||gesture||arrangementPlayback?.active());
+ // A live backdrop blur resamples the animated scene under every control.
+ // Switch the touch controls once at the boundary of playback or drawing.
+ const instrument=$('instrument');
+ if(instrument.hasAttribute('data-performing')!==activeMotion)instrument.toggleAttribute('data-performing',activeMotion);
+ const elapsed=ms-lastFrame;
+ if(!skyFrameDue(activeMotion,elapsed))return;
+ lastFrame=ms;
  if(palmFlight && (ms-palmFlight.start>=950 || beatMotion.matches))palmFlight=null;
  const t=ms/1000,clock=reduced?0:t;
  const starPulse=syncLights(t)*starPulseStrength;
  ripples=ripples.filter(r=>t-r.t<3.2);lights=lights.filter(n=>t-n.t<1.3);
- if(!reduced)lake?.frame(t);ctx.clearRect(0,0,W,H);
+ if(!reduced)lake?.frame(t,waterRate(activeMotion,elapsed));ctx.clearRect(0,0,W,H);
  ctx.globalCompositeOperation='lighter';
  ctx.fillStyle=starGlowColor;
  for(let i=0;i<starDustLayers.length;i++){
@@ -2966,7 +3230,7 @@ function frame(ms){
   let px=W*x+Math.sin(t*.3+p)*21,py=H*(.63+y*.21)-((t*r*6+p*36)%(H*.29));
   glow(px,py,4.5*r,.45+.42*Math.sin(t*r+p));gleam(px,py,1.6*r,.74);
  }
- if(!reduced&&Math.random()<.0016)shower(1);
+ if(!reduced&&Math.random()<.0016*Math.min(elapsed,33)*.06)shower(1);
  shooters=shooters.filter(s=>t-s.t<s.d);
  for(const s of shooters){
   const f=(t-s.t)/s.d;if(f<0)continue;
@@ -3011,11 +3275,9 @@ function frame(ms){
   ctx.globalAlpha=1;ctx.fillStyle=playheadInk;ctx.fillRect(x,topEdge,1.15,Math.max(0,bottomEdge-topEdge));
   glow(x,H*horizon,34,.6);gleam(x,H*horizon,8,1);
  }
- ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeStyle=noteLine;ctx.shadowColor='#331b00';ctx.shadowBlur=4;
+ ctx.lineJoin='round';
  for(let line=0;line<(lines?.length??2);line++){
  ctx.beginPath();
- ctx.strokeStyle=lines?.[line].color??(line?'#91e6d3':noteLine);
- ctx.globalAlpha=line===activeLine?.98:.84;ctx.lineWidth=line===activeLine?2.4:1.8;
  ctx.setLineDash(line===2?[1.5,3]:line?[4,4]:[]);
  // Connect adjacent chords by pitch, without drawing through every note of a chord.
  let last=[],next=[];
@@ -3027,10 +3289,14 @@ function frame(ms){
   const from=last.reduce((best,q)=>Math.abs(n.p-q.p)<Math.abs(n.p-best.p)?q:best);
   ctx.moveTo(...pos(from));ctx.lineTo(...pos(n));
  }
- ctx.stroke();
+ // A blurred canvas shadow rasterizes the entire path's bounding box for
+ // every Starline. Stroke the same path twice to keep contrast over bright art.
+ const width=line===activeLine?2.4:1.8;
+ ctx.lineWidth=width+2.5;ctx.globalAlpha=.32;ctx.strokeStyle='#261501';ctx.stroke();
+ ctx.lineWidth=width;ctx.globalAlpha=line===activeLine?.98:.84;
+ ctx.strokeStyle=lines?.[line].color??(line?'#91e6d3':noteLine);ctx.stroke();
  }
  ctx.setLineDash([]);
- ctx.shadowBlur=0;
  noteBrightness.fill(0);
  for(const light of lights){
   if(t<light.t)continue;
@@ -4508,9 +4774,23 @@ function applyStudioLayer(layer){
  pause();remember();activeLine=0;loadScore(layer);held=0;cardReady=false;
  refresh();paintScene();sky.focus();announce('Studio layer copied to Sky. Undo restores your previous melody.');
 }
+// Allow the Sky echo and reverb to decay after a handoff. Don't leave a
+// second output running for the rest of a Studio session.
+let skyCloseTimer;
+function retireSkyAudio(){
+ clearTimeout(skyCloseTimer);
+ const context=engine?.c;
+ if(!context || context.state==='closed')return;
+ skyCloseTimer=setTimeout(()=>{
+  if(engine?.c===context && !playing && $('instrument').hidden && context.state!=='closed'){
+   context.close().catch(()=>{});
+  }
+ },4000);
+}
 function audio(){
+ clearTimeout(skyCloseTimer);
  if(!engine || engine.c.state==='closed'){
-  try{engine=liveStudio(new (window.AudioContext||window.webkitAudioContext)())}
+  try{engine=liveStudio(liveAudioContext())}
   catch{announce('Audio unavailable. Try opening Moonwake in another browser.');return null}
   engine.out.gain.value=muted?0:.8;
   const context=engine.c;
@@ -5623,17 +5903,18 @@ $('save').onclick=async()=>{
  }
  if(!notes.length){openBox('Save a loop','<p>Draw some notes first, or start with a sample melody and make it your own.</p><button id="sample" class="primary">Play a sample</button>');$('sample').onclick=()=>{panel.close();toggle()};return}
  const song=score();
- openBox('Save your loop','<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+(480/bpm).toFixed(1)+' seconds</p><button class="option" id="wav">'+icon('music')+'<span><strong>Audio loop</strong><small>Stereo WAV · Seamless playback</small></span></button><button class="option" id="skyMidi">'+icon('download')+'<span><strong>MIDI sequence</strong><small>Two bars · Drawn notes only</small></span></button><button class="option" id="card">'+icon('card')+'<span><strong>Musical postcard</strong><small>Playable offline · HTML file</small></span></button><p id="status" role="status"></p>');
+ openBox('Save your loop','<p>'+worlds[world].name+' &nbsp;·&nbsp; '+bpm+' BPM &nbsp;·&nbsp; '+(480/bpm).toFixed(1)+' seconds</p><button class="option" id="wav">'+icon('music')+'<span><strong>Audio loop</strong><small>16-bit stereo WAV · Seamless playback</small></span></button><button class="option" id="floatLoop">'+icon('music')+'<span><strong>Studio loop</strong><small>32-bit float WAV · Full render precision</small></span></button><button class="option" id="skyMidi">'+icon('download')+'<span><strong>MIDI sequence</strong><small>Two bars · Drawn notes only</small></span></button><button class="option" id="card">'+icon('card')+'<span><strong>Musical postcard</strong><small>Playable offline · HTML file</small></span></button><p id="status" role="status"></p>');
  $('skyMidi').onclick=()=>{
   const songCopy=studioSong.create(song);
   download(studioSong.midi(songCopy,studioSong.plan(songCopy).slice(0,32),studioSong.tracks.map(()=>studioSong.tracks[song.world].program)),'Moonwake - '+worlds[song.world].name+'.mid');
   $('status').textContent='Your MIDI file is ready.';
  };
- for(const id of ['wav','card'])$(id).onclick=async()=>{
-  const status=$('status'),item=$(id);item.disabled=true;status.textContent=id==='wav'?'Rendering audio…':'Packing the postcard…';
+ for(const id of ['wav','floatLoop','card'])$(id).onclick=async()=>{
+  const audio=id!=='card',floating=id==='floatLoop';
+  const status=$('status'),item=$(id);item.disabled=true;status.textContent=audio?'Rendering audio…':'Packing the postcard…';
   try{
-   const blob=await (id==='wav'?bounce(song):postcard(song));
-   download(blob,'Moonwake - '+worlds[song.world].name+(id==='wav'?'.wav':'.html'));
+   const blob=await (audio?queueWavExport(()=>bounce(song,floating)):postcard(song));
+   download(blob,'Moonwake - '+worlds[song.world].name+(floating?' - Float loop.wav':audio?'.wav':'.html'));
    status.textContent='Your file is ready.';
   }catch(e){status.textContent='Export failed. Open Moonwake.html in a browser and try again.';console.error(e)}
   finally{item.disabled=false}
@@ -6281,6 +6562,7 @@ const studioVocals=(()=>{
    if(k==='muted'||k==='bypass')return typeof v==='boolean';
    return Object.hasOwn(ranges,k)&&Number.isInteger(v)&&v>=ranges[k][0]&&v<=ranges[k][1];
   })))return false;
+  if(song.vocalLatency!==undefined&&(!take||!Number.isFinite(song.vocalLatency)||song.vocalLatency<0||song.vocalLatency>500))return false;
   const clip=song.vocalClip;
   if(clip!==undefined){
    if(!take||!clip||typeof clip!=='object'||Array.isArray(clip))return false;
@@ -6293,12 +6575,82 @@ const studioVocals=(()=>{
   if(typeof take!=='string'||!take.length||take.length>maxFrames*8/3||take.length%4||/[^A-Za-z0-9+/=]/.test(take))return false;
   try{return atob(take).length%2===0}catch{return false}
  }
+ function waveDuration(header,size){
+  const end=header.getUint32(4,true)+8;
+  if(end>size)return;
+  let bytesPerSecond=0,frameBytes=0;
+  for(let offset=12;offset+8<=header.byteLength;){
+   const id=header.getUint32(offset),bytes=header.getUint32(offset+4,true),body=offset+8;
+   if(body+bytes>end)return;
+   if(id===0x666d7420&&bytes>=16&&body+16<=header.byteLength){ // fmt
+    const format=header.getUint16(body,true),channels=header.getUint16(body+2,true);
+    const bits=header.getUint16(body+14,true);
+    frameBytes=header.getUint16(body+12,true);
+    if((format!==1&&format!==3)||!frameBytes||frameBytes!==channels*bits/8)return;
+    bytesPerSecond=frameBytes*header.getUint32(body+4,true);
+   }
+   if(id===0x64617461&&bytesPerSecond&&bytes%frameBytes===0)return bytes/bytesPerSecond; // data
+   offset=body+bytes+(bytes%2);
+  }
+ }
+ async function hasOggAudioEnd(file,header){
+  if(!(header.getUint8(5)&2))return false;
+  const firstPacket=27+header.getUint8(26);
+  if(firstPacket+8>header.byteLength)return false;
+  const codec=header.getUint32(firstPacket);
+  const opus=codec===0x4f707573&&header.getUint32(firstPacket+4)===0x48656164;
+  const vorbis=codec===0x01766f72&&header.getUint16(firstPacket+4)===0x6269&&header.getUint8(firstPacket+6)===0x73;
+  if(!opus&&!vorbis)return false;
+  const tail=new DataView(await file.slice(Math.max(0,file.size-65307)).arrayBuffer());
+  // A chained file may report a combined media duration while the decoder
+  // returns only the first stream. Require a matching final audio page.
+  for(let i=tail.byteLength-27;i>=0;i--){
+   if(tail.getUint32(i)!==0x4f676753||!(tail.getUint8(i+5)&4)||tail.getUint32(i+14)!==header.getUint32(14))continue;
+   const segments=tail.getUint8(i+26),body=i+27+segments;
+   if(body>tail.byteLength)continue;
+   let end=body;
+   for(let at=i+27;at<body;at++)end+=tail.getUint8(at);
+   if(end===tail.byteLength)return true;
+  }
+  return false;
+ }
+ // Let the decoded sample count settle ambiguous containers and durations
+ // near the limit. MPEG metadata can give an estimate or a movie timeline.
+ async function importDuration(file,signal){
+  try{
+   const header=new DataView(await file.slice(0,512).arrayBuffer());
+   if(signal.aborted||header.byteLength<12)return;
+   const magic=header.getUint32(0);
+   if(magic===0x52494646&&header.getUint32(8)===0x57415645)return waveDuration(header,file.size);
+   if(magic!==0x664c6143){ // native FLAC
+    if(magic!==0x4f676753||header.byteLength<27||!await hasOggAudioEnd(file,header)||signal.aborted)return;
+   }
+   const media=document.createElement('audio'),url=URL.createObjectURL(file);
+   media.preload='metadata';
+   try{
+    return await new Promise(resolve=>{
+     const finish=()=>{
+      clearTimeout(timer);signal.removeEventListener('abort',finish);
+      media.onloadedmetadata=media.onerror=null;
+      resolve(media.duration);
+     };
+     const timer=setTimeout(finish,1000);
+     signal.addEventListener('abort',finish,{once:true});
+     media.onloadedmetadata=media.onerror=finish;
+     media.src=url;
+    });
+   }finally{
+    media.removeAttribute('src');URL.revokeObjectURL(url);media.load();
+   }
+  }catch{/* The regular decoder remains the fallback when a probe is unavailable. */}
+ }
  // Catch polarity cancellation before replacing a usable take. Compare the
  // mix energy to the mean channel energy, independent of recording level.
  function importMono(clip,channel){
-  const mix=channel==='mix',count=clip.numberOfChannels;
-  if(!mix&&Number(channel)>=count)throw Error('This file has no right channel. Choose Left or Mono mix.');
-  const mono=mix?new Float32Array(clip.length):clip.getChannelData(Number(channel));
+  const count=clip.numberOfChannels,mix=channel==='mix'&&count>1;
+  const selected=channel==='mix'?0:Number(channel);
+  if(selected>=count)throw Error('This file has no right channel. Choose Left or Mono mix.');
+  const mono=mix?new Float32Array(clip.length):clip.getChannelData(selected);
   let energy=0,output=0,peak=0;
   if(mix)for(let ch=0;ch<count;ch++){
    const samples=clip.getChannelData(ch);
@@ -6309,7 +6661,7 @@ const studioVocals=(()=>{
   for(let i=0;i<mono.length;i++){
    const x=mono[i];output+=x*x;peak=Math.max(peak,Math.abs(x));
   }
-  if(mix&&count>1&&output<energy/count*.001)throw Error('Channels cancel in mono. Choose Left or Right and import again. The lane is unchanged.');
+  if(mix&&output<energy/count*.001)throw Error('Channels cancel in mono. Choose Left or Right and import again. The lane is unchanged.');
   if(!Number.isFinite(peak)||peak<.5/32767)throw Error('Selected audio is silent. Choose another channel or file. The lane is unchanged.');
   return mono;
  }
@@ -6326,12 +6678,25 @@ const studioVocals=(()=>{
   }
   return chunks.join('');
  }
+ const pcmLength=data=>(data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0))/2;
+ const pcmSample=(raw,i)=>((raw.charCodeAt(i)|raw.charCodeAt(i+1)<<8)<<16>>16)/32768;
  function decode(data){
   const raw=atob(data),out=new Float32Array(raw.length/2);
-  for(let i=0;i<out.length;i++)out[i]=((raw.charCodeAt(2*i)|raw.charCodeAt(2*i+1)<<8)<<16>>16)/32768;
+  for(let i=0;i<out.length;i++)out[i]=pcmSample(raw,2*i);
   return out;
  }
- const duration=data=>data?(data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0))/(2*rate):0;
+ const duration=data=>data?pcmLength(data)/rate:0;
+ function waveform(data,width){
+  const peaks=new Float32Array(width),frames=pcmLength(data),chunk=32768;
+  for(let start=0,frame=0;start<data.length;start+=chunk){
+   const raw=atob(data.slice(start,start+chunk));
+   for(let i=0;i<raw.length;i+=2,frame++){
+    const bin=Math.floor(frame*width/frames);
+    peaks[bin]=Math.max(peaks[bin],Math.abs(pcmSample(raw,i)));
+   }
+  }
+  return peaks;
+ }
 
  // Self-contained for the offline worker. YIN-style normalized differences reject
  // noise. Pitch-synchronous Hann grains change the pulse spacing, not the clock.
@@ -6396,7 +6761,7 @@ const studioVocals=(()=>{
   }
   return out;
  }
- async function tune(input,fx){
+ async function tune(input,fx,restore){
   const scale=scaleCatalog[fx.scale].steps;
   if(!fx.amount||typeof Worker==='undefined')return correct(input,fx,scale);
   const code='onmessage=e=>{const a=('+correct.toString()+')(...e.data);postMessage(a,[a.buffer])}';
@@ -6405,10 +6770,10 @@ const studioVocals=(()=>{
   try{
    worker=new Worker(url);
    return await new Promise((resolve,reject)=>{
-    worker.onmessage=e=>resolve(e.data);worker.onerror=reject;
-    worker.postMessage([input,fx,scale]);
+    worker.onmessage=e=>resolve(e.data);worker.onerror=worker.onmessageerror=reject;
+    worker.postMessage([input,fx,scale],[input.buffer]);
    });
-  }catch{return correct(input,fx,scale)}
+  }catch{return correct(input.buffer.byteLength?input:restore(),fx,scale)}
   finally{worker?.terminate();URL.revokeObjectURL(url)}
  }
  // A split-band de-esser at 24 kHz. Only attenuate the high band when
@@ -6438,7 +6803,7 @@ const studioVocals=(()=>{
  }
  function laneSong(song,index){
   if(index===0)return song;
-  return {bpm:song.bpm,world:song.world,tuning:song.tuning,order:song.order,sectionSteps:song.sectionSteps,...song.vocalLayers?.[index-1]};
+  return {bpm:song.bpm,world:song.world,tuning:song.tuning,order:song.order,sectionSteps:song.sectionSteps,tempoMap:song.tempoMap,...song.vocalLayers?.[index-1]};
  }
  async function prepareLanes(song,exclude=-1){
   const rendered=[];
@@ -6446,13 +6811,17 @@ const studioVocals=(()=>{
    const lane=laneSong(song,index);
    if(index===exclude||!lane.vocal||!isPlaced(lane))continue;
    const buffer=await stem(lane);
-   rendered.push({index,buffer,at:startTime(lane),fx:settings(lane)});
+   const fx=settings(lane);
+   // Offset is a creative timing edit. Interface correction travels with the
+   // original take, independent of presets, bypass and dry solo previews.
+   fx.offset-=lane.vocalLatency??0;
+   rendered.push({index,buffer,at:startTime(lane),fx});
   }
   return rendered;
  }
  async function render(data,fx,bpm,clip){
   let samples=editSamples(data,clip);
-  if(!fx.bypass){samples=await tune(samples,fx);deEss(samples,fx.deess)}
+  if(!fx.bypass){samples=await tune(samples,fx,()=>editSamples(data,clip));deEss(samples,fx.deess)}
   // Render the full room impulse and let the delay fall at least 80 dB
   // below its first repeat. Both sends run in parallel after the dry chain.
   const feedback=.24,delayTime=60/bpm*fx.division,preDelay=.032;
@@ -6502,19 +6871,41 @@ const studioVocals=(()=>{
    send.connect(echo).connect(gain(c,fx.delay/100,wet));
    echo.connect(gain(c,feedback,echo));
   }
-  source.start();return c.startRendering();
+  source.start();
+  const buffer=await c.startRendering(),skip=compressorFrames(rate);
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+   const data=buffer.getChannelData(channel);
+   data.copyWithin(0,skip);data.fill(0,data.length-skip);
+  }
+  return buffer;
  }
- const cache=[];
+ // This holds all three maximum-length lane renders and their effects tails.
+ // The entry cap also bounds retention when auditioning short takes.
+ const cache=[],maxCacheBytes=96*1024*1024;
+ let cacheEnabled=false;
+ function setCacheEnabled(enabled){
+  cacheEnabled=enabled;
+  if(!enabled)cache.length=0;
+ }
+ function trimCache(){
+  let bytes=cache.reduce((total,item)=>total+item.bytes,0);
+  while(cache.length>4||bytes>maxCacheBytes)bytes-=cache.shift().bytes;
+ }
  function stem(song,bypass=settings(song).bypass){
   const fx={...settings(song),bypass},data=song.vocal;
+  if(!cacheEnabled)return render(data,fx,song.bpm,song.vocalClip);
   const key=JSON.stringify([song.bpm,fx.preset,fx.root,fx.scale,fx.amount,fx.speed,fx.compression,fx.deess,fx.air,fx.drive,fx.space,fx.delay,fx.highpass,fx.presence,song.vocalClip,bypass]);
-  let entry=cache.find(item=>item.data===data&&item.key===key);
-  if(!entry){
-   entry={data,key};cache.push(entry);if(cache.length>4)cache.shift();
-   entry.promise=render(data,fx,song.bpm,song.vocalClip).catch(error=>{
-    const index=cache.indexOf(entry);if(index>=0)cache.splice(index,1);throw error;
-   });
-  }
+  const hit=cache.findIndex(item=>item.data===data&&item.key===key);
+  if(hit>=0){const [entry]=cache.splice(hit,1);cache.push(entry);return entry.promise}
+  const entry={data,key,bytes:0};
+  entry.promise=render(data,fx,song.bpm,song.vocalClip).then(buffer=>{
+   entry.bytes=buffer.length*buffer.numberOfChannels*Float32Array.BYTES_PER_ELEMENT;
+   if(cache.includes(entry))trimCache();
+   return buffer;
+  },error=>{
+   const index=cache.indexOf(entry);if(index>=0)cache.splice(index,1);throw error;
+  });
+  cache.push(entry);trimCache();
   return entry.promise;
  }
  function play(engine,buffer,at,offset,fx,solo=false,end=Infinity,laneIndex=0){
@@ -6532,8 +6923,12 @@ const studioVocals=(()=>{
   return {source,level,at,pan};
  }
  function isPlaced(song){return song.vocalSection===undefined||song.order.includes(song.vocalSection)}
- function startTime(song){return song.vocalSection===undefined?0:Math.max(0,song.order.indexOf(song.vocalSection))*(song.sectionSteps??32)*15/song.bpm}
- return {maxSeconds,importMono,recipe,validChains,editSamples,laneSong,prepareLanes,isPlaced,startTime,settings,presets,validate,encode,decode,duration,correct,deEss,stem,play};
+ function startTime(song){
+  if(song.vocalSection===undefined)return 0;
+  const step=Math.max(0,song.order.indexOf(song.vocalSection))*(song.sectionSteps??32);
+  return song.tempoMap?studioSong.timeline(song).seconds(step):step*15/song.bpm;
+ }
+ return {maxSeconds,importDuration,importMono,recipe,validChains,editSamples,laneSong,prepareLanes,isPlaced,startTime,settings,presets,validate,encode,decode,duration,waveform,correct,deEss,stem,setCacheEnabled,play};
 })();
 
 // Capture against the transport's AudioContext clock. The worklet emits silence
@@ -6760,7 +7155,8 @@ const studioMonitor=(()=>{
   const echoReturn=gain(c,0,out),roomReturn=gain(c,0,out),feedback=gain(c,.24,echo);
   pre.delayTime.value=.032;
   lead.connect(send);
-  send.connect(echo).connect(echoReturn);echo.connect(feedback);
+  send.connect(echo);echo.connect(feedback);
+  const echoOffset=connectEchoReturn(c,echo,echoReturn);
   send.connect(pre).connect(room).connect(roomReturn);
   let previous,signature;
   const ramp=(param,value)=>param.setTargetAtTime(value,c.currentTime,.008);
@@ -6785,7 +7181,7 @@ const studioMonitor=(()=>{
    ramp(compressor.threshold,-12-fx.compression*.19);ramp(compressor.ratio,1+fx.compression*.06);
    ramp(hp.frequency,fx.highpass);ramp(presence.gain,fx.presence);ramp(air.gain,fx.air);
    ramp(bypass.gain,fx.bypass?1:0);ramp(lead.gain,fx.bypass?0:.86/(1+k*.48));
-   ramp(echo.delayTime,60/fx.bpm*fx.division);
+   ramp(echo.delayTime,60/fx.bpm*fx.division-echoOffset);
    ramp(echoReturn.gain,fx.bypass?0:fx.delay/100);
    ramp(roomReturn.gain,fx.bypass?0:fx.space/75);
    previous=fx;
@@ -6833,6 +7229,14 @@ const studioLimiter=(()=>{
     const next=(this.head+this.count++)%size;
     this.peaks[next]=peak;this.times[next]=t;
     const limit=this.peaks[this.head];
+    // Keep the lookahead and peak history even at unity so lowering the
+    // ceiling still catches notes already in flight. Skip the envelope math
+    // only while the entire gain window is flat.
+    if(this.gain===1 && this.sum===size && (!ceiling||limit<=ceiling)){
+     outL[i]=this.left[read];outR[i]=this.right[read];
+     outputPeak=Math.max(outputPeak,Math.abs(outL[i]),Math.abs(outR[i]));
+     continue;
+    }
     const target=ceiling&&limit>ceiling?ceiling/limit:1;
     this.gain=Math.min(target,this.gain+(1-this.gain)*this.release);
     this.sum+=this.gain-this.gains[index];this.gains[index]=this.gain;
@@ -6901,7 +7305,8 @@ const studioLimiter=(()=>{
   }
   if(!node){
    const dsp=new PeakLimiter(c.sampleRate),meterWindow=new MeterWindow(c.sampleRate);
-   node=c.createScriptProcessor(512,2,2);
+   // The legacy callback needs a power of two that fits a render block.
+   node=c.createScriptProcessor(c.renderQuantumSize>512?1024:512,2,2);
    node.onaudioprocess=({inputBuffer:input,outputBuffer:output})=>{
     const db=dsp.process(input.getChannelData(0),input.getChannelData(1),output.getChannelData(0),output.getChannelData(1),ceiling);
     const reading=meterWindow.sample(output.length,db,dsp.outputPeak);if(reading)meter(...reading);
@@ -6957,9 +7362,9 @@ function readMidiParts(buffer,info={}){
     if(type===81&&size===3){
      const micros=bytes[start]*65536+bytes[start+1]*256+bytes[start+2];
      if(!micros)fail();
-     info.tempos.push({tick,bpm:60000000/micros});
+     info.tempos.push({tick,position:tick*4/ppqn,bpm:60000000/micros});
     }
-    if(type===88&&size>=2)info.meters.push({tick,meter:bytes[start]+'/'+2**bytes[start+1]});
+    if(type===88&&size>=2)info.meters.push({tick,position:tick*4/ppqn,meter:bytes[start]+'/'+2**bytes[start+1]});
     if(type===89&&size===2){
      const fifths=view.getInt8(start),minor=bytes[start+1];
      if(Math.abs(fifths)<=7&&minor<=1)info.keys.push({tick,fifths,minor});
@@ -7053,8 +7458,25 @@ function midiArrangement(parts,info,title){
  if(parts.some(p=>p.programChanges))throw Error('Instrument changes within a part require clip import.');
  const tempo=info.tempos.find(e=>e.tick===0)?.bpm??120;
  const meter=info.meters.find(e=>e.tick===0)?.meter??'4/4';
- if(info.tempos.some(e=>Math.abs(e.bpm-tempo)>.001)||info.meters.some(e=>e.meter!==meter))throw Error('This song changes tempo or meter. Import its clips individually.');
- if(!['6/8','3/4','4/4'].includes(meter)||tempo<47.999||tempo>144.001)throw Error('Arrangement import supports 48–144 BPM in 3/4, 4/4 or 6/8.');
+ // Type 1 files may repeat the conductor events on multiple tracks.
+ // Identical duplicates collapse. Conflicting changes require a source edit.
+ for(const [events,field,key] of [[info.tempos,'bpm','tempoMap'],[info.meters,'meter','meterMap']]){
+  const points=new Map();
+  for(const e of events){
+   const at=e.tick===0?0:e.position;
+   if(!Number.isFinite(at)||at<0||at>512)throw Error('Invalid tempo or meter position.');
+   if(field==='meter'&&(!Number.isInteger(at)||!['6/8','3/4','4/4'].includes(e.meter)))throw Error('Use 3/4, 4/4 or 6/8 meter changes on sixteenth-note boundaries.');
+   if(field==='bpm'&&(!Number.isFinite(e.bpm)||e.bpm<47.999||e.bpm>144.001))throw Error('Arrangement tempo must stay within 48–144 BPM.');
+   if(points.has(at)&&points.get(at)!==e[field])throw Error('Conflicting tempo or meter events at one tick.');
+   points.set(at,e[field]);
+  }
+  const changes=[];
+  for(const [step,value] of [...points].sort(([a],[b])=>a-b)){
+   if(step===0&&(field==='meter'||Math.abs(value-Math.round(value))<.001))continue;
+   changes.push({step,[field]:field==='bpm'?Math.max(48,Math.min(144,value)):value});
+  }
+  if(changes.length)song[key]=changes;
+ }
  let length=info.end;
  for(const part of parts)for(const note of part.notes){
   length=Math.max(length,note.position+note.duration);
@@ -7139,16 +7561,16 @@ function midiArrangement(parts,info,title){
  return song;
 }
 
-// Stereo, 16-bit PCM mixdown. BS.1770 K-weighting and 400 ms overlapping gates.
-// Measure the quantized file. This also counts intersample peaks in clipped PCM.
-function measureStudioMix(pcm,rate){
- const frames=pcm.length/2,hop=Math.round(rate*.1),blocks=new Float64Array(Math.floor(frames/hop));
+// Stereo PCM16 or float32 mixdown. BS.1770 K-weighting and 400 ms overlapping gates.
+// Measure encoded samples, including float peaks above full scale.
+function studioMixMeter(frames,rate,scale=32768){
+ const hop=Math.round(rate*.1),blocks=new Float64Array(Math.floor(frames/hop));
  const hp=Math.tan(Math.PI*38.13547087602444/rate),hq=.5003270373238773,hd=1+hp/hq+hp*hp;
  const k=Math.tan(Math.PI*1681.974450955533/rate),q=.7071752369554196;
  const vh=10**(3.999843853973347/20),vb=vh**.4996667741545416,d=1+k/q+k*k;
  const shelf=[(vh+vb*k/q+k*k)/d,2*(k*k-vh)/d,(vh-vb*k/q+k*k)/d,2*(k*k-1)/d,(1-k/q+k*k)/d];
  const high=[1,-2,1,2*(hp*hp-1)/hd,(1-hp/hq+hp*hp)/hd];
- const phases=Math.ceil(192000/rate),taps=32,filters=[];
+ const phases=Math.ceil(192000/rate),taps=32,padding=taps/2,filters=[];
  let bound=1,peak=0;
  for(let phase=1;phase<phases;phase++){
   const coefficients=new Float64Array(taps);let sum=0;
@@ -7160,50 +7582,87 @@ function measureStudioMix(pcm,rate){
   let norm=0;for(let j=0;j<taps;j++){coefficients[j]/=sum;norm+=Math.abs(coefficients[j])}
   bound=Math.max(bound,norm);filters.push(coefficients);
  }
- for(let ch=0;ch<2;ch++){
-  let s1=0,s2=0,h1=0,h2=0,energy=0,b=0;
-  for(let i=0;i<frames;i++){
-   const x=pcm[2*i+ch]/32768;
-   const y=shelf[0]*x+s1;s1=shelf[1]*x-shelf[3]*y+s2;s2=shelf[2]*x-shelf[4]*y;
-   const z=high[0]*y+h1;h1=high[1]*y-high[3]*z+h2;h2=high[2]*y-high[4]*z;
-   energy+=z*z;peak=Math.max(peak,Math.abs(x));
-   if((i+1)%hop===0){blocks[b++]+=energy/hop;energy=0}
+ const state=Array.from({length:2},()=>({s1:0,s2:0,h1:0,h2:0,energy:0,frame:0,block:0}));
+ function scanLevels(pcm){
+  for(let ch=0;ch<2;ch++){
+   let {s1,s2,h1,h2,energy,frame,block}=state[ch];
+   for(let i=ch;i<pcm.length;i+=2){
+    const x=pcm[i]/scale;
+    const y=shelf[0]*x+s1;s1=shelf[1]*x-shelf[3]*y+s2;s2=shelf[2]*x-shelf[4]*y;
+    const z=high[0]*y+h1;h1=high[1]*y-high[3]*z+h2;h2=high[2]*y-high[4]*z;
+    energy+=z*z;peak=Math.max(peak,Math.abs(x));
+    if(++frame%hop===0){blocks[block++]+=energy/hop;energy=0}
+   }
+   Object.assign(state[ch],{s1,s2,h1,h2,energy,frame,block});
   }
  }
  // Skip quiet stretches only when their FIR upper bound lies below the known peak.
- for(let start=-taps/2;start<frames+taps/2;start+=128){
-  const end=Math.min(frames+taps/2,start+128),first=start-(taps/2-1),length=end-start+taps;
-  for(let ch=0;ch<2;ch++){
-   const data=new Float64Array(length);let loudest=0;
-   for(let i=0;i<length;i++){
-    data[i]=(pcm[(i+first)*2+ch]??0)/32768;loudest=Math.max(loudest,Math.abs(data[i]));
-   }
-   if(loudest*bound<=peak)continue;
-   for(let i=0;i<end-start;i++)for(const filter of filters){
-    let value=0;for(let t=0;t<taps;t++)value+=filter[t]*data[i+t];
-    peak=Math.max(peak,Math.abs(value));
+ const blockFrames=128,data=new Float64Array(blockFrames+taps);
+ function scanTruePeak(pcm,offset,start,end){
+  for(let block=start;block<end;block+=blockFrames){
+   const count=Math.min(blockFrames,end-block),first=block-(padding-1)-offset;
+   for(let ch=0;ch<2;ch++){
+    let loudest=0;
+    for(let i=0;i<count+taps;i++){
+     data[i]=(pcm[(i+first)*2+ch]??0)/scale;loudest=Math.max(loudest,Math.abs(data[i]));
+    }
+    if(loudest*bound<=peak)continue;
+    for(let i=0;i<count;i++)for(const filter of filters){
+     let value=0;for(let t=0;t<taps;t++)value+=filter[t]*data[i+t];
+     peak=Math.max(peak,Math.abs(value));
+    }
    }
   }
  }
- const absolute=10**((-70+.691)/10),energies=[];
- for(let b=3;b<blocks.length;b++){
-  const value=(blocks[b]+blocks[b-1]+blocks[b-2]+blocks[b-3])/4;
-  if(value>=absolute)energies.push(value);
+ function result(){
+  const absolute=10**((-70+.691)/10),energies=[];
+  for(let b=3;b<blocks.length;b++){
+   const value=(blocks[b]+blocks[b-1]+blocks[b-2]+blocks[b-3])/4;
+   if(value>=absolute)energies.push(value);
+  }
+  const relative=energies.reduce((s,x)=>s+x,0)/energies.length*.1;
+  let sum=0,count=0;for(const value of energies)if(value>=relative){sum+=value;count++}
+  return {lufs:count?-.691+10*Math.log10(sum/count):-Infinity,truePeak:peak?20*Math.log10(peak):-Infinity};
  }
- const relative=energies.reduce((s,x)=>s+x,0)/energies.length*.1;
- let sum=0,count=0;for(const value of energies)if(value>=relative){sum+=value;count++}
- return {lufs:count?-.691+10*Math.log10(sum/count):-Infinity,truePeak:peak?20*Math.log10(peak):-Infinity};
+ return {padding,blockFrames,scanLevels,scanTruePeak,result};
+}
+function measureStudioMix(pcm,rate){
+ const frames=pcm.length/2,meter=studioMixMeter(frames,rate,pcm instanceof Float32Array?1:32768);
+ meter.scanLevels(pcm);
+ meter.scanTruePeak(pcm,0,-meter.padding,frames+meter.padding);
+ return meter.result();
+}
+async function measureStudioWavInChunks(blob){
+ // Only the two layouts emitted by waveFile are passed to this worker.
+ const header=new DataView(await blob.slice(0,44).arrayBuffer());
+ const floating=header.getUint16(20,true)===3,rate=header.getUint32(24,true);
+ const offset=floating?56:44,stride=floating?8:4,frames=(blob.size-offset)/stride;
+ const Samples=floating?Float32Array:Int16Array;
+ const meter=studioMixMeter(frames,rate,floating?1:32768),{padding,blockFrames}=meter,chunk=blockFrames*256;
+ const read=async(start,end)=>new Samples(await blob.slice(offset+start*stride,offset+end*stride).arrayBuffer());
+ for(let start=0;start<frames;start+=chunk)meter.scanLevels(await read(start,Math.min(start+chunk,frames)));
+ // Each FIR window can read across a chunk boundary. Retain its neighbouring
+ // samples and apply the same zero padding at the ends of the mix.
+ for(let start=-padding;start<frames+padding;start+=chunk){
+  const end=Math.min(frames+padding,start+chunk),first=Math.max(0,start-padding+1);
+  meter.scanTruePeak(await read(first,Math.min(frames,end+padding+1)),first,start,end);
+ }
+ return meter.result();
 }
 async function measureStudioWav(blob){
- const data=await blob.arrayBuffer();
- const analyze=(buffer)=>measureStudioMix(new Int16Array(buffer,44),new DataView(buffer).getUint32(24,true));
- if(typeof Worker==='undefined')return analyze(data);
- const url=URL.createObjectURL(new Blob([measureStudioMix.toString(),'\nonmessage=e=>postMessage(('+analyze.toString()+')(e.data));'],{type:'text/javascript'}));
+ if(typeof Worker==='undefined')return measureStudioWavInChunks(blob);
+ const code=`${studioMixMeter}\n${measureStudioWavInChunks}
+  onmessage=async e=>{
+   try{postMessage({metrics:await measureStudioWavInChunks(e.data)})}
+   catch{postMessage({error:true})}
+  }`;
+ const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
  let worker;
  try{
   worker=new Worker(url);
   return await new Promise((resolve,reject)=>{
-   worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage(data,[data]);
+   worker.onmessage=({data})=>data.error?reject(Error('Could not measure WAV')):resolve(data.metrics);
+   worker.onerror=worker.onmessageerror=reject;worker.postMessage(blob);
   });
  }finally{worker?.terminate();URL.revokeObjectURL(url)}
 }
@@ -7272,7 +7731,7 @@ const studioSong = (() => {
   scene.tunings[track] = source.tuning ?? defaultTuning(source.world);
   const previous=new Map(scene.tracks[track].map(note=>[note.step*128+note.midi,note]));
   scene.tracks[track] = skyNotes(source).map(note=>({...previous.get(note.step*128+note.midi),...note}));
-  song.bpm = source.bpm;
+  if(source.bpm!==song.bpm)setTempo(song,source.bpm);
  }
  function exportLayer(song,section,track) {
   const scene = song.scenes[section], line = scene.tracks[track], scale = pitches(song,section,track);
@@ -7355,6 +7814,7 @@ const studioSong = (() => {
       !Array.isArray(song.order) || !integerIn(song.order.length,1,maxSlots) || !song.order.every(i => integerIn(i,0,(song.scenes?.length??0)-1)) ||
       !Array.isArray(song.muted) || song.muted.length !== 4 || !song.muted.every(value => typeof value === 'boolean') ||
       !Array.isArray(song.scenes) || song.scenes.length<2 || song.scenes.some((scene,i)=>scene?.variationOf===undefined ? i>=sections.length : (!integerIn(scene.variationOf,0,Math.min(i,sections.length)-1) || song.scenes[scene.variationOf]?.variationOf!==undefined))) return null;
+  if(!validTimeline(song))return null;
   if(song.sectionSteps!==undefined&&![24,32].includes(song.sectionSteps))return null;
   const width=sectionSize(song);
   if(song.hotCue!==undefined){
@@ -7372,10 +7832,10 @@ const studioSong = (() => {
   if(song.meter!==undefined&&!Object.hasOwn(meters,song.meter)||song.triplets!==undefined&&typeof song.triplets!=='boolean')return null;
   if(song.loopSection!==undefined&&typeof song.loopSection!=='boolean')return null;
   if(song.snap!==undefined && typeof song.snap!=='boolean')return null;
-  if((song.vocal!==undefined||song.vocalFX!==undefined||song.vocalClip!==undefined)&&!studioVocals.validate(song))return null;
+  if((song.vocal!==undefined||song.vocalFX!==undefined||song.vocalClip!==undefined||song.vocalLatency!==undefined)&&!studioVocals.validate(song))return null;
   if(song.vocalLayers!==undefined && (!Array.isArray(song.vocalLayers)||song.vocalLayers.length>2||
     !song.vocalLayers.every(lane=>lane && typeof lane==='object' && !Array.isArray(lane) &&
-     Object.keys(lane).every(key=>['vocal','vocalFX','vocalClip','vocalSection'].includes(key)) &&
+     Object.keys(lane).every(key=>['vocal','vocalFX','vocalClip','vocalSection','vocalLatency'].includes(key)) &&
      (lane.vocalSection===undefined||integerIn(lane.vocalSection,0,song.scenes.length-1)) && studioVocals.validate(lane))))return null;
   if(song.voices!==undefined&&(!Array.isArray(song.voices)||song.voices.length!==3||!song.voices.every(v=>integerIn(v,0,voices.length-1))))return null;
   for(const [values,max] of [[song.drumBanks,drumSounds.length/kit.length-1],[song.padLevels,100]]){
@@ -7506,6 +7966,85 @@ const studioSong = (() => {
   '3/4':{bar:12,beat:4,numerator:3,denominatorPower:2,clocks:24},
   '6/8':{bar:12,beat:6,numerator:6,denominatorPower:3,clocks:36}};
  function meter(song){return meters[song?.meter??'4/4']}
+ // One continuous sixteenth-note timeline. A tempo event changes the slope
+ // without resetting musical time. A meter event starts a new numbered bar.
+ function validTimeline(song){
+  for(const [map,tempo] of [[song.tempoMap,true],[song.meterMap,false]]){
+   if(map===undefined)continue;
+   if(!Array.isArray(map)||map.length>maxSlots*steps)return false;
+   let last=tempo?-1:0;
+   for(const p of map){
+    if(!Number.isFinite(p?.step)||p.step<0||p.step<=last||p.step>maxSlots*steps)return false;
+    if(tempo){
+     if(!Number.isFinite(p.bpm)||p.bpm<48||p.bpm>144)return false;
+    }else if(!Number.isInteger(p.step)||!Object.hasOwn(meters,p.meter))return false;
+    last=p.step;
+   }
+  }
+  return true;
+ }
+ // Linked Sky scores still use integer BPM. Store a precise opening tempo
+ // in Studio when the MIDI or user value contains a fraction.
+ function setTempo(song,bpm){
+  song.bpm=Math.round(bpm);
+  const points=(song.tempoMap??[]).filter(p=>p.step>0);
+  if(bpm!==song.bpm)points.unshift({step:0,bpm});
+  if(points.length)song.tempoMap=points;
+  else delete song.tempoMap;
+ }
+ function timeline(song,loop=null){
+  const tempos=[{step:0,time:0,bpm:song.bpm}],signatures=[{step:0,number:1,name:song.meter??'4/4',...meter(song)}];
+  for(const p of song.tempoMap??[]){
+   const before=tempos.at(-1);
+   if(!p.step)before.bpm=p.bpm;
+   else tempos.push({...p,time:before.time+(p.step-before.step)*15/before.bpm});
+  }
+  for(const p of song.meterMap??[]){
+   const before=signatures.at(-1);
+   signatures.push({step:p.step,number:before.number+Math.ceil((p.step-before.step)/before.bar),name:p.meter,...meters[p.meter]});
+  }
+  function find(points,field,value){
+   let lo=0,hi=points.length;
+   while(lo+1<hi){const mid=(lo+hi)>>1;if(points[mid][field]<=value)lo=mid;else hi=mid}
+   return points[lo];
+  }
+  function linearTime(step){
+   const p=find(tempos,'step',step);
+   return p.time+(step-p.step)*15/p.bpm;
+  }
+  function linearPosition(time){
+   const p=find(tempos,'time',time);
+   return p.step+(time-p.time)*p.bpm/15;
+  }
+  const width=sectionSize(song),base=loop?.base??0;
+  const start=linearTime(base),cycle=linearTime(base+width)-start;
+  function seconds(step){
+   if(!loop||step<base)return linearTime(step);
+   const count=Math.floor((step-base)/width);
+   return count*cycle+linearTime(step-count*width);
+  }
+  function position(time){
+   if(!loop||time<start)return linearPosition(time);
+   const count=Math.floor((time-start)/cycle);
+   return count*width+linearPosition(time-count*cycle);
+  }
+  function barInfo(step){
+   const p=find(signatures,'step',step),offset=step-p.step;
+   const within=((offset%p.bar)+p.bar)%p.bar;
+   return {bar:p.bar,beat:p.beat,name:p.name,start:step-within,within,
+    number:p.number+Math.floor(offset/p.bar),beatNumber:1+Math.floor(within/p.beat)};
+  }
+  const span=(at,duration)=>seconds(at+duration)-seconds(at);
+  // A fade is linear in musical steps. Split it at tempo changes so that
+  // seeking into a fade, MIDI CC11, and both audio renders agree.
+  function after(at){
+   const time=delta=>span(at,delta);
+   const origin=loop?base+(at-base)%width:at;
+   time.breaks=tempos.filter(p=>p.step>origin&&p.step<origin+width).map(p=>p.step-origin);
+   return time;
+  }
+  return {seconds,position,span,barInfo,after,bpmAt:step=>find(tempos,'step',step).bpm};
+ }
  function swingAmount(song){return song.swing??(song.lofi?58:50)}
  function swingStep(song,step) { return step+(step%2?(swingAmount(song)-50)/50:0); }
  function onset(song,step,note){return note.offset===undefined?swingStep(song,step):step+note.offset}
@@ -7527,21 +8066,31 @@ const studioSong = (() => {
  }
  function scheduleExpression(audio,scene,at,stepSeconds,from=0){
   audio.expression.forEach((node,track)=>{
+   let previous;
    for(const point of expressionPoints(scene,track,from)){
-    const time=at+(point.step-from)*stepSeconds;
-    if(point.ramp)node.gain.linearRampToValueAtTime(point.value/127,time);
-    else node.gain.setValueAtTime(point.value/127,time);
+    const delta=point.step-from;
+    const time=at+(typeof stepSeconds==='function'?stepSeconds(delta):delta*stepSeconds);
+    if(point.ramp){
+     for(const cut of stepSeconds.breaks??[]){
+      if(cut<=previous.step-from||cut>=delta)continue;
+      const ratio=(cut+from-previous.step)/(point.step-previous.step);
+      const value=previous.value+ratio*(point.value-previous.value);
+      node.gain.linearRampToValueAtTime(value/127,at+stepSeconds(cut));
+     }
+     node.gain.linearRampToValueAtTime(point.value/127,time);
+    }else node.gain.setValueAtTime(point.value/127,time);
+    previous=point;
    }
   });
  }
  // Sample the envelope for ordinary MIDI players. Keep the last point even if
  // rounding reached its value early, so the exact endpoint survives interchange.
  function midiExpressionRamp(start,end){
-  const samples=[],ticks=(end.step-start.step)*24;
+  const samples=[],ticks=Math.ceil((end.step-start.step)*24);
   let last=start.value;
   for(let i=1;i<=ticks;i++){
    const value=Math.round(start.value+(end.value-start.value)*i/ticks);
-   if(value!==last||i===ticks)samples.push({step:start.step+i/24,value});
+   if(value!==last||i===ticks)samples.push({step:i===ticks?end.step:start.step+i/24,value});
    last=value;
   }
   return samples;
@@ -7568,11 +8117,18 @@ const studioSong = (() => {
    data.push(...delta(end-lastTick),255,47,0);
    return new Uint8Array([...bytes('MTrk'),...uint32(data.length),...data]);
   }
-  const micros = Math.round(60000000/song.bpm);
+  const micros = Math.round(60000000/timeline(song).bpmAt(0));
   const meta=[
    {tick:0,data:[255,81,3,...uint32(micros).slice(1)]},
    {tick:0,data:[255,88,4,meter(song).numerator,meter(song).denominatorPower,meter(song).clocks,8]}
   ];
+  for(const p of song.tempoMap??[])if(p.step>0&&p.step<songSteps(song)){
+   meta.push({tick:Math.round(p.step*stepTicks),data:[255,81,3,...uint32(Math.round(60000000/p.bpm)).slice(1)]});
+  }
+  for(const p of song.meterMap??[])if(p.step<songSteps(song)){
+   const m=meters[p.meter];
+   meta.push({tick:p.step*stepTicks,data:[255,88,4,m.numerator,m.denominatorPower,m.clocks,8]});
+  }
   if(steps!==meter(song).bar*2){
    const marker=bytes('Moonwake section steps='+steps);
    meta.push({tick:0,data:[255,1,marker.length,...marker]});
@@ -7646,7 +8202,7 @@ const studioSong = (() => {
   // Resolve retriggers first. All tracks, including the conductor, end together.
   let end=Math.round((song.lastSteps===undefined?columns.length:songSteps(song))*stepTicks);
   for(const events of channelEvents)for(const event of events)end=Math.max(end,event.tick);
-  const conductor=chunk('Moonwake Studio',meta);
+  const conductor=chunk('Moonwake Studio',meta.sort((a,b)=>a.tick-b.tick));
   const instruments = [...tracks.map((_,i) => song.layerStyles?.[i]?.name??voices[song.voices?.[i]??i].name),'Drums'];
   return new Blob([
    new Uint8Array([...bytes('MThd'),...uint32(6),...uint16(1),...uint16(5),...uint16(division)]),
@@ -7720,6 +8276,21 @@ const studioSong = (() => {
    if(!audio.ready)send.gain.value=amount;
    else send.gain.setTargetAtTime(amount,time,.012);
   }
+  // Simple EQ only needs three filters. Grow the chain when a wider EQ
+  // is first selected, then reuse its nodes during live slider changes.
+  if(eq.length>audio.filters.length){
+   const previous=audio.filters.at(-1)??audio.trim;
+   let next=audio.bass;
+   const extra=Array.from({length:eq.length-audio.filters.length},()=>audio.c.createBiquadFilter());
+   for(let i=extra.length-1;i>=0;i--){
+    const node=extra[i];
+    node.type='peaking'; // Start flat before joining the live signal path.
+    node.connect(next);next=node;
+   }
+   previous.disconnect(audio.bass);
+   previous.connect(next);
+   audio.filters.push(...extra);
+  }
   audio.filters.forEach((node,i)=>studioMix.configure(node,eq[i]??studioMix.band(),time));
   audio.bass.gain.setTargetAtTime(song.bass?5:0,time,.015);
   audio.treble.gain.setTargetAtTime(song.treble?4:0,time,.015);
@@ -7735,12 +8306,13 @@ const studioSong = (() => {
  function engine(context,song,live=false) {
   const audio = studio(context,song.reflections,true);
   const output=audio.bus;
+  audio.masterInput=output;
   audio.bass=context.createBiquadFilter();audio.bass.type='lowshelf';audio.bass.frequency.value=180;
   audio.treble=context.createBiquadFilter();audio.treble.type='highshelf';audio.treble.frequency.value=3200;
   audio.tape=context.createBiquadFilter();audio.tape.type='lowpass';audio.tape.Q.value=.707;
   audio.tape.frequency.value=song.lofi?3000:context.sampleRate/2;
   audio.trim=context.createGain();
-  audio.filters=Array.from({length:16},()=>context.createBiquadFilter());
+  audio.filters=Array.from({length:live?studioMix.bands(song).length:16},()=>context.createBiquadFilter());
   audio.sweepLow=context.createBiquadFilter();audio.sweepLow.type='lowpass';audio.sweepLow.Q.value=-3;
   audio.sweepHigh=context.createBiquadFilter();audio.sweepHigh.type='highpass';audio.sweepHigh.Q.value=-3;
   audio.sweepLow.frequency.value=context.sampleRate/2;audio.sweepHigh.frequency.value=0;
@@ -7769,12 +8341,18 @@ const studioSong = (() => {
   audio.lanes=song.muted.map((muted,i)=>gain(context,muted?0:(song.levels?.[i]??100)/100,audio.expression[i]));
   audio.padLanes=kit.map((_,i)=>gain(context,(song.padLevels?.[i]??100)/100,audio.lanes[3]));
   setTone(audio,song);audio.ready=true;
-  audio.echo.delayTime.value = 30/song.bpm;
-  if (live) audio.voices = new Set();
+  audio.echo.delayTime.value = 30/song.bpm-audio.echoOffset;
+  if (live) {
+   audio.voices = new Set();
+   // Mono notes on one part share a fixed pan. Keep the preview buses
+   // separate because playing a key bypasses its track's playback mute.
+   audio.playbackPans=new Map();
+   audio.previewPans=new Map();
+  }
   return audio;
  }
 
- function voice(audio,event,at,audition=false,offset=0) {
+ function voice(audio,event,at,audition=false,offset=0,durationSeconds) {
   const {c} = audio, {track,drum,midi:pitch} = event;
   const part = track === 3 ? kit[drum] : tracks[track];
   const source = c.createBufferSource();
@@ -7788,10 +8366,15 @@ const studioSong = (() => {
    source.loopEnd=source.buffer.duration;
    if(offset>=source.loopEnd)sampleOffset=source.loopStart+(offset-source.loopStart)%source.loopStart;
   }
-  const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
-  if (pan.pan) pan.pan.value = part.pan;
-  const lane=track===3 ? audio.padLanes[drum] : audio.lanes[track];
-  pan.connect(audition ? audio.groups[track] : lane);
+  const pans=audition?audio.previewPans:audio.playbackPans;
+  let pan=pans?.get(part);
+  if(!pan){
+   pan=c.createStereoPanner?c.createStereoPanner():c.createGain();
+   if(pan.pan)pan.pan.value=part.pan;
+   const lane=track===3?audio.padLanes[drum]:audio.lanes[track];
+   pan.connect(audition?audio.groups[track]:lane);
+   pans?.set(part,pan);
+  }
   const padLevel=track===3 ? (audio.padLevels?.[drum]??100)/100 : 1;
   const volume=part.level*((event.velocity??part.velocity)/part.velocity)*(audition?padLevel*(audio.levels?.[track]??100)/100:1);
   const level = gain(c,volume,pan);
@@ -7800,22 +8383,58 @@ const studioSong = (() => {
    level.gain.linearRampToValueAtTime(volume,at+.01);
   }
   source.connect(level);
-  startVoice(audio,source,at,() => { level.disconnect();pan.disconnect(); },sampleOffset);
+  startVoice(audio,source,at,() => { level.disconnect();if(!pans)pan.disconnect(); },sampleOffset);
   function release(when){
    const decay=patch?.bars ? .09 : .009;
    level.gain.setTargetAtTime(0,when,decay);
    source.stop(when+(patch?.bars ? .54 : .05));
   }
-  if(event.duration!==undefined)release(at+Math.max(0,event.duration*15/audio.bpm-offset));
+  if(event.duration!==undefined)release(at+Math.max(0,(durationSeconds??event.duration*15/audio.bpm)-offset));
   else if(patch?.sustain&&!event.held){
-   const length=audition?patch.partials[0][3]:.9*15/audio.bpm;
+   const length=audition?patch.partials[0][3]:durationSeconds??.9*15/audio.bpm;
    release(at+Math.max(0,length-offset));
   }
   return {source,level,at,release};
  }
 
+ // Keep one continuous offline graph so compressor, EQ and effect tails carry
+ // through each boundary. Only connect upcoming note sources as needed.
+ async function renderNotes(audio,song,columns,clock,batch){
+  const offline=audio.c;
+  const events=columns.flatMap((notes,i)=>notes.map(note=>{
+   const step=onset(song,i,note);
+   return {note,at:clock.seconds(step),duration:clock.span(step,note.duration??.9)};
+  }));
+  const schedule=({note,at,duration})=>voice(audio,note,at,false,0,duration);
+  const span=8,lead=.05,last=events.reduce((end,event)=>Math.max(end,event.at),0);
+  if(!batch||events.length<=128||last<=span||!offline.suspend||!offline.resume){
+   events.forEach(schedule);
+   return offline.startRendering();
+  }
+  // Reuse the source cleanup from live playback after each offline note ends.
+  audio.voices=new Set();
+  let next=0;
+  function scheduleThrough(time){
+   let end=next;
+   // Leave room for the rounded suspension time and preserve connection
+   // order when offsets place successive notes out of order.
+   for(let i=next;i<events.length;i++)if(events[i].at<time+lead)end=i+1;
+   while(next<end)schedule(events[next++]);
+  }
+  scheduleThrough(span);
+  const stages=[];
+  for(let boundary=span;boundary<=last;boundary+=span){
+   stages.push(offline.suspend(boundary).then(async()=>{
+    try{scheduleThrough(boundary+span)}
+    finally{await offline.resume()}
+   }));
+  }
+  const [rendered]=await Promise.all([offline.startRendering(),...stages]);
+  return rendered;
+ }
+
  const tail = 5;
- function musicEnd(song,columns){
+ function musicEnd(song,columns,clock=timeline(song)){
   let last=columns.length;
   // A held note in the final bar may outlast the arrangement and its usual
   // effects tail. Project note gates are bounded to 32 sixteenths.
@@ -7825,12 +8444,15 @@ const studioSong = (() => {
      last=Math.max(last,onset(song,i,note)+note.duration);
    }
   }
-  return last*15/song.bpm;
+  return clock.seconds(last);
  }
- async function wav(song,columns=plan(song),onLevels,stem) {
+ async function wav(song,columns=plan(song),onLevels,stem,{floating=false}={}) {
   const vocals=song.vocal||song.vocalLayers?await studioVocals.prepareLanes(song):[];
-  const rate = 44100, step = 15/song.bpm, end = Math.max(musicEnd(song,columns)+tail,...vocals.map(v=>v.at+v.buffer.duration+v.fx.offset/1000+.25));
-  const frames = Math.ceil(rate*end), offline = new OfflineAudioContext(2,frames,rate), audio = engine(offline,song);
+  const clock=timeline(song),rate = 44100, end = Math.max(musicEnd(song,columns,clock)+tail,...vocals.map(v=>v.at+v.buffer.duration+v.fx.offset/1000+.25));
+  // waveFile takes the last 'frames' samples. Render the master compressor's
+  // lookahead past the end so the first sample lines up with pre-master stems.
+  const extra=stem===undefined?compressorFrames(rate):0;
+  const frames = Math.ceil(rate*end), offline = new OfflineAudioContext(2,frames+extra,rate), audio = engine(offline,song);
   if(stem!==undefined){
    // Take the post-fader buses before the master trim, EQ, compressor and limiter.
    audio.out.disconnect();
@@ -7838,29 +8460,18 @@ const studioSong = (() => {
    const selected=typeof stem==='string'&&/^vocal[0-2]$/.test(stem)?audio.vocalPans[Number(stem.slice(-1))]:buses[stem];
    for(const bus of stem==='sum'?buses:[selected])bus.connect(offline.destination);
   }
-  song.order.forEach((section,slot)=>scheduleExpression(audio,song.scenes[section],slot*sectionSize(song)*step,step));
-  for(const v of vocals)studioVocals.play(audio,v.buffer,v.at,0,v.fx,false,Infinity,v.index);
-  columns.forEach((notes,i) => notes.forEach(note => voice(audio,note,onset(song,i,note)*step)));
+  song.order.forEach((section,slot)=>{
+   const base=slot*sectionSize(song);
+   scheduleExpression(audio,song.scenes[section],clock.seconds(base),clock.after(base));
+  });
+  // Schedule from song zero just like live playback. A negative correction
+  // can move an anchored take before its section without trimming its start.
+  for(const v of vocals)studioVocals.play(audio,v.buffer,0,-v.at,v.fx,false,Infinity,v.index);
   audio.out.gain.setValueAtTime(.8*studioMix.amp(song.mix?.master??0),end-.08);
-  audio.out.gain.linearRampToValueAtTime(0,end);
-  const rendered=await offline.startRendering();
-  if(stem!==undefined)return floatWave(rendered);
-  return waveFile(studioLimiter.render(rendered,song.mix),frames,onLevels);
- }
-
- // IEEE float stems retain headroom and share one sample origin and effects tail.
- function floatWave(buffer){
-  const size=buffer.length*8,header=new ArrayBuffer(56),view=new DataView(header);
-  const tag=(at,text)=>[...text].forEach((c,i)=>view.setUint8(at+i,c.charCodeAt(0)));
-  const u32=(at,v)=>view.setUint32(at,v,true),u16=(at,v)=>view.setUint16(at,v,true);
-  tag(0,'RIFF');u32(4,size+48);tag(8,'WAVE');tag(12,'fmt ');u32(16,16);u16(20,3);
-  u16(22,2);u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*8);u16(32,8);u16(34,32);
-  tag(36,'fact');u32(40,4);u32(44,buffer.length);tag(48,'data');u32(52,size);
-  const pcm=new Float32Array(buffer.length*2);
-  for(let ch=0;ch<2;ch++){
-   const data=buffer.getChannelData(ch);for(let i=0;i<data.length;i++)pcm[2*i+ch]=data[i];
-  }
-  return new Blob([header,pcm],{type:'audio/wav'});
+  audio.out.gain.linearRampToValueAtTime(0,end+extra/rate);
+  const rendered=await renderNotes(audio,song,columns,clock,stem===undefined);
+  const master=stem===undefined;
+  return waveFile(master?studioLimiter.render(rendered,song.mix):rendered,frames,onLevels,!master||floating);
  }
 
  // A closing variation keeps the lift's key and voices, leaves space
@@ -7920,7 +8531,7 @@ const studioSong = (() => {
   addEnding(song);return song;
  }
  function surprise(song) {
-  delete song.sectionSteps;delete song.lastSteps;
+  delete song.sectionSteps;delete song.lastSteps;delete song.tempoMap;delete song.meterMap;
   const pick=items=>items[Math.floor(Math.random()*items.length)];
   song.bpm=pick([68,72,74,76,78,80,82,84]);
   song.lofi=true;
@@ -7941,7 +8552,7 @@ const studioSong = (() => {
   if(!keepOrder)addEnding(song);
  }
 
- return {separateSlot,sectionSize,songSteps,musicEnd,expressionPoints,midiExpressionRamp,scheduleExpression,meter,voices,drumSounds,drumSound,setTone,swingAmount,swingStep,onset,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
+ return {timeline,setTempo,validTimeline,separateSlot,sectionSize,songSteps,musicEnd,expressionPoints,midiExpressionRamp,scheduleExpression,meter,voices,drumSounds,drumSound,setTone,swingAmount,swingStep,onset,skyLine,surprise,createWorldSurprise,steps,rows,drumSteps,sections,maxSlots,tracks,kit,tail,create,validate,pitches,importLayer,exportLayer,matchesSky,magicBeat,plan,midi,engine,voice,wav};
 })();
 
 // One active EQ at a time. Each mode retains its settings in the project.
@@ -8213,6 +8824,323 @@ function mountStudioRoll(getLine,labelPitch,apply,canEdit,{getWidth,getMeter,get
  return refresh;
 }
 
+// Controller identities stay on this browser. A project file never grants
+// hardware access or enables an external device when another musician opens it.
+function studioMidiLearn(getProject,apply){
+ const key='moonwake.studio.midiLearn.v1',target=$('learnTarget'),learn=$('midiLearn'),forget=$('midiForget');
+ const status=$('learnStatus'),channel=$('midiChannel'),controls=new Map();
+ for(let i=0;i<16;i++)channel.add(new Option('Channel '+(i+1),i));
+ function control(id,name,read,write,pan=false){
+  controls.set(id,{name,read,write,pan});target.add(new Option(name,id));
+ }
+ ['Starline 1','Starline 2','Starline 3','Drums'].forEach((name,i)=>{
+  control('volume'+i,name+' volume',s=>s.levels?.[i]??100,(s,v)=>(s.levels??=[100,100,100,100])[i]=v);
+  control('pan'+i,name+' pan',s=>s.mix?.pans?.[i]??0,(s,v)=>((s.mix??={}).pans??=[0,0,0,0])[i]=v,true);
+ });
+ control('music','MIDI master',s=>s.mix?.music??100,(s,v)=>(s.mix??={}).music=v);
+ control('blend','Music / drum balance',s=>s.mix?.blend??0,(s,v)=>(s.mix??={}).blend=v,true);
+ // Bank select, data entry, sustain, RPN/NRPN and channel mode have special
+ // meanings. A learn operation must never swallow those messages.
+ const usable=cc=>Number.isInteger(cc)&&cc>0&&cc<120&&![6,32,38,64,96,97,98,99,100,101].includes(cc);
+ const mappings=new Map(),pickup=new Map();
+ let learning=false,temporary=false;
+ try{
+  for(const binding of JSON.parse(localStorage.getItem(key)??'[]')){
+   if(controls.has(binding?.id)&&typeof binding.port==='string'&&Number.isInteger(binding.ch)&&
+     binding.ch>=0&&binding.ch<16&&usable(binding.cc))mappings.set(binding.id,binding);
+  }
+ }catch{/* Invalid browser preferences leave the mixer usable. */}
+ function persist(){
+  try{localStorage.setItem(key,JSON.stringify([...mappings.values()]));temporary=false}
+  catch{temporary=true}
+ }
+ function show(message){
+  const binding=mappings.get(target.value);
+  forget.disabled=!binding||learning;
+  learn.setAttribute('aria-pressed',learning);
+  learn.textContent=learning?'Cancel learning':'Learn';
+  const description=binding?(binding.name||'Controller')+' · channel '+(binding.ch+1)+' · CC '+binding.cc:'Unassigned';
+  status.textContent=(message||description)+(temporary?' · Session only, storage unavailable.':'');
+ }
+ function reset(){learning=false;pickup.clear();show()}
+ learn.onclick=()=>{learning=!learning;show(learning?'Waiting for a controller knob or fader…':'')};
+ target.onchange=()=>{learning=false;show()};
+ forget.onclick=()=>{mappings.delete(target.value);pickup.delete(target.value);persist();show()};
+ function receive(port,ch,cc,value){
+  if(!usable(cc)||!Number.isInteger(value)||value<0||value>127)return;
+  const old=[...mappings.values()].find(item=>item.port===port.id&&ch===item.ch&&cc===item.cc);
+  if(learning){
+   if(old)mappings.delete(old.id);
+   const id=target.value;
+   mappings.set(id,{id,port:port.id,name:port.name,ch,cc});
+   persist();reset();pickup.set(id,{previous:value});return;
+  }
+  if(!old)return;
+  const id=old.id,control=controls.get(id),song=getProject(),current=control.read(song);
+  const expected=control.pan?64+Math.round(current*(current<0?64:63)/100):Math.round(current*127/100);
+  const state=pickup.get(id)??{};
+  // Re-arm pickup when the project changes, or a fader is edited by hand.
+  const active=state.song===song&&state.written===current;
+  const crosses=state.previous!==undefined&&(state.previous-expected)*(value-expected)<=0;
+  if(!active&&Math.abs(value-expected)>1&&!crosses){
+   pickup.set(id,{previous:value});
+   show(control.name+' · move CC '+cc+' to '+expected+' (now '+value+')');return;
+  }
+  const next=control.pan?Math.round((value-64)*100/(value<64?64:63)):Math.round(value*100/127);
+  if(next!==current)apply(id,control,next);
+  pickup.set(id,{song,written:next,previous:value});
+  show(control.name+' · CC '+cc+' · '+next+'%');
+ }
+ reset();
+ return {receive,reset};
+}
+
+// Convert the audio clock into Web MIDI's high-resolution performance clock.
+// Short scheduling windows let us cancel notes when a track or port changes.
+function midiClockStamp(context){
+ const stamp=context.getOutputTimestamp?.();
+ if(stamp?.performanceTime>0&&Number.isFinite(stamp.contextTime))return stamp;
+}
+function midiTimestamp(c,at,useOutputClock=true){
+ const stamp=useOutputClock&&midiClockStamp(c),now=performance.now();
+ if(stamp){
+  return Math.max(now,stamp.performanceTime+1000*(at-stamp.contextTime));
+ }
+ return now+Math.max(0,at-c.currentTime)*1000;
+}
+// The input timestamp describes the performance even if the browser was
+// busy drawing the piano roll when it dispatched several messages at once.
+function midiInputTime(context,stamp){
+ const now=performance.now();
+ if(!(stamp>0&&stamp<=now&&stamp>=now-2000))return context.currentTime;
+ const out=midiClockStamp(context);
+ if(out){
+  return out.contextTime+(stamp-out.performanceTime)/1000;
+ }
+ return context.currentTime+(stamp-now)/1000;
+}
+function studioMidiOutput(getSong,isMuted,refresh){
+ const pick=$('midiOut'),panic=$('midiPanic'),status=$('midiSendStatus'),only=$('midiExternalOnly');
+ const routes=[0,1,2,9],playing=new Map(),used=new Set(),lastMix=new Map(),queue=[];
+ let ports=[],port=null;
+ function routed(track){return !!port&&routes[track]!==-1}
+ function externalOnly(track){return only.checked&&routed(track)}
+ function silence(hard=false){
+  queue.length=0;
+  if(port){
+   try{port.clear()}catch{}
+   for(const note of playing.values()){
+    try{port.send([128|note.ch,note.pitch,0])}catch{}
+   }
+   for(const ch of used){
+    try{
+     port.send([176|ch,64,0]);port.send([176|ch,123,0]);port.send([176|ch,11,127]);
+     if(hard)port.send([176|ch,120,0]);
+    }catch{}
+   }
+  }
+  used.clear();playing.clear();lastMix.clear();
+ }
+ function detach(message,hard=false){
+  const old=port;silence(hard);port=null;
+  if(old)old.close?.()?.catch(()=>{});
+  pick.value='';panic.disabled=true;only.checked=$('midiForward').checked=false;
+  status.textContent=message;
+  if(old)refresh();
+ }
+ function send(bytes,when){
+  if(!port)return;
+  try{port.send(bytes,when);used.add(bytes[0]&15)}
+  catch{detach('MIDI send failed. Local instruments restored. Select an output to retry.')}
+ }
+ function sync(){
+  if(!port)return;
+  const song=getSong();
+  for(const ch of used){
+   const i=routes.indexOf(ch);
+   if(i<0)continue;
+   const volume=song.muted[i]||isMuted()?0:(song.levels?.[i]??100)*studioMix.balance(song,i);
+   // Avoid flooding a serial MIDI link with unchanged fader values.
+   const level=Math.round(volume*127/100),pan=Math.round(((song.mix?.pans?.[i]??0)+100)*127/200);
+   const last=lastMix.get(ch);
+   if(last?.level!==level)send([176|ch,7,level]);
+   if(last?.pan!==pan)send([176|ch,10,pan]);
+   if(port)lastMix.set(ch,{level,pan});
+  }
+ }
+ function prepare(ch){
+  if(used.has(ch))return;
+  used.add(ch);sync();
+ }
+ function attach(access){
+  ports=Array.from(access.outputs?.values()??[]).filter(p=>p.state!=='disconnected');
+  if(port&&!ports.includes(port))detach('Output disconnected. Choose a device to resume.');
+  pick.replaceChildren(new Option('Off',''));
+  for(const p of ports)pick.add(new Option(p.name||'MIDI output',p.id));
+  pick.value=port?.id??'';
+  if(!port&&!ports.length)status.textContent='No connected MIDI output.';
+ }
+ pick.onchange=()=>{
+  const next=ports.find(p=>p.id===pick.value);
+  detach('MIDI output off.');
+  if(!next)return;
+  port=next;pick.value=next.id;panic.disabled=false;
+  status.textContent='Sending to '+(port.name||'MIDI output')+'.';
+  refresh();
+ };
+ ['Starline 1','Starline 2','Starline 3','Drums'].forEach((name,i)=>{
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent=name+' send';select.id='sendChannel'+i;
+  select.add(new Option('Off',-1));
+  for(let n=0;n<16;n++)select.add(new Option('Channel '+(n+1),n));
+  select.value=routes[i];label.append(select);$('midiRoutes').append(label);
+  select.onchange=()=>{
+   const next=+select.value;
+   if(next!==-1&&routes.some((ch,t)=>t!==i&&ch===next)){
+    select.value=routes[i];status.textContent='Channel already assigned. Choose a different channel.';return;
+   }
+   silence();routes[i]=next;refresh();
+   status.textContent=name+(next===-1?' send off.':' sends on channel '+(next+1)+'.');
+  };
+ });
+ only.onchange=refresh;
+ panic.onclick=()=>detach('All routed notes stopped. MIDI output off.',true);
+ function audible(track){
+  const song=getSong();
+  return routed(track)&&!isMuted()&&!song.muted[track]&&song.levels?.[track]!==0&&studioMix.balance(song,track)>1e-6;
+ }
+ function noteFor(event){
+  const {track,drum}=event,song=getSong();
+  if(!audible(track))return;
+  const ch=routes[track],pitch=event.midi??studioSong.drumSound(song,drum).midi;
+  const weight=track===3?(song.padLevels?.[drum]??100)/100:1;
+  if(!weight)return;
+  return {track,ch,pitch,key:128*ch+pitch,velocity:Math.max(1,Math.round(event.velocity*weight))};
+ }
+ function release(note,when){
+  if(playing.get(note.key)!==note)return;
+  playing.delete(note.key);send([128|note.ch,note.pitch,0],when);
+ }
+ function attack(note,when){
+  if(!audible(note.track))return;
+  const prior=playing.get(note.key);
+  if(prior)release(prior,when);
+  prepare(note.ch);
+  if(!port)return;
+  playing.set(note.key,note);send([144|note.ch,note.pitch,note.velocity],when);
+ }
+ function live(event,external=false){
+  if(external&&!$('midiForward').checked)return;
+  const note=noteFor(event);if(!note)return;
+  attack(note);
+  const off=()=>release(note);
+  if(event.track===3)setTimeout(off,90);
+  return off;
+ }
+ function schedule(event,at,gate){
+  const note=noteFor(event);
+  if(note)queue.push({at,note},{at:at+gate,note,off:true});
+ }
+ function expression(scene,at,step,from=0){
+  if(!port)return;
+  routes.forEach((ch,i)=>{
+   if(ch<0)return;
+   let previous;
+   for(const point of studioSong.expressionPoints(scene,i,from)){
+    for(const sample of point.ramp?studioSong.midiExpressionRamp(previous,point):[point]){
+     const delta=sample.step-from;
+     queue.push({at:at+(typeof step==='function'?step(delta):delta*step),cc:[176|ch,11,Math.round(sample.value)]});
+    }
+    previous=point;
+   }
+  });
+ }
+ async function prepareClock(context,isStarting){
+  if(!port||!context.getOutputTimestamp)return;
+  // Let the output clock advance past its initial frame before choosing the
+  // transport origin. Keep the fallback clock for the run if it never starts.
+  const deadline=performance.now()+250;
+  while(context.state==='running'&&isStarting()){
+   if(midiClockStamp(context)?.contextTime>0)return true;
+   if(performance.now()>=deadline)break;
+   await new Promise(resolve=>setTimeout(resolve,12));
+  }
+  return false;
+ }
+ function flush(context,useOutputClock){
+  if(!port||!queue.length)return;
+  // A previous gate must never silence a later attack of the same pitch.
+  queue.sort((a,b)=>a.at-b.at||Number(!!b.off)-Number(!!a.off));
+  while(queue.length&&queue[0].at<=context.currentTime+.055){
+   const {at,cc,note,off}=queue.shift(),when=midiTimestamp(context,at,useOutputClock);
+   if(cc){prepare(cc[0]&15);send(cc,when)}
+   else if(off)release(note,when);
+   else if(at>=context.currentTime-.05)attack(note,when);
+  }
+ }
+ return {attach,detach,live,expression,flush,prepareClock,schedule,silence,sync,externalOnly};
+}
+
+// Measure the path that actually returns through the selected input. Two
+// matching sweeps reject unrelated music, speech and single accidental clicks.
+const studioLoopback=(()=>{
+ const duration=.016,separation=.65,limit=.5;
+ function sweep(rate){
+  return Float32Array.from({length:Math.round(rate*duration)},(_,i)=>{
+   const t=i/rate,window=Math.sin(Math.PI*t/duration)**2;
+   return .045*window*Math.sin(2*Math.PI*t*(450+3400*t/duration));
+  });
+ }
+ function estimate(samples,rate){
+  const reference=sweep(rate),n=reference.length,span=Math.round(limit*rate);
+  const norm=reference.reduce((sum,x)=>sum+x*x,0);
+  function locate(start){
+   if(samples.length<start+span+n)return null;
+   let peak=0,best=-1,energy=0;
+   for(let i=0;i<n;i++)energy+=samples[start+i]**2;
+   for(let offset=0;offset<=span;offset++){
+    const k=start+offset;
+    if(offset)energy+=samples[k+n-1]**2-samples[k-1]**2;
+    if(energy<1e-7)continue;
+    let dot=0;
+    for(let i=0;i<n;i++)dot+=reference[i]*samples[k+i];
+    const score=Math.abs(dot)/Math.sqrt(norm*energy);
+    if(score>peak){peak=score;best=offset}
+   }
+   return peak>=.72?best:null;
+  }
+  const first=locate(0),second=locate(Math.round(separation*rate));
+  if(first===null||second===null||Math.abs(first-second)>rate*.002)return null;
+  return Math.round(5000*(first+second)/rate)/10;
+ }
+ async function measure(input,signal,masterInput){
+  const c=input.context,recorder=await studioCapture.prepare(input);
+  let source,samples;
+  try{
+   signal.throwIfAborted();
+   const chirp=sweep(c.sampleRate),second=Math.round(c.sampleRate*separation);
+   source=c.createBufferSource();source.buffer=c.createBuffer(1,second+chirp.length,c.sampleRate);
+   source.buffer.copyToChannel(chirp,0);source.buffer.copyToChannel(chirp,0,second);
+   // Include the master's actual compression and limiter delay. Keep the
+   // return silent so the loopback cannot feed back through the monitor.
+   source.connect(masterInput);
+   const at=c.currentTime+.12;
+   recorder.begin(at,1.24);source.start(at);
+   await new Promise((resolve,reject)=>{
+    const cancel=()=>{clearTimeout(timer);reject(signal.reason)};
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve()},1560);
+    signal.addEventListener('abort',cancel,{once:true});
+   });
+  }finally{
+   if(source){try{source.stop()}catch{}source.disconnect()}
+   const data=recorder.finish();
+   if(!signal.aborted&&data)samples=studioVocals.decode(data);
+  }
+  return samples?estimate(samples,24000):null;
+ }
+ return {measure,estimate,sweep};
+})();
+
 // Optional playing surfaces. The Studio owns the selected voice, recorder and
 // transport, so frets, bars and contacts produce ordinary editable MIDI notes.
 function createInstrumentRack({voices,choose,play,performanceButton,pitchName}){
@@ -8387,7 +9315,7 @@ function mountStudioHelp(){
    ['Work on the full song','Play the loudest section. Preamp sets the level going into the master processing. Master gain sets the output level.'],
    ['Shape and compare','Apply a preset or adjust the equalizer. The graph runs from bass on the left to treble on the right. Compare unprocessed lets you audition the EQ, preamp and limiter bypassed.'],
    ['Limiter and meters','The ceiling sets the maximum output the limiter targets. Gain reduction shows how much it is turning peaks down. If it stays high, reduce Preamp.'],
-   ['Measure or export','Measure full mix checks the rendered song. LUFS describes overall loudness and dBTP estimates peak level. Export stem WAV saves a selected pre-master part. The WAV button exports the mastered song.']]],
+   ['Measure or export','Measure full mix checks the rendered song. LUFS describes overall loudness and dBTP estimates peak level. Export stem WAV saves a selected pre-master part. WAV saves a 16-bit master. Export 32-bit float WAV keeps the full precision of the mastered mix for further editing.']]],
   decks:['DJ turntables',[
    ['Cue and jump','Opening cue starts the beginning. Final cue plays the closing bar. Turn a platter to seek, or use Left and Right on a focused platter to move by a beat.'],
    ['Hot cue','Choose a beat jump size and use − or + to move. Set hot cue remembers a position in this project. Go to hot cue recalls it.'],
@@ -8438,7 +9366,7 @@ function mountStudioHelp(){
  const keyboard = {step:0,midi:0};
  let manualKeyBase=[null,null,null],lastKeyHome,lastKeyboardSpelling;
  let instrumentPlayer;
- let project, columns, audio, starting, timer, transport;
+ let project, columns, timeline, audio, starting, timer, transport;
  let mixerBus=null,soloChannel=-1,compareMaster=false,soundTrial=null;
  const monitorSong=()=>compareMaster?{...project,eqMode:'simple',eq:[0,0,0],mix:{...project.mix,trim:0,limiter:false}}:project;
  const mixChannel=()=>mixerBus??selectedLayer;
@@ -8490,7 +9418,7 @@ function mountStudioHelp(){
   if(project.skySlotEditing && project.order[mapSlot]===mapSection && changes.some(Boolean)){
    mapSection=selectedSection=studioSong.separateSlot(project,mapSlot);editSlot=mapSlot;
   }
-  project.bpm=source.bpm;
+  if(project.bpm!==source.bpm)studioSong.setTempo(project,source.bpm);
   project.layerStyles=tracks.map((_,track)=>{
    const i=(track-world+tracks.length)%tracks.length;
    if(changes[track])studioSong.importLayer(project,mapSection,track,changes[track]);
@@ -8544,13 +9472,18 @@ function mountStudioHelp(){
   const old=container.querySelector('.songPlayhead:not([hidden])');
   const next=slot>=0?container.children[slot]?.querySelector('.songPlayhead'):null;
   if(old&&old!==next)old.hidden=true;
-  if(next){next.hidden=false;next.style.left=(clamp(pos,0,steps)/steps*100)+'%'}
+  if(next){
+   if(next.hidden)next.hidden=false;
+   const percent=(clamp(pos,0,steps)/steps*100)+'%';
+   if(next.classList.contains('movingPlayhead'))next.style.transform='translateX(calc('+percent+' - 1px))';
+   else next.style.left=percent;
+  }
  }
  onSkyMapPosition=(pos)=>{
   if(!$('skySongMap').hidden&&mode.hidden)markPosition($('mapSlots'),mapAudible&&mapWorld===world&&pos>=0?mapSlot:-1,pos);
  };
  let mapFrame=0,lastMapEdit='',mapMotion,lineMotion,exitCanvas;
- function motionAllowed(){return !matchMedia('(prefers-reduced-motion: reduce)').matches}
+ function motionAllowed(){return !reduced}
  function animateSection(direction){
   lineMotion?.cancel();exitCanvas?.remove();
   if(!motionAllowed())return;
@@ -8683,11 +9616,15 @@ function mountStudioHelp(){
  function textStatus(message) {
   $('studioStatus').textContent = message;
  }
- function remember() {
-  // Share immutable PCM strings across history snapshots.
+ function projectSnapshot(){
+  // Share immutable PCM with history and in-flight exports.
   const {vocal,vocalLayers,...rest}=project,snapshot=structuredClone(rest);
   if(vocalLayers)snapshot.vocalLayers=vocalLayers.map(({vocal,...edits})=>({...structuredClone(edits),...(vocal?{vocal}:{})}));
   if(vocal)snapshot.vocal=vocal;
+  return snapshot;
+ }
+ function remember() {
+  const snapshot=projectSnapshot();
   if(linkedProjects.has(project))linkedProjects.add(snapshot);history.push(snapshot);
   if (history.length > 40) history.shift();
   redo.length = 0;
@@ -8725,7 +9662,7 @@ function mountStudioHelp(){
  const takingAudio=()=>!!(capture||starting?.taking);
  function journalTake(){
   const prefix=partialPrefix+new Date().toISOString()+'|'+boothIndex+'|'+(crypto.randomUUID?.()??Math.random())+'|';
-  const entry={prefix,count:0,failed:false,ready:Promise.resolve()};
+  const entry={prefix,count:0,latency:inputLatency(),failed:false,ready:Promise.resolve()};
   // A second tab should not offer a recording that is still in progress.
   if(navigator.locks){
    const hold=new Promise(resolve=>entry.release=resolve);
@@ -8738,7 +9675,7 @@ function mountStudioHelp(){
    entry.ready=entry.ready.then(()=>{
     if(entry.failed)return;
     return takeStore('readwrite',store=>{
-     if(!i)store.add({snapshot,rate},prefix);
+     if(!i)store.add({snapshot,rate,latency:entry.latency},prefix);
      return store.add(block,prefix+String(i).padStart(4,'0'));
     });
    }).catch(()=>{
@@ -8771,7 +9708,7 @@ function mountStudioHelp(){
     const data=studioVocals.encode(samples,header.rate);
     if(!data||takingAudio()||mode.hidden)return;
     const lane=recordingLane(loaded,index,true);
-    replaceTake(lane,data);
+    replaceTake(lane,data,header.latency);
     pendingTakes.set(prefix,{prefix,index,data});
     if(!openProject(loaded))return;
     choices.selectedOptions[0].remove();banner.hidden=!choices.length;
@@ -8801,6 +9738,19 @@ function mountStudioHelp(){
  window.addEventListener('beforeunload',event=>{
   if(pendingSave){event.preventDefault();event.returnValue='';}
  });
+ function takeBlob(recordings,hasLayers){
+  if(!hasLayers)return new Blob([recordings[0]]);
+  // PCM strings are base64. Keep the existing JSON array on disk without
+  // assembling all the takes into one temporary string.
+  const parts=['['];
+  recordings.forEach((take,index)=>{
+   if(index)parts.push(',');
+   if(take==null)parts.push('null');
+   else parts.push('"',take,'"');
+  });
+  parts.push(']');
+  return new Blob(parts);
+ }
  async function save() {
   const generation=++saveGeneration;
   if(audioUnavailable){setSaveStatus(recoveryWarning,true);return}
@@ -8816,7 +9766,7 @@ function mountStudioHelp(){
     setSaveStatus('Saving vocal takes…');
     if(!cachedTake||recordings.length!==cachedTake.recordings.length||recordings.some((data,i)=>data!==cachedTake.recordings[i])){
      const id=crypto.randomUUID?.()??(Date.now()+'-'+Math.random());
-     const blob=new Blob([hasLayers?JSON.stringify(recordings):vocal]);
+     const blob=takeBlob(recordings,hasLayers);
      cachedTake={recordings,id,ready:takeStore('readwrite',store=>store.put(blob,id))};
     }
     const take=cachedTake;
@@ -8851,6 +9801,7 @@ function mountStudioHelp(){
   steps=studioSong.sectionSize(project);drumSteps=steps/2;
   beatWidth=drumSteps===12?studioSong.meter(project).beat:4;
   keyboard.step=Math.min(keyboard.step,steps-1);
+  timeline=studioSong.timeline(project);
   columns=studioSong.plan(project);
   const loop=transport?.loop;
   if(loop?.slot===-1)loop.detached=studioSong.plan({...project,order:[loop.section]});
@@ -8863,6 +9814,7 @@ function mountStudioHelp(){
  }
  function restore(from,to,message) {
   if (!from.length) return;
+  controller.reset();flushMixer();
   endGesture();
   stop();
   const slot=editSlot,wasSlotEdit=project.skySlotEditing;
@@ -8882,7 +9834,7 @@ function mountStudioHelp(){
  function redoEdit() { restore(redo,history,'Change redone'); }
  function currentTime() {
   if (!transport) return null;
-  const raw = Math.max(transport.offset,(audio.c.currentTime-transport.start)/transport.step);
+  const raw = Math.max(transport.offset,transport.clock.position(audio.c.currentTime-transport.start));
   if(transport.loop){
    const {slot,section}=transport.loop;
    return {slot,section,position:raw%steps,ended:false};
@@ -8902,10 +9854,17 @@ function mountStudioHelp(){
  }
  function showMode(studio,focus=true) {
   // Keep one set of controls and restore the sky's original keyboard order.
-  if (studio) mode.prepend(header);
-  else $('sky').after(header);
+  const transportBar=$('mobileTransport');
+  if (studio) {
+   mode.prepend(header);
+   if(appWindow)header.querySelector('.studioActions').before(transportBar);
+  } else {
+   if(header.contains(transportBar))mode.prepend(transportBar);
+   $('sky').after(header);
+  }
   instrument.hidden = studio;
   mode.hidden = !studio;
+  studioVocals.setCacheEnabled(studio);
   document.body.classList.toggle('studioMode',studio);
   if (focus && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
    const content = studio ? mode.querySelector('.studioContent') : $('scene');
@@ -8961,7 +9920,7 @@ function mountStudioHelp(){
       if((data.takeSizes && data.takeSizes[i]!== (take?.length??0)) ||
          !studioVocals.validate({...lane,vocal:take})){
        audioUnavailable=true;
-       delete lane.vocalClip;delete lane.vocalSection;
+       delete lane.vocalClip;delete lane.vocalSection;delete lane.vocalLatency;
       }else if(take)lane.vocal=take;
      });
      if(!audioUnavailable)cachedTake={id:data.takeRef,recordings:recordings.map(x=>x??undefined),ready:Promise.resolve()};
@@ -9044,6 +10003,7 @@ function mountStudioHelp(){
   const running=currentTime();
   if(running)selectSlot(running.slot,running.position);
   if(playing)pause();
+  retireSkyAudio();
   if (panel.open) panel.close();
   if (!$('tintMenu').hidden) $('openTint').click();
   showMode(true);
@@ -9058,6 +10018,7 @@ function mountStudioHelp(){
  }
  function closeMode(focus=true,copying=false,slotEditing=false) {
   if (mode.hidden) return;
+  cancelImport();
   if($('soundLibrary').open)$('soundLibrary').close();
   endGesture();
   disconnectInputs();leaveBooth();
@@ -9074,12 +10035,16 @@ function mountStudioHelp(){
   if(shared){recording=false;releasePerformance()}else stop(tail);
   if (!shared && audio) {
    const previous = audio;
+   rememberOutputHealth(previous.c);
    audio = null;showReduction(0);showOutputPeak(-Infinity);
    const close = () => previous.c.close().catch(() => {});
    if (tail) setTimeout(close,350);
    else close();
   }
   showMode(false,focus);
+  preparedKeys=null;
+  warmAudio=null;
+  clearTimeout(warmTimer);
   if(focus && !isListening() && !replyingTo){
    if(slotEditing)project.skySlotEditing=true;else delete project.skySlotEditing;
    const slot=time?.slot??slotFor(returnSection);
@@ -9097,10 +10062,71 @@ function mountStudioHelp(){
   if (resume&&!shared) begin(time.position);
  }
 
- async function getAudio() {
+ // Prepare just the selected octave while the instrument is idle. Do not
+ // open an output or synthesize extra samples alongside a running mixer.
+ let preparedKeys=null;
+ function prepareKeys(){
+  if(audio||starting||transport||!window.AudioBuffer||!window.requestIdleCallback)return;
+  const voice=project.voices?.[selectedLayer]??selectedLayer;
+  const base=keyBase,bpm=project.bpm;
+  if(preparedKeys?.base===base&&preparedKeys.voice===voice&&preparedKeys.bpm===bpm)return;
+  const cache=preparedKeys={base,voice,bpm,samples:new Map(),c:{
+   createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})
+  }};
+  const room=prepareRoom();
+  let pitch=Math.max(21,base);
+  function prepareOne(deadline){
+   if(preparedKeys!==cache||mode.hidden||audio||starting||document.hidden)return;
+   try{
+    while(deadline.timeRemaining()>5){
+     if(pitch<=Math.min(108,base+12))studioVoices.sample(cache,studioSong.voices,voice,pitch++);
+     else if(room.next().done)return;
+    }
+   }catch{preparedKeys=null;return} // Synthesize on demand in older browsers.
+   requestIdleCallback(prepareOne);
+  }
+  requestIdleCallback(prepareOne);
+ }
+ // In the installed touch app, arm the instrument when the player stops
+ // scrolling on the keyboard. Never open a mic or start the transport here.
+ // A real performance takes ownership before any await, so scrolling away
+ // or an expiring warmup cannot close a playing or recording mixer.
+ const touchControls=matchMedia('(pointer:coarse)');
+ const lightTouch=touchControls.matches&&(navigator.hardwareConcurrency<=4||navigator.deviceMemory<=2);
+ let useBufferedOutput=false;
+ function rememberOutputHealth(context){
+  // Never tear down a song, a held key or a recording to change buffers.
+  // Back off on the next Studio output for the rest of this launch.
+  if(context.playbackStats?.underrunEvents>0)useBufferedOutput=true;
+ }
+ let warmAudio=null,warmTimer;
+ function retireWarmAudio(){
+  if(!warmAudio||audio!==warmAudio)return;
+  const unused=warmAudio;
+  rememberOutputHealth(unused.c);
+  warmAudio=audio=null;
+  unused.c.close().catch(()=>{});
+ }
+ new IntersectionObserver(entries=>{
+  const visible=entries.at(-1).intersectionRatio>=.5;
+  clearTimeout(warmTimer);
+  if(!visible){retireWarmAudio();return}
+  if(!appWindow||!touchControls.matches)return;
+  warmTimer=setTimeout(()=>{
+   if(mode.hidden||document.hidden||muted||audio||starting||transport||!navigator.userActivation?.hasBeenActive)return;
+   const pending=getAudio(true),candidate=audio;
+   pending.catch(()=>{if(audio===candidate)retireWarmAudio()});
+   warmTimer=setTimeout(retireWarmAudio,15000);
+  },250);
+ },{root:mode,threshold:.5}).observe($('keyWindow'));
+ async function getAudio(warm=false) {
   if (!audio || audio.c.state === 'closed') {
-   const context = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
+   const context = liveAudioContext(!useBufferedOutput);
    audio = studioSong.engine(context,project,true);
+   if(preparedKeys){
+    audio.samples=preparedKeys.samples;
+    preparedKeys=null;
+   }
    if(soloChannel>=0||compareMaster)studioSong.setTone(audio,monitorSong(),soloChannel);
    const output=$('audioOutput');
    if(output.value&&context.setSinkId){
@@ -9119,6 +10145,7 @@ function mountStudioHelp(){
    });
   }
   const current = audio;
+  warmAudio=warm?current:null;
   if (current.c.state !== 'running') {
    // Some in-app browsers never settle resume() until a second gesture.
    // Keep Play and Record available for that gesture.
@@ -9131,12 +10158,14 @@ function mountStudioHelp(){
   }
   await Promise.all([current.limiterReady,current.outputReady]);
   if ((mode.hidden&&!isStudioSky()) || audio !== current) return null;
+  current.performanceReady=true;
   return current;
  }
  function syncMixer() {
   if (!audio) return;
+  if(transport)transport.nextKeyPaint=0;
   const now = audio.c.currentTime;
-  project.muted.forEach((muted,i) => audio.lanes[i].gain.setTargetAtTime(muted ? 0 : (project.levels?.[i]??100)/100,now,.012));
+  project.muted.forEach((muted,i) => audio.lanes[i].gain.setTargetAtTime(muted||midiOut.externalOnly(i) ? 0 : (project.levels?.[i]??100)/100,now,.012));
   studioSong.setTone(audio,monitorSong(),soloChannel);
   if(soundTrial){
    if(soundTrial.drum===undefined){
@@ -9145,13 +10174,15 @@ function mountStudioHelp(){
     audio.drumBanks=kit.map((_,i)=>i===soundTrial.drum?soundTrial.bank:project.drumBanks?.[i]??0);
    }
   }
+  midiOut.sync();
   if(muted)syncMute();
   if(monitor){
    try{monitor.update(boothSong())}catch{disableMonitor('Live effects unavailable. Recording still works.')}
   }
-  audio.echo.delayTime.setTargetAtTime(30/project.bpm,now,.012);
+  audio.echo.delayTime.setTargetAtTime(30/project.bpm-audio.echoOffset,now,.012);
  }
  function syncMute(){
+  midiOut.sync();
   if(audio)audio.out.gain.setTargetAtTime(muted?0:.8*studioMix.amp(project.mix?.master??0),audio.c.currentTime,.015);
  }
  function followSky(time){
@@ -9163,26 +10194,29 @@ function mountStudioHelp(){
   }
   skyMapCue=time.position;
  }
- function scheduleVoice(event,at,offset=0) {
+ function scheduleVoice(event,at,onset,offset=0,resumeMidi=true) {
   const {voices} = transport;
-  const note = studioSong.voice(audio,event,at,false,offset);
+  const duration=transport.clock.span(onset,event.duration??(event.track===3 ? .4 : .9)),gate=duration-offset;
+  if(resumeMidi&&gate>0)midiOut.schedule(event,at,gate);
+  const note = studioSong.voice(audio,event,at,false,offset,duration);
   voices.add(note);
   // Use actual scheduled attacks, including swing and seek offsets. Scheduling
   // runs ahead of the speakers, so defer the visible press to the audio clock.
   if(!offset){
-   const length=event.duration??.9;
-   transport.attacks.push({event,at,until:at+transport.step*length,step:transport.next-1});
+   transport.attacks.push({event,at,until:at+transport.clock.span(onset,event.duration??.9),step:transport.next-1});
+   transport.nextKeyPaint=Math.min(transport.nextKeyPaint??0,at);
   }
   note.source.addEventListener('ended',() => voices.delete(note),{once:true});
  }
  const meter=()=>studioSong.meter(project);
- const barCount=()=>Math.ceil(columns.length/meter().bar);
+ const barCount=()=>barAt(columns.length-.0001);
  function lengthLabel(){
-  const bar=meter().bar,whole=Math.floor(columns.length/bar),extra=columns.length%bar;
+  const last=timeline.barInfo(columns.length-.0001);
+  const extra=columns.length-last.start===last.bar?0:columns.length-last.start,whole=last.number-(extra?1:0);
   return [whole?whole+(whole===1?' bar':' bars'):'',extra?extra+(extra===1?' step':' steps'):''].filter(Boolean).join(' + ');
  }
- function beatAt(position){return 1+Math.floor(position%meter().bar/meter().beat)}
- function barAt(position){return 1+Math.floor(position/meter().bar)}
+ function beatAt(position){return timeline.barInfo(position).beatNumber}
+ function barAt(position){return timeline.barInfo(position).number}
  function clickBeat(time,accent){
   const c=audio.c,osc=c.createOscillator(),level=c.createGain();
   osc.frequency.value=accent?1440:960;level.gain.setValueAtTime(.09,time);
@@ -9194,16 +10228,16 @@ function mountStudioHelp(){
  function scheduleVocal(at,position,end){
   const {vocals,voices}=transport;
   for(const lane of vocals){
-   const note=studioVocals.play(audio,lane.buffer,at,position*transport.step-lane.at,lane.fx,false,end,lane.index);
+   const note=studioVocals.play(audio,lane.buffer,at,transport.clock.seconds(position)-lane.at,lane.fx,false,end,lane.index);
    if(note){transport.vocal=note;voices.add(note);note.source.addEventListener('ended',()=>voices.delete(note),{once:true})}
   }
  }
  function schedule() {
   if (!transport) return;
-  const {start,step} = transport, now = audio.c.currentTime;
+  const {start,clock} = transport, now = audio.c.currentTime;
   if(capture){
-   $('takeTime').textContent=Math.max(0,now-start).toFixed(1)+' s · Bar '+Math.min(barCount(),1+Math.floor(Math.max(0,now-start)/(step*meter().bar)))+' / '+barCount();
-   if(now>=start+columns.length*step){stop();return}
+   $('takeTime').textContent=Math.max(0,now-start).toFixed(1)+' s · Bar '+Math.min(barCount(),barAt(Math.max(0,clock.position(now-start))))+' / '+barCount();
+   if(now>=start+Math.min(studioVocals.maxSeconds,clock.seconds(columns.length)+activeJournal.latency/1000)){stop();return}
   }
   const loop=transport.loop,limit=loop?Infinity:columns.length;
   if (!loop && now >= start+transport.length+studioSong.tail) {
@@ -9212,22 +10246,26 @@ function mountStudioHelp(){
    return;
   }
   const columnAt=index=>loop?loop.base+index%steps:index;
-  while(transport.nextClick<limit && start+transport.nextClick*step<now+.12){
-   const index=transport.nextClick++,column=index<0?index:columnAt(index),time=start+index*step;
-   if(column%meter().beat===0 && time>=now-.01 && (index<0||$('recordClick').checked))clickBeat(Math.max(time,now),column%meter().bar===0);
+  while(transport.nextClick<limit && start+clock.seconds(transport.nextClick)<now+.12){
+   const index=transport.nextClick++,column=index<0?index:columnAt(index),time=start+clock.seconds(index);
+   const info=clock.barInfo(column);
+   if(info.within%info.beat===0 && time>=now-.01 && (index<0||$('recordClick').checked))clickBeat(Math.max(time,now),info.within===0);
   }
-  while (transport.next<limit && start+transport.next*step<now+.22) {
+  while (transport.next<limit && start+clock.seconds(transport.next)<now+.22) {
    const index=transport.next++,column=columnAt(index);
    if(index%steps===0 && index>transport.offset){
     const section=loop?.section??project.order[column/steps];
-    studioSong.scheduleExpression(audio,project.scenes[section],start+index*step,step);
+    const at=start+clock.seconds(index),after=clock.after(index);
+    studioSong.scheduleExpression(audio,project.scenes[section],at,after);
+    midiOut.expression(project.scenes[section],at,after);
    }
-   if(loop && index%steps===0 && index>transport.offset)scheduleVocal(start+index*step,loop.base,start+(index+steps)*step);
+   if(loop && index%steps===0 && index>transport.offset)scheduleVocal(start+clock.seconds(index),loop.base,start+clock.seconds(index+steps));
    for(const event of (loop?.detached??columns)[column]??[]){
-    const onset=index+studioSong.onset(project,column,event)-column,time=start+onset*step;
-    if(onset>=transport.offset&&time>=now-.03)scheduleVoice(event,Math.max(time,now));
+    const onset=index+studioSong.onset(project,column,event)-column,time=start+clock.seconds(onset);
+    if(onset>=transport.offset&&time>=now-.03)scheduleVoice(event,Math.max(time,now),onset);
    }
   }
+  midiOut.flush(audio.c,transport.useOutputClock);
   if(mode.hidden){
    transport.attacks=transport.attacks.filter(attack=>attack.until>now);
    followSky(currentTime());
@@ -9235,6 +10273,7 @@ function mountStudioHelp(){
  }
  async function start(armed=false,offset=0,taking=false,loopSection=project.loopSection) {
   if (starting || transport) return;
+  cancelCalibration();
   stopSolo();
   const loop=loopSection&&!armed&&!taking?{section:selectedSection,slot:slotFor(selectedSection)}:null;
   if(loop){
@@ -9249,42 +10288,54 @@ function mountStudioHelp(){
   try {
    const engine = await getAudio();
    if (starting !== attempt || !engine) return;
-   const vocals=loop?.slot===-1?[]:await studioVocals.prepareLanes(project,taking?boothIndex:-1);
+   const [vocals,useOutputClock]=await Promise.all([
+    loop?.slot===-1?[]:studioVocals.prepareLanes(project,taking?boothIndex:-1),
+    midiOut.prepareClock(engine.c,()=>starting===attempt)
+   ]);
    if(starting!==attempt)return;
    const recorder=taking?await studioCapture.prepare(micSource):null;
    if(starting!==attempt||taking&&!micSource){recorder?.finish();return}
    if(starting!==attempt)return;
-   const step = 15/project.bpm;
+   const clock=studioSong.timeline(project,loop);
    syncMixer();
    const countSteps=(taking||armed)&&!offset&&$('recordCount').checked?meter().bar:0;
-   const at = engine.c.currentTime+(taking ? .1 : .025)+countSteps*step;
-   const length=Math.max(studioSong.musicEnd(project,columns),...vocals.map(lane=>lane.at+lane.buffer.duration+lane.fx.offset/1000));
-   transport = {loop,vocals,start:at-offset*step,step,countSteps,offset,next:Math.floor(offset),nextClick:countSteps?-countSteps:Math.ceil(offset/meter().beat)*meter().beat,clicks:new Set(),voices:new Set(),length,attacks:[]};
+   const at = engine.c.currentTime+(taking ? .1 : .025)+countSteps*15/clock.bpmAt(0);
+   const length=Math.max(studioSong.musicEnd(project,columns,clock),...vocals.map(lane=>lane.at+lane.buffer.duration+lane.fx.offset/1000));
+   transport = {id:Symbol(),loop,vocals,clock,useOutputClock,start:at-clock.seconds(offset),countSteps,offset,next:Math.floor(offset),nextClick:countSteps?-countSteps:Math.ceil(offset),clicks:new Set(),voices:new Set(),length,attacks:[]};
    const entrySection=loop?.section??project.order[Math.min(project.order.length-1,Math.floor(offset/steps))];
-   studioSong.scheduleExpression(engine,project.scenes[entrySection],at,step,offset%steps);
+   const after=clock.after(offset);
+   studioSong.scheduleExpression(engine,project.scenes[entrySection],at,after,offset%steps);
+   midiOut.expression(project.scenes[entrySection],at,after,offset%steps);
    if(recorder){
     activeJournal=journalTake();capture=recorder;
-    capture.begin(at,columns.length*step,activeJournal.append);
+    capture.begin(at,clock.seconds(columns.length)+activeJournal.latency/1000,activeJournal.append);
     showMicStatus();
     $('takeStatus').textContent='Recording with the backing track. Stop here or at the end of bar '+barCount()+'.';
    }
    if(vocals.length){
-    scheduleVocal(at,offset,loop?at+(steps-offset%steps)*step:Infinity);
+    scheduleVocal(at,offset,loop?at+clock.span(offset,steps-offset%steps):Infinity);
    }
    // Rejoin sounding layers at their sample offsets. Future attacks in the
    // fractional entry column stay with the normal swing-aware scheduler.
    const tails=tracks.map((_,track)=>{
     const patch=studioSong.voices[project.voices?.[track]??track];
-    return patch.sustain ? .9*step : Math.max(...(patch.partials??timbres[track]).map(part=>part[3]))+.02;
+    return Math.max(...(patch.partials??timbres[track]).map(part=>part[3]))+.02;
    });
    const sustaining=tracks.map((_,track)=>studioSong.voices[project.voices?.[track]??track].sustain);
-   const longest=Math.max(...tails,sustaining.includes(true)?studioSong.steps*step:0);
-   for(let i=Math.floor(offset);i>=(loop?.base??0) && (offset-i-1)*step<longest;i--){
+   const longest=Math.max(...tails),resumedPitches=new Set();
+   for(let i=Math.floor(offset);i>=(loop?.base??0) && (offset-i<=studioSong.steps||clock.seconds(offset)-clock.seconds(i+1)<longest);i--){
     for(const event of (loop?.detached??columns)[i]??[]){
-     const elapsed=offset-studioSong.onset(project,i,event);
-     const held=sustaining[event.track]&&event.duration!==undefined;
-     if(elapsed<=0||event.track===3||(!held&&elapsed*step>=tails[event.track])||elapsed>=(event.duration??Infinity))continue;
-     scheduleVoice(event,at,elapsed*step);
+     const onset=studioSong.onset(project,i,event),elapsed=offset-onset;
+     if(elapsed<=0||event.track===3)continue;
+     // On a seek the most recent attack owns the MIDI key, even if its
+     // gate has already ended. Older sampler release tails may still ring.
+     const key=event.track*128+event.midi,latest=!resumedPitches.has(key);
+     resumedPitches.add(key);
+     const elapsedSeconds=clock.span(onset,elapsed);
+     if(elapsed>=(event.duration??Infinity))continue;
+     if(sustaining[event.track]?elapsed<(event.duration??.9):elapsedSeconds<tails[event.track])scheduleVoice(event,at,onset,elapsedSeconds,latest);
+     // A synth gate can outlast the local sampler's entire decay.
+     else if(latest&&event.duration)midiOut.schedule(event,at,clock.span(offset,event.duration-elapsed));
     }
    }
    recording = armed;
@@ -9303,6 +10354,7 @@ function mountStudioHelp(){
   }
  }
  function stop(fade=false) {
+  midiOut.silence();
   for(const click of transport?.clicks??[]){try{click.stop()}catch{}}
   releasePerformance();
   stopSolo();finishTake();
@@ -9325,10 +10377,15 @@ function mountStudioHelp(){
  }
  async function audition(event) {
   try {
-   const engine = await getAudio();
+   warmAudio=null;
+   // A running, routed mixer can accept the note in this input event.
+   // Cold starts and interrupted contexts still wait for the output and limiter.
+   const engine = audio?.performanceReady && audio.c.state==='running' && !mode.hidden
+    ? audio : await getAudio();
    if (engine) {
-    $('studioAudioError').textContent = '';
-    return studioSong.voice(engine,event,engine.c.currentTime,true);
+    const note=studioSong.voice(engine,event,engine.c.currentTime,true);
+    if($('studioAudioError').textContent)$('studioAudioError').textContent='';
+    return note;
    }
   } catch {
    if (!mode.hidden) $('studioAudioError').textContent = 'Audio preview is unavailable. Tap a key to try again.';
@@ -9337,8 +10394,17 @@ function mountStudioHelp(){
  // Restart the glow on every attack, including consecutive hits on one pad.
  const glows=new WeakMap();
  function glow(control,color){
-  if(!control||!motionAllowed()||!control.animate)return;
+  // On constrained touch devices the solid key/pad highlights already
+  // show the attack. Avoid creating several animations per note as well.
+  if(!control||lightTouch||(touchControls.matches&&transport)||!motionAllowed()||!control.animate)return;
   glows.get(control)?.cancel();
+  // Keys and pads already light up in their track colors. On touch screens
+  // keep the attack pulse without repainting blurred shadows on every frame.
+  if(touchControls.matches){
+   glows.set(control,control.animate([{opacity:.72},{opacity:1}],
+    {duration:145,easing:'ease-out'}));
+   return;
+  }
   const light=color??control.style.getPropertyValue('--pad-color');
   glows.set(control,control.animate([
    {boxShadow:'inset 0 0 15px #fff9, 0 0 16px '+light,filter:'brightness(1.24)'},
@@ -9385,9 +10451,17 @@ function mountStudioHelp(){
   // Assistive technology can invoke a button without generating key or pointer events.
   control.onclick=event=>{if(event.detail===0){const release=press(event);release?.()}};
  }
- function playKey(index,pressure,external=false) {
-  const midi = keyBase+index, track = selectedLayer;
+ function playKey(index,pressure,external=false,track=selectedLayer,stamp) {
+  const midi = keyBase+index;
   if(!external&&(midi<21||midi>108))return ()=>{};
+  // Record the input time before sample generation or visual feedback.
+  const startClock=performance.now();
+  const clock=transport?.clock;
+  const received=clock&&external?midiInputTime(audio.c,stamp):audio?.c.currentTime;
+  const pressedAt=clock?Math.max(0,received-transport.start):0;
+  const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??tracks[track].velocity;
+  const sendRelease=midiOut.live({track,midi,velocity},external);
+  const live=midiOut.externalOnly(track)&&sendRelease?Promise.resolve():audition({track,midi,velocity,held:true,previewVoice:track===selectedLayer?selectedVoice():undefined});
   const color=project.layerStyles?.[track]?.color??tracks[track].color;
   if(keyButtons[midi]){
    heldPitches.set(midi,(heldPitches.get(midi)??0)+1);
@@ -9396,10 +10470,7 @@ function mountStudioHelp(){
    }
   }
   glow(layerButtons[track].choose.querySelector('i'),color);
-  const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??tracks[track].velocity;
-  const live=audition({track,midi,velocity,held:true,previewVoice:selectedVoice()});
-  const startClock=performance.now(), unit=15000/project.bpm;
-  const pos=recordPosition(),owner=project;
+  const pos=recordPosition(received),owner=project;
   let recorded;
   if(pos){
    const line=project.scenes[pos.section].tracks[track];
@@ -9415,9 +10486,9 @@ function mountStudioHelp(){
    }
   }
   let ended=false;
-  const release=()=>{
+  const release=releaseStamp=>{
    if(ended)return;
-   ended=true;heldReleases.delete(release);
+   ended=true;heldReleases.delete(release);sendRelease?.();
    if(heldPitches.has(midi)){
     const left=heldPitches.get(midi)-1;
     if(left)heldPitches.set(midi,left);
@@ -9428,7 +10499,8 @@ function mountStudioHelp(){
    }
    live.then(voice=>{if(voice)voice.release(Math.max(voice.at+.035,voice.source.context.currentTime))});
    if(recorded && project===owner){
-    recorded.duration=clamp((performance.now()-startClock)/unit,.04,steps);
+    const end=pressedAt+(external&&stamp>0&&releaseStamp>=stamp?releaseStamp-stamp:performance.now()-startClock)/1000;
+    recorded.duration=clamp(clock.position(end)-clock.position(pressedAt),.04,steps);
     update();
    }
   };
@@ -9444,6 +10516,25 @@ function mountStudioHelp(){
  });
  let midiAccess,deviceGeneration=0;
  const midiPorts=new Map();
+ const midiOut=studioMidiOutput(()=>project,()=>muted,syncMixer);
+ let mixerGesture,saveMixerTimer;
+ const controller=studioMidiLearn(()=>project,(id,control,value)=>{
+  const now=performance.now();
+  if(mixerGesture?.owner!==project||mixerGesture.id!==id||mixerGesture.undo!==history.at(-1)||now-mixerGesture.at>450)remember();
+  mixerGesture={owner:project,id,undo:history.at(-1),at:now};
+  control.write(project,value);syncMixer();
+  // Avoid serializing a large vocal project for every controller tick.
+  mixControls.forEach(sync=>sync());
+  $('studioUndo').disabled=false;$('studioRedo').disabled=true;
+  clearTimeout(saveMixerTimer);
+  saveMixerTimer=setTimeout(flushMixer,130);
+ });
+ function flushMixer(){
+  if(!saveMixerTimer)return;
+  clearTimeout(saveMixerTimer);saveMixerTimer=null;
+  if(project===mixerGesture.owner)save();
+ }
+ window.addEventListener('pagehide',flushMixer);
  function releasePort(state,channel){
   for(const held of [state.down,state.sustained]){
    for(const [key,release] of held)if(channel===undefined||(key>>7)===channel){release();held.delete(key)}
@@ -9452,38 +10543,54 @@ function mountStudioHelp(){
  }
  function attachInputs(){
   for(const [port,state] of midiPorts)if(port.state==='disconnected'){
-   releasePort(state);port.onmidimessage=null;midiPorts.delete(port);
+   releasePort(state);port.onmidimessage=null;midiPorts.delete(port);controller.reset();
   }
   for(const port of midiAccess.inputs.values()){
    if(port.state==='disconnected'||midiPorts.has(port))continue;
    const state={down:new Map(),sustained:new Map(),pedal:new Set()};midiPorts.set(port,state);
-   port.onmidimessage=({data:[status,pitch,value]})=>{
+   port.onmidimessage=({data:[status,pitch,value],timeStamp})=>{
     if(mode.hidden||$('midiPort').value&&$('midiPort').value!==port.id)return;
     const op=status>>4,ch=status&15,key=ch*128+pitch;
+    if($('midiChannel').value!==''&&+$('midiChannel').value!==ch)return;
     if(op===9 && value){
-     state.down.get(key)?.();state.sustained.get(key)?.();state.sustained.delete(key);
-     state.down.set(key,playKey(pitch-keyBase,value/127,true));
+     const destination=$('midiDestination').value;
+     if(destination==='kit'||destination==='multi'&&ch===9){
+      const pad=kit.findIndex(k=>k.midi===pitch);
+      if(pad>=0)playPad(pad,value/127,true,timeStamp);
+      return;
+     }
+     if(destination==='multi'&&ch>=tracks.length)return;
+     state.down.get(key)?.(timeStamp);state.sustained.get(key)?.(timeStamp);state.sustained.delete(key);
+     state.down.set(key,playKey(pitch-keyBase,value/127,true,destination==='multi'?ch:selectedLayer,timeStamp));
     }else if(op===8||op===9){
      const release=state.down.get(key);state.down.delete(key);
-     if(release&&state.pedal.has(ch))state.sustained.set(key,release);else release?.();
+     if(release&&state.pedal.has(ch))state.sustained.set(key,release);else release?.(timeStamp);
     }else if(op===11&&pitch===64){
      if(value>=64)state.pedal.add(ch);else{
       state.pedal.delete(ch);
-      for(const [k,release] of state.sustained)if(k>>7===ch){release();state.sustained.delete(k)}
+      for(const [k,release] of state.sustained)if(k>>7===ch){release(timeStamp);state.sustained.delete(k)}
      }
     }else if(op===11&&(pitch===120||pitch===123))releasePort(state,ch);
+    else if(op===11)controller.receive(port,ch,pitch,value);
    };
   }
+  midiOut.attach(midiAccess);
   const picker=$('midiPort'),selected=picker.value;
   picker.replaceChildren(new Option('All inputs',''));
   for(const port of midiPorts.keys())picker.add(new Option(port.name||'MIDI input',port.id));
   if(selected && !Array.from(picker.options).some(o=>o.value===selected))picker.add(new Option('Disconnected input',selected));
-  picker.value=selected;$('midiPortRow').hidden=false;
+  picker.value=selected;$('midiPortRow').hidden=$('midiHardware').hidden=false;
   $('midiDevice').textContent=midiPorts.size?[...midiPorts.keys()].map(p=>p.name||'MIDI keyboard').join(', '):'Waiting for a MIDI keyboard…';
  }
- $('midiPort').onchange=()=>{for(const state of midiPorts.values())releasePort(state)};
+ $('midiPort').onchange=$('midiChannel').onchange=$('midiDestination').onchange=()=>{
+  $('midiPadGuide').hidden=$('midiDestination').value==='layer';
+  for(const state of midiPorts.values())releasePort(state);
+  controller.reset();
+ };
  function disconnectInputs(){
-  $('midiPortRow').hidden=true;$('midiPort').value='';
+  flushMixer();controller.reset();midiOut.detach('MIDI output off.');
+  $('midiPortRow').hidden=$('midiHardware').hidden=true;$('midiPort').value=$('midiChannel').value='';
+  $('midiDestination').value='layer';$('midiPadGuide').hidden=true;
   deviceGeneration++;if(midiAccess)midiAccess.onstatechange=null;midiAccess=null;
   for(const [port,state] of midiPorts){port.onmidimessage=null;releasePort(state);port.close().catch(()=>{})}
   midiPorts.clear();$('midiInput').textContent='Connect MIDI keyboard';$('midiDevice').textContent='';
@@ -9498,10 +10605,10 @@ function mountStudioHelp(){
    midiAccess=access;access.onstatechange=attachInputs;attachInputs();$('midiInput').textContent='Disconnect MIDI';
   }catch(e){$('midiDevice').textContent=e.name==='NotAllowedError'?'MIDI permission declined.':e.message}
  };
- function recordPosition(){
-  const time=currentTime();
-  if(!recording || !time || time.ended || transport.countSteps&&audio.c.currentTime<transport.start)return null;
-  const raw=Math.max(0,time.slot)*steps+time.position, floor=Math.floor(raw);
+ function recordPosition(received=audio?.c.currentTime){
+  if(!recording||!transport||transport.countSteps&&received<transport.start)return null;
+  const raw=Math.max(transport.offset,transport.clock.position(received-transport.start)),floor=Math.floor(raw);
+  if(raw>=columns.length)return null;
   let index=floor;
   if(project.triplets && project.snap!==false){
    const unit=4/3,quantized=Math.min(Math.floor((columns.length-.00001)/unit),Math.round(raw/unit))*unit;
@@ -9514,11 +10621,13 @@ function mountStudioHelp(){
   }
   return {section:project.order[Math.floor(index/steps)],step:index%steps,offset:project.snap===false?raw-floor:undefined};
  }
- function playPad(index,pressure) {
+ function playPad(index,pressure,external=false,stamp) {
   const velocity=pressure>0?Math.max(1,Math.round(127*pressure)):project.recordVelocity??kit[index].velocity;
+  const received=external&&audio?midiInputTime(audio.c,stamp):audio?.c.currentTime;
+  const sent=midiOut.live({track:3,drum:index,velocity},external);
+  if(!sent||!midiOut.externalOnly(3))audition({track:3,drum:index,velocity});
   flash(padButtons[index]);
-  audition({track:3,drum:index,velocity});
-  const time = recordPosition();
+  const time=recordPosition(received);
   if(!time)return;
   const step=time.step%drumSteps;
   const scene=project.scenes[time.section], hits=scene.drums[index];
@@ -9770,6 +10879,25 @@ function mountStudioHelp(){
   context.clearRect(0,0,width,height);
   return {width,height};
  }
+ // Keep the glow, but draw the blurred disc once per color, size and scale.
+ // A large arrangement otherwise asks the GPU to blur every note every frame.
+ const noteDiscs=new Map();
+ function noteDisc(color,radius,blur){
+  const scale=Math.min(2,devicePixelRatio||1),key=[color,radius,blur,scale].join('/');
+  let disc=noteDiscs.get(key);
+  if(!disc){
+   const image=document.createElement('canvas'),half=Math.ceil(radius*scale+blur*2);
+   image.width=image.height=half*2;
+   const brush=image.getContext('2d');
+   brush.fillStyle=brush.shadowColor=color;
+   brush.shadowBlur=blur;
+   brush.beginPath();brush.arc(half,half,radius*scale,0,Math.PI*2);brush.fill();
+   disc={image,size:half*2/scale};
+   if(noteDiscs.size>=24)noteDiscs.delete(noteDiscs.keys().next().value);
+   noteDiscs.set(key,disc);
+  }
+  return disc;
+ }
  function paintNotes(notes,color,area,strong,time,grid) {
   const line = [...notes].sort((a,b) => a.step-b.step || a.midi-b.midi);
   ctx.save();
@@ -9791,11 +10919,8 @@ function mountStudioHelp(){
     ctx.beginPath();ctx.arc(x,y,6+age*15,0,Math.PI*2);ctx.stroke();
    }
    ctx.globalAlpha = active || strong ? 1 : .58;
-   ctx.shadowColor = color;
-   ctx.shadowBlur = active ? 16 : strong ? 8 : 3;
-   ctx.beginPath();
-   ctx.arc(x,y,active ? 5 : strong ? 3.25 : 2.3,0,Math.PI*2);
-   ctx.fill();
+   const {image,size}=noteDisc(color,active?5:strong?3.25:2.3,active?16:strong?8:3);
+   ctx.drawImage(image,x-size/2,y-size/2,size,size);
   }
   ctx.restore();
  }
@@ -9803,8 +10928,9 @@ function mountStudioHelp(){
   const {width,height} = drawing(canvas,ctx), area = drawingArea(width,height);
   ctx.fillStyle = '#d4eaff27';
   const slot=Math.max(0,time?.slot??slotFor(selectedSection));
-  for(let i=0;i<=steps;i++)if((slot*steps+i)%meter().beat===0){
-   ctx.fillRect(area.x+i*area.w/steps,area.y,(slot*steps+i)%meter().bar===0?2:1,area.h);
+  for(let i=0;i<=steps;i++){
+   const info=timeline.barInfo(Math.max(0,slot)*steps+i);
+   if(info.within%info.beat===0)ctx.fillRect(area.x+i*area.w/steps,area.y,info.within===0?2:1,area.h);
   }
   ctx.fillStyle = '#d4eaff18';
   for (let row=0;row<rows;row++) ctx.fillRect(area.x,area.y+area.h*row/(rows-1),area.w,1);
@@ -9843,9 +10969,22 @@ function mountStudioHelp(){
    }
   }
  }
+ let patternHead=-1;
  function updatePattern(section,head,force=false) {
-  const identity = section+'/'+head+'/'+beatBank+'/'+drumSteps+'/'+beatWidth;
-  if (!force && identity === patternFrame) return;
+  const identity = section+'/'+beatBank+'/'+drumSteps+'/'+beatWidth;
+  // A playback tick moves one column. Edits and meter changes still refresh
+  // the complete grid, including its accessible state.
+  if (!force && identity === patternFrame) {
+   if(head!==patternHead){
+    for(const buttons of stepButtons){
+     if(patternHead>=0)buttons[patternHead].dataset.current=false;
+     if(head>=0)buttons[head].dataset.current=true;
+    }
+    patternHead=head;
+   }
+   return;
+  }
+  patternHead=head;
   patternFrame = identity;
   const {drums} = project.scenes[section];
   stepButtons.forEach((buttons,drum) => buttons.forEach((toggle,step) => {
@@ -9876,12 +11015,21 @@ function mountStudioHelp(){
  }
  function displayKeys(){
   if(!transport)return;
-  const now=audio.c.currentTime,active=new Map(),selected=[];
+  // Only rebuild the chord and its labels on an attack, a release or a
+  // mixer/section edit. The playhead keeps its full animation frame rate.
+  const now=audio.c.currentTime;
+  if(notesShown&&now<transport.nextKeyPaint)return;
+  transport.nextKeyPaint=Infinity;
+  const active=new Map(),selected=[];
   while(transport.attacks.length&&transport.attacks[0].until<=now)transport.attacks.shift();
   for(const attack of transport.attacks){
    const {event:{midi,track,drum},at,until,step}=attack;
-   if(at>now)break;
+   if(at>now){
+    transport.nextKeyPaint=Math.min(transport.nextKeyPaint,at);
+    break;
+   }
    if(now>=until||!audible(track))continue;
+   transport.nextKeyPaint=Math.min(transport.nextKeyPaint,until);
    if(!attack.lit){
     attack.lit=true;
     if(track===3){
@@ -9929,13 +11077,29 @@ function mountStudioHelp(){
    rail.scrollLeft=(left+right-rail.clientWidth)/2;
   }
  }
+ // Keep the audio clock running independently of offscreen animations.
+ // Redraw on approach so the playhead and decks are current when revealed.
+ const offscreen=new Set(),orderStrip=$('studioOrder'),decks=mode.querySelector('.mixConsole');
+ const visibility=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(isIntersecting)offscreen.delete(target);else offscreen.add(target);
+  }
+  if(!mode.hidden)requestDraw();
+ },{root:mode,rootMargin:'80px 0px'});
+ visibility.observe(canvas);
+ if(touchControls.matches){
+  visibility.observe(orderStrip);
+  visibility.observe(decks);
+ }
+ let markedSlot;
  function paintPlayback() {
   resizeFrame = 0;
   if (mode.hidden) return;
   const time = currentTime(), section = time?.section ?? selectedSection;
   if (section !== shownSection) showSection(section);
-  mode.dataset.spinning=Boolean(time && !time.ended);
-  if(time && !time.ended && motionAllowed()){
+  const spinning=String(!!time&&!time.ended);
+  if(mode.dataset.spinning!==spinning)mode.dataset.spinning=spinning;
+  if(time && !time.ended && motionAllowed()&&!offscreen.has(decks)){
    for(const spin of platters)spin(Math.max(0,time.slot)*steps+time.position);
   }
   paintBooth(time);displayKeys();
@@ -9945,24 +11109,29 @@ function mountStudioHelp(){
   const label = $('studioSection'), position = $('studioPosition');
   const bars = time ? time.ended ? 'Letting the last notes ring' :
    'Bar '+barAt(songStep)+' of '+(time.slot<0?Math.ceil(steps/meter().bar):barCount())+' · Beat '+beatAt(songStep) : lengthLabel()+' · '+(project.meter??'4/4');
-  const deckStep=deckPosition();
-  const deckLabel='Bar '+barAt(deckStep)+' · Beat '+beatAt(deckStep);
-  if($('deckPosition').textContent!==deckLabel)$('deckPosition').textContent=deckLabel;
+  const timing=project.tempoMap?.length||project.meterMap?.length;
+  const timingLabel=timing ? time&&!time.ended?' · '+Number(timeline.bpmAt(songStep).toFixed(2))+' BPM · '+timeline.barInfo(songStep).name:time?'':' · Timing map':'';
+  showDeckPosition(time);
   const occurrence=time?.slot??slotFor(section);
   const sectionLabel=(occurrence>=0?'Slot '+(occurrence+1)+' · ':'')+sectionTitle(section);
   if(label.textContent!==sectionLabel)label.textContent=sectionLabel;
-  if (position.textContent !== bars) position.textContent = bars;
+  if (position.textContent !== bars+timingLabel) position.textContent = bars+timingLabel;
   const mobileContext=sectionTitle(section).split(' · ')[1]+' · '+(capture?'Recording vocal':recording?'Recording keys':layerName(selectedLayer));
   if($('mobilePart').textContent!==mobileContext)$('mobilePart').textContent=mobileContext;
-  markPosition($('studioOrder'),time?(time.ended?-1:time.slot):editSlot,time?.position??cueStep);
+  const activeSlot=time?(time.ended?-1:time.slot):editSlot;
+  if(markedSlot!==activeSlot||!offscreen.has(orderStrip)){
+   markPosition(orderStrip,activeSlot,time?.position??cueStep);
+   markedSlot=activeSlot;
+  }
   clips.forEach(({box},i) => {
    const active = String(time?i===time.slot&&!time.ended:i===slotFor(section));
    if(box.dataset.current!==active)box.querySelector('.slotCue').setAttribute('aria-pressed',active);
    if (box.dataset.current !== active) box.dataset.current = active;
   });
-  $('studioClear').disabled = !project.scenes[section].tracks[selectedLayer].length;
+  const empty=!project.scenes[section].tracks[selectedLayer].length;
+  if($('studioClear').disabled!==empty)$('studioClear').disabled=empty;
   updatePattern(section,pulse<0?-1:pulse%drumSteps);
-  paintSky(time);
+  if(!offscreen.has(canvas))paintSky(time);
   if (transport) requestDraw();
  }
  function requestDraw() {
@@ -9978,10 +11147,70 @@ function mountStudioHelp(){
   }
   $('skyLoopSection').hidden=!isStudioSky();
  }
+ // Song-wide points use absolute sixteenths, independent of repeated clips.
+ // Show one-based steps like the note editor. Keep fractional MIDI positions
+ // intact when selecting a point to edit it.
+ const pointStep=$('timingStep'),pointBpm=$('timingBpm'),pointMeter=$('timingMeter');
+ let timingKey='';
+ function refreshTiming(){
+  const end=studioSong.songSteps(project),locked=!!(transport||starting);
+  const key=JSON.stringify([end,locked,project.tempoMap,project.meterMap]);
+  if(key===timingKey)return;
+  timingKey=key;
+  const list=$('timingList'),points=new Map();
+  for(const p of [...project.tempoMap??[],...project.meterMap??[]]){
+   if(p.step)points.set(p.step,{...points.get(p.step),...p});
+  }
+  list.replaceChildren();
+  for(const [step,p] of [...points].sort(([a],[b])=>a-b)){
+   const row=element('div','hardwareActions');
+   const label=['Step '+Number((step+1).toFixed(4)),p.bpm&&Number(p.bpm.toFixed(3))+' BPM',p.meter,step>=end&&'outside song'].filter(Boolean).join(' · ');
+   const pick=element('button','',label),remove=element('button','','Remove');
+   pick.type=remove.type='button';pick.disabled=locked||step>=end;remove.disabled=locked;
+   remove.setAttribute('aria-label','Remove '+label);
+   pick.onclick=()=>{pointStep.value=step+1;pointBpm.value=p.bpm??'';pointMeter.value=p.meter??'';pointStep.focus()};
+   remove.onclick=()=>changeTiming(step);
+   row.append(pick,remove);list.append(row);
+  }
+  for(const field of [pointStep,pointBpm,pointMeter,$('timingSet')])field.disabled=locked;
+  $('timingStatus').textContent=locked?'Pause to edit the timing map.':'Song length is '+Number(end.toFixed(3))+' steps. Setting a change replaces both entries at that step.';
+ }
+ function changeTiming(step,bpm,meter){
+  if(transport||starting)return;
+  const next={...project};
+  for(const [key,field,value] of [['tempoMap','bpm',bpm],['meterMap','meter',meter]]){
+   const map=(project[key]??[]).filter(p=>Math.abs(p.step-step)>1e-8);
+   if(value)map.push({step,[field]:value});
+   if(map.length)next[key]=map.sort((a,b)=>a.step-b.step);
+   else delete next[key];
+  }
+  if(!studioSong.validTimeline(next)){
+   $('timingStatus').textContent='The timing map is full or contains invalid changes.';return;
+  }
+  remember();
+  for(const key of ['tempoMap','meterMap']){
+   if(next[key])project[key]=next[key];else delete project[key];
+  }
+  pointStep.value=pointBpm.value=pointMeter.value='';
+  update();
+  $('timingStatus').textContent=(bpm||meter?'Set':'Removed')+' change at step '+Number((step+1).toFixed(4))+'.';
+ }
+ $('timingSet').onclick=()=>{
+  if(!pointStep.reportValidity()||!pointBpm.reportValidity())return;
+  const step=pointStep.valueAsNumber-1,bpm=pointBpm.valueAsNumber,meter=pointMeter.value;
+  const status=$('timingStatus');
+  if(step<=0||step>=studioSong.songSteps(project)){
+   status.textContent='Choose a position after step 1 within the song.';return;
+  }
+  if(!meter&&!bpm){status.textContent='Choose a tempo or meter.';return}
+  if(meter&&!Number.isInteger(step)){status.textContent='Meter changes need a whole step.';return}
+  changeTiming(step,bpm,meter);
+ };
  function refresh() {
   syncLoopControls();
   if (mode.hidden){refreshSky();return}
   refreshRack();
+  showDeckPosition();
   const deckLocked=Boolean(capture||recording||starting);
   for(const id of ['jumpBack','jumpForward','setHotCue'])$(id).disabled=deckLocked||slotFor(selectedSection)<0;
   $('cueOpening').disabled=$('cueFinal').disabled=deckLocked;
@@ -9990,7 +11219,8 @@ function mountStudioHelp(){
   $('songMeter').value=project.meter??'4/4';$('recordTriplet').checked=project.triplets===true;
   $('recordTriplet').disabled=project.snap===false;
   $('studioTitle').textContent = project.name;
-  $('studioTempo').value = project.bpm;
+  $('studioTempo').value = timeline.bpmAt(0);
+  refreshTiming();
   $('vocalTimingHint').hidden=!(project.vocal||project.vocalLayers?.some(l=>l.vocal));
   for(const [id,key] of toneSwitches)$(id).setAttribute('aria-pressed',Boolean(project[key]));
   syncArrangement();
@@ -10044,11 +11274,13 @@ function mountStudioHelp(){
    select.value = project.order[i];
   });
   paintClips();
+  markedSlot=undefined;
   updatePattern(visibleSection(),-1,true);
   requestDraw();
  }
 
  function showSection(section) {
+  if(transport)transport.nextKeyPaint=0;
   if (section !== shownSection) awaitingImport = false;
   shownSection = section;
   sectionButtons.forEach((choose,i) => {
@@ -10081,6 +11313,7 @@ function mountStudioHelp(){
    lastKeyboardSpelling=spelling;
    buildKeys(chosen);
   }
+  prepareKeys();
   const name = layerName(selectedLayer);
   instrumentPlayer?.sync({track:selectedLayer,name,voice:selectedVoice(),octave:Math.floor(keyBase/12)-1,spelling});
   $('studioDrawHint').textContent = name+' · '+pitchName(scale[0])+'–'+pitchName(scale[rows-1]);
@@ -10219,6 +11452,18 @@ function mountStudioHelp(){
  $('expressionValue').oninput=showPercent;
  $('restoreBeat').onchange=e=>{$('expressionEnd').value=e.target.value};
  $('expressionEnd').oninput=e=>{$('restoreBeat').value=e.target.value};
+ // Keep keyboard navigation consistent where native Home/End scroll the page.
+ for(const id of ['rollBar','expressionTrack','expressionShape']){
+  $(id).onkeydown=event=>{
+   if(event.altKey||event.ctrlKey||event.metaKey||!['Home','End'].includes(event.key))return;
+   event.preventDefault();
+   const pick=event.currentTarget,index=event.key==='Home'?0:pick.options.length-1;
+   if(index!==pick.selectedIndex){
+    pick.selectedIndex=index;
+    pick.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+  };
+ }
  const lane=$('expressionLane');
  function selectExpressionStep(step){
   $('expressionStep').value=step+1;showExpression();
@@ -10429,8 +11674,9 @@ function mountStudioHelp(){
  };
  function openProject(loaded){
   if(!loaded || mode.hidden || capture || starting?.taking)return false;
+  controller.reset();flushMixer();
   audioUnavailable=false;$('keepScore').hidden=true;
-  importGeneration++;disableMonitor();boothIndex=0;$('vocalLane').value='0';
+  cancelImport();disableMonitor();boothIndex=0;$('vocalLane').value='0';
   endGesture();
   stop();
   remember();
@@ -10759,7 +12005,9 @@ function mountStudioHelp(){
     const resume=Boolean(transport&&!recording);endGesture();stop();selectSlot(slot);
     if(resume)playFromCue();else refresh();
    },'mapTimeline slotCue');
-   strip.append(element('span','slotNumber',String(slot+1)),surface,playhead());
+   const marker=playhead();
+   if(touchControls.matches)marker.classList.add('movingPlayhead');
+   strip.append(element('span','slotNumber',String(slot+1)),surface,marker);
    const skyEdit=button('Edit in Sky',()=>{
     if(capture||recording||starting||isListening()||replyingTo)return;
     endGesture();stop();selectSlot(slot,slot===editSlot?cueStep:0);
@@ -10852,6 +12100,7 @@ function mountStudioHelp(){
   buildRack();
  }
 
+ let keyboardWidth=0;
  function buildKeys(base) {
   keyBase = base;keyboardReturn=null;
   // Keep the track-root mappings, and put the eight white keys on A–K
@@ -10899,13 +12148,14 @@ function mountStudioHelp(){
   const first=keyButtons[Math.max(21,base)];
   // Black keys are centered on a white-key boundary with translateX(-50%).
   const inset=first.classList.contains('studioBlackKey') ? first.offsetWidth/2 : 0;
+  keyboardWidth=keys.offsetWidth;
   $('keyWindow').scrollLeft=Math.max(0,first.offsetLeft-inset-3);
 
  }
 
  let eqEditor,karaoke=false,micStream,micSource,meterFrame=0,micRequest=0,beatList='',mixControls=[];
  let capture=null,solo=null,monitor=null,monitorPending=null;
- let boothIndex=0,importGeneration=0;
+ let boothIndex=0,importRequest=null;
  function recordingLane(song,index,create){
   if(!index)return song;
   if(create)song.vocalLayers??=[{},{}];
@@ -10913,7 +12163,8 @@ function mountStudioHelp(){
   return song.vocalLayers?.[index-1]??{};
  }
  const boothLane=(create=false)=>recordingLane(project,boothIndex,create);
- function replaceTake(lane,data){
+ function replaceTake(lane,data,latency=0){
+  if(latency)lane.vocalLatency=latency;else delete lane.vocalLatency;
   delete lane.vocalSection;delete lane.vocalClip;
   lane.vocal=data;lane.vocalFX={...lane.vocalFX,muted:false};
  }
@@ -10923,14 +12174,7 @@ function mountStudioHelp(){
   const data=lane.vocal,edits=lane.vocalClip;
   if(data===waveData && edits===waveEdits)return;
   const wave=$('vocalWave'),ctx=wave.getContext('2d');
-  if(data && waveData!==data){
-   const samples=studioVocals.decode(data);
-   wavePeaks=new Float32Array(wave.width);
-   for(let i=0;i<samples.length;i++){
-    const bin=Math.floor(i*wave.width/samples.length);
-    wavePeaks[bin]=Math.max(wavePeaks[bin],Math.abs(samples[i]));
-   }
-  }
+  if(data && waveData!==data)wavePeaks=studioVocals.waveform(data,wave.width);
   waveData=data;waveEdits=edits;
   ctx.clearRect(0,0,wave.width,wave.height);
   if(!data)return;
@@ -10949,6 +12193,7 @@ function mountStudioHelp(){
   const gen=++deviceListGeneration;
   const output=$('audioOutput');
   $('audioOutputRow').hidden=typeof window.AudioContext?.prototype.setSinkId!=='function';
+  $('chooseStudioOutput').hidden=$('audioOutputRow').hidden||typeof navigator.mediaDevices?.selectAudioOutput!=='function';
   try{
    const devices=await navigator.mediaDevices.enumerateDevices();
    if(gen!==deviceListGeneration)return;
@@ -10963,11 +12208,20 @@ function mountStudioHelp(){
    }
   }catch{/* System routing remains available when device enumeration is restricted. */}
  }
+ function cancelImport(){
+  importRequest?.abort();importRequest=null;
+ }
  async function importAudio(file){
-  const generation=++importGeneration,owner=project,laneIndex=boothIndex,channel=$('importChannel').value;
-  const current=()=>generation===importGeneration&&owner===project&&laneIndex===boothIndex&&!mode.hidden&&!capture&&!starting;
+  cancelImport();
+  const request=importRequest=new AbortController(),owner=project,laneIndex=boothIndex,channel=$('importChannel').value;
+  const valid=()=>importRequest===request&&owner===project&&laneIndex===boothIndex&&!mode.hidden;
+  const current=()=>valid()&&!capture&&!starting;
   try{
    if(file.size>64*1024*1024)throw Error('Choose a file under 64 MB.');
+   const duration=await studioVocals.importDuration(file,request.signal);
+   if(!valid())return;
+   // Allow for media padding and resampling at the existing decoded limit.
+   if(Number.isFinite(duration)&&duration>studioVocals.maxSeconds+.25)throw Error('Choose up to 160 seconds of audio.');
    const decoder=new OfflineAudioContext(1,1,24000);
    const clip=await decoder.decodeAudioData(await file.arrayBuffer());
    if(!current())return;
@@ -10976,9 +12230,10 @@ function mountStudioHelp(){
    const mono=studioVocals.importMono(clip,channel);
    const data=studioVocals.encode(mono,clip.sampleRate);
    stop();remember();const lane=boothLane(true);
-   lane.vocal=data;delete lane.vocalClip;update();
+   lane.vocal=data;delete lane.vocalClip;delete lane.vocalLatency;update();
    $('takeStatus').textContent='Imported '+file.name+'. Undo restores the previous take.';
   }catch(error){if(current())$('takeStatus').textContent=error.name==='Error'?error.message:'Could not decode this audio file.'}
+  finally{if(importRequest===request)importRequest=null}
  }
  function showMicStatus(){
   if(!micStream)return;
@@ -11015,7 +12270,41 @@ function mountStudioHelp(){
    if(monitorPending===attempt)disableMonitor('Live monitoring unavailable in this browser. Try Chrome on HTTPS or localhost. Recording still works.');
   }
  }
+ let calibration=null;
+ const inputLatency=()=>$('inputLatency').checkValidity()?($('inputLatency').valueAsNumber||0):0;
+ function cancelCalibration(){
+  if(!calibration)return;
+  calibration.abort();calibration=null;
+  $('latencyStatus').textContent='Measurement cancelled.';
+  refreshBooth();
+ }
+ function resetLatency(){
+  cancelCalibration();
+  $('inputLatency').value=0;
+  $('latencyStatus').textContent='Audio route changed. Measure again for this route.';
+ }
+ async function measureLatency(){
+  if(calibration){cancelCalibration();return}
+  if(!micSource||takingAudio()||switchingOutput||mode.hidden)return;
+  stop();disableMonitor();
+  const token=calibration=new AbortController(),source=micSource;
+  refreshBooth();
+  $('latencyStatus').textContent='Listening for two test tones…';
+  try{
+   const engine=await getAudio();
+   if(token!==calibration||!engine||source!==micSource)return;
+   const ms=await studioLoopback.measure(source,token.signal,engine.masterInput);
+   if(calibration!==token)return;
+   if(ms===null){
+    $('latencyStatus').textContent='No consistent return within 500 ms. Check the cable and input. Correction unchanged.';return;
+   }
+   $('inputLatency').value=ms;
+   $('latencyStatus').textContent='Measured '+ms+' ms. New takes will play this much earlier. Remove the loopback cable.';
+  }catch{if(calibration===token)$('latencyStatus').textContent='Measurement unavailable. Enter the measured delay manually.'}
+  finally{if(calibration===token){calibration=null;refreshBooth()}}
+ }
  function outputChanged(){
+  resetLatency();
   if(monitor||monitorPending)disableMonitor('Audio device changed. Check headphones before enabling again.');
  }
  function monitorVolume(){
@@ -11052,7 +12341,7 @@ function mountStudioHelp(){
   const data=recorder.finish(),entry=activeJournal;activeJournal=null;
   entry.release?.();
   if(data){
-   remember();replaceTake(boothLane(true),data);
+   remember();replaceTake(boothLane(true),data,entry.latency);
    if(entry.count)pendingTakes.set(entry.prefix,{...entry,index:boothIndex,data});
    save();
   }else if(entry.count)void removeJournal(entry);
@@ -11063,6 +12352,11 @@ function mountStudioHelp(){
   const lane=boothLane(),fx=studioVocals.settings(boothSong()),take=lane.vocal;
   $('vocalLane').disabled=!!capture||!!starting;$('importVocal').disabled=$('importChannel').disabled=!!capture||!!starting;
   $('audioInput').disabled=$('micChannel').disabled=!!capture||!!starting;
+  $('chooseStudioOutput').disabled=$('audioOutput').disabled=switchingOutput||takingAudio()||!!calibration;
+  $('measureLatency').disabled=!micStream||takingAudio()||switchingOutput;
+  $('measureLatency').textContent=calibration?'Cancel measurement':'Measure loopback';
+  $('inputLatency').disabled=takingAudio()||!!calibration;
+  if(document.activeElement!==$('takeAdvance'))$('takeAdvance').value=lane.vocalLatency??0;
   showClip(lane);
   $('vocalPreset').value=fx.preset;$('vocalRoot').value=tonicValue(fx);$('vocalScale').value=fx.scale;
   $('vocalDescription').textContent=fx.description;
@@ -11079,9 +12373,9 @@ function mountStudioHelp(){
   $('muteTake').setAttribute('aria-pressed',fx.muted);
   $('muteTake').textContent=fx.muted?'Unmute vocal':'Mute vocal';
   $('takeActions').hidden=!take||!!capture;
-  $('liveMonitor').disabled=!micStream;
+  $('liveMonitor').disabled=!micStream||!!calibration;
   if(micStream&&monitor)showMicStatus();
-  $('recordTake').disabled=!micStream||!!starting;
+  $('recordTake').disabled=!micStream||!!starting||switchingOutput||!!calibration;
   $('recordTake').setAttribute('aria-pressed',!!capture);
   $('recordTake').textContent=capture?'Stop recording':take?'Record again':'Record vocal';
   if(!capture)$('takeTime').textContent=take?studioVocals.duration(take).toFixed(1)+' s · mono':'';
@@ -11090,14 +12384,28 @@ function mountStudioHelp(){
   refreshVersionControls?.();
   $('saveStem').disabled=takingAudio()||stemBusy;
   $('studioRecord').disabled=!!capture||!!starting;
-  $('studioWav').disabled=$('analyzeMaster').disabled=takingAudio()||exportingWav;
+  $('studioWav').disabled=$('floatMaster').disabled=$('analyzeMaster').disabled=takingAudio()||exportingWav;
  }
- let exportingWav=false;
+ let exportingWav=false,switchingOutput=false;
  function buildBooth(slider){
+  // Hardware capabilities are often hidden until permission is granted.
+  // Request the selected discrete channel, then check what the stream delivers.
+  for(let i=2;i<32;i++)$('micChannel').add(new Option('Input '+(i+1),i));
   $('vocalLane').onchange=e=>{
-   importGeneration++;stopSolo();disableMonitor();boothIndex=Number(e.target.value);refresh();
+   cancelImport();stopSolo();disableMonitor();boothIndex=Number(e.target.value);refresh();
   };
-  $('importChannel').onchange=()=>{importGeneration++};
+  $('measureLatency').onclick=measureLatency;
+  $('inputLatency').onchange=e=>{
+   if(!e.target.reportValidity())e.target.value=0;
+   $('latencyStatus').textContent='New takes will be advanced by '+inputLatency()+' ms.';
+  };
+  $('takeAdvance').onchange=e=>{
+   const lane=boothLane(),value=e.target.valueAsNumber;
+   if(!lane.vocal||!Number.isFinite(value)||!e.target.reportValidity()){e.target.value=lane.vocalLatency??0;return}
+   stop();remember();if(value)lane.vocalLatency=value;else delete lane.vocalLatency;
+   update();$('takeStatus').textContent='Take advanced by '+value+' ms. Original audio retained.';
+  };
+  $('importChannel').onchange=cancelImport;
   $('importVocal').onchange=e=>{
    const file=e.target.files[0];e.target.value='';if(file)importAudio(file);
   };
@@ -11110,15 +12418,30 @@ function mountStudioHelp(){
    stop();remember();lane.vocalClip={start,end,fadeIn,fadeOut};update();$('takeStatus').textContent='Clip edits saved.';
   };
   $('audioInput').onchange=$('micChannel').onchange=()=>{
+   resetLatency();
    if(micStream){disconnectMic();toggleMic()}
    else if($('connectMic').disabled)disconnectMic();
   };
-  $('audioOutput').onchange=async e=>{
-   const output=e.target;output.disabled=true;outputChanged();
-   try{const engine=await getAudio();await engine.c.setSinkId(output.value);$('micStatus').textContent='Studio output changed.'}
-   catch{output.value=audio?.c.sinkId??'';$('micStatus').textContent='Could not select this output. Check browser audio permissions.'}
-   finally{output.disabled=false}
-  };
+  async function setOutput(prompt){
+   if(takingAudio()||switchingOutput)return;
+   const output=$('audioOutput');
+   switchingOutput=true;outputChanged();refreshBooth();
+   try{
+    const picked=prompt?await navigator.mediaDevices.selectAudioOutput():null;
+    if(mode.hidden)return;
+    const destination=picked?.deviceId??output.value,engine=await getAudio();
+    if(!engine||mode.hidden)return;
+    if(engine.c.sinkId!==destination)await engine.c.setSinkId(destination);
+    if(picked&&![...output.options].some(o=>o.value===destination))output.add(new Option(picked.label||'Selected output',destination));
+    output.value=destination;
+    $('micStatus').textContent='Studio output changed.';
+   }catch{
+    output.value=audio?.c.sinkId??'';
+    $('micStatus').textContent='Could not select this output. Check browser audio permissions.';
+   }finally{switchingOutput=false;refreshBooth()}
+  }
+  $('audioOutput').onchange=()=>setOutput(false);
+  $('chooseStudioOutput').onclick=()=>setOutput(true);
   $('liveMonitor').onclick=toggleMonitor;
   $('monitorLevel').oninput=monitorVolume;
   navigator.mediaDevices?.addEventListener?.('devicechange',()=>{outputChanged();if(!mode.hidden)refreshDevices()});
@@ -11156,7 +12479,7 @@ function mountStudioHelp(){
   $('vocalRoot').onchange=e=>commit(()=>{const target=edit();delete target.spelling;Object.assign(target,chosenTonic(e.target.value))});
   $('bypassTake').onclick=()=>commit(()=>edit().bypass=!fx().bypass);
   $('muteTake').onclick=()=>{remember();edit().muted=!fx().muted;syncMixer();update()};
-  $('clearTake').onclick=()=>commit(()=>{const lane=boothLane(true);delete lane.vocal;delete lane.vocalSection;delete lane.vocalClip;$('takeStatus').textContent='Take removed. Undo to restore it.'});
+  $('clearTake').onclick=()=>commit(()=>{const lane=boothLane(true);delete lane.vocal;delete lane.vocalSection;delete lane.vocalClip;delete lane.vocalLatency;$('takeStatus').textContent='Take removed. Undo to restore it.'});
   for(const [key,name,min,max,unit] of [
    ['amount','Pitch correction',0,100,'%'],['speed','Retune time',0,180,' ms'],['compression','Compression',0,100,'%'],['deess','De-ess',0,100,'%'],
    ['air','Air',-6,6,' dB'],['drive','Drive',0,100,'%'],['space','Reverb',0,100,'%'],['delay','Echo',0,100,'%'],
@@ -11172,14 +12495,15 @@ function mountStudioHelp(){
   }
   $('recordTake').onclick=()=>{
    if(capture){stop();return}
-   importGeneration++;
+   cancelImport();
    if(!micSource||starting)return;
    stop();start(false,0,true);
   };
   for(const id of ['dryTake','wetTake'])$(id).onclick=()=>listenTake(id);
  }
  function disconnectMic(message='Microphone off'){
-  disableMonitor();
+  cancelCalibration();disableMonitor();
+  $('measureLatency').disabled=true;
   $('liveMonitor').disabled=true;
   $('monitorLevel').value=25;monitorVolume();
   if(capture||starting?.taking)stop();
@@ -11188,6 +12512,7 @@ function mountStudioHelp(){
   micRequest++;cancelAnimationFrame(meterFrame);
   micSource?.disconnect();micSource=null;
   micStream?.getTracks().forEach(track=>track.stop());micStream=null;
+  $('interfaceInfo').textContent='';
   $('micLevel').value=0;$('micStatus').textContent=message;$('connectMic').textContent='Connect microphone';$('connectMic').disabled=false;
  }
  function leaveBooth(){disconnectMic();karaoke=false;$('lyricStage').hidden=true}
@@ -11198,15 +12523,21 @@ function mountStudioHelp(){
   let stream;
   try{
    const engine=await getAudio();if(!engine||id!==micRequest)return;
-   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:$('micChannel').value==='mix'?1:{ideal:2},...($('audioInput').value?{deviceId:{exact:$('audioInput').value}}:{})},video:false});
+   const selected=$('micChannel').value,channel=selected==='mix'?null:Number(selected);
+   const requested=channel===null?1:Math.max(2,channel+1);
+   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:channel===null?1:{ideal:requested},...($('audioInput').value?{deviceId:{exact:$('audioInput').value}}:{})},video:false});
    if(id!==micRequest||mode.hidden){stream.getTracks().forEach(t=>t.stop());return}
    micStream=stream;micSource=engine.c.createMediaStreamSource(stream);
-   if($('micChannel').value!=='mix'){
-    const channel=Number($('micChannel').value),count=stream.getAudioTracks()[0].getSettings().channelCount;
-    if(count!==undefined && channel>=count){disconnectMic('Selected input channel is unavailable. Choose another channel.');return}
-    const splitter=engine.c.createChannelSplitter(2),mono=engine.c.createGain();
+   const settings=stream.getAudioTracks()[0].getSettings(),count=settings.channelCount;
+   if(channel!==null){
+    if(count!==undefined&&channel>=count){
+     disconnectMic('Input '+(channel+1)+' unavailable. Browser returned '+count+' channel(s). Choose another input.');return;
+    }
+    const splitter=engine.c.createChannelSplitter(requested),mono=engine.c.createGain();
     micSource.connect(splitter);splitter.connect(mono,channel);micSource=mono;
    }
+   const format=[count?count+' ch':'Channel count unknown',settings.sampleRate?settings.sampleRate+' Hz':null];
+   $('interfaceInfo').textContent=format.filter(Boolean).join(' · ')+' → '+(channel===null?'Mono mix':'Input '+(channel+1))+' · Studio '+engine.c.sampleRate+' Hz';
    refreshDevices();
    const meter=engine.c.createAnalyser();meter.fftSize=512;micSource.connect(meter);
    // Meter only until Record vocal is pressed.
@@ -11220,7 +12551,7 @@ function mountStudioHelp(){
  }
  const lyricDefaults=[['Moon on the water','Light on the shore','Leave a little silence','Let the tide return','Sing across the water','Bring me home'],['Petals on the water','Drift into the blue','Hear the lanterns singing','I will sing with you','Let the evening linger','Float into the dawn'],['Underneath the branches','Follow where they sway','Listen to the hillside','Echo far away','Through the quiet forest','Home before the day']];
  function paintBooth(time){
-  const on=karaoke&&time&&!time.ended,bar=on?Math.floor((Math.max(0,time.slot)*steps+time.position)/meter().bar):0;
+  const on=karaoke&&time&&!time.ended,bar=on?barAt(Math.max(0,time.slot)*steps+time.position)-1:0;
   if($('lyricStage').hidden===!!on)$('lyricStage').hidden=!on;
   if($('singAlong').getAttribute('aria-pressed')!==String(!!on)){$('singAlong').setAttribute('aria-pressed',String(!!on));$('singAlong').textContent=on?'Stop karaoke':'Start karaoke'}
   if(!on)return;
@@ -11571,6 +12902,18 @@ function mountStudioHelp(){
   slider('Music / drums',-100,100,()=>project.mix?.blend??0,v=>mix().blend=v,v=>v===0?'Both':Math.abs(v)+'% '+(v<0?'music':'drums'),$('deckFaders'));
   eqEditor=mountStudioEQ(()=>project,remember,syncMixer,update,slider);eqEditor.bindRefresh(refreshRack);
   const keys=$('keyWindow');
+  // The white keys resize with the viewport. Keep the same pitch at the
+  // left edge, including a manually scrolled position and Follow keys' return.
+  new ResizeObserver(()=>{
+   const width=$('studioKeys').offsetWidth;
+   if(!width||width===keyboardWidth)return;
+   if(keyboardWidth){
+    const ratio=width/keyboardWidth;
+    keys.scrollLeft*=ratio;
+    if(keyboardReturn!==null)keyboardReturn*=ratio;
+   }
+   keyboardWidth=width;
+  }).observe($('studioKeys'));
   $('followKeys').onclick=()=>{setFollow(!followKeys);notesShown=''};
   const explore=()=>{if(transport)setFollow(false)};
   keys.addEventListener('pointerdown',explore);keys.addEventListener('keydown',explore);
@@ -11619,32 +12962,37 @@ function mountStudioHelp(){
   if(signature!==beatList){beatList=signature;const select=$('beatChoice');while(select.length>3)select.remove(3);names.forEach((name,i)=>select.add(new Option(name,i)))}
  }
  async function exportSong(format,control) {
-  const snapshot = structuredClone(project), plan = studioSong.plan(snapshot);
+  if(format!=='mid'&&(takingAudio()||exportingWav))return;
+  const snapshot=projectSnapshot();
   const name = snapshot.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,' ').trim() || 'Moonwake Studio';
   control.disabled = true;
-  const render=format!=='mid',measure=format==='measure';
+  const render=format!=='mid',measure=format==='measure',floating=format==='float';
   const report=$('bounceLevels');
-  if(render){exportingWav=true;$('analyzeMaster').disabled=$('studioWav').disabled=true}
+  if(render){exportingWav=true;$('floatMaster').disabled=$('analyzeMaster').disabled=$('studioWav').disabled=true}
   try {
+   const plan=studioSong.plan(snapshot);
    if(!render){download(studioSong.midi(snapshot,plan),name+'.mid');textStatus('MIDI downloaded.');return}
-   report.textContent=measure?'Measuring the full arrangement…':'Rendering stereo WAV…';
-   let levels;
-   const blob=await studioSong.wav(snapshot,plan,result=>{levels=result});
-   if(!measure)download(blob,name+'.wav');
-   const db=n=>Number.isFinite(n)?n.toFixed(1):'−∞';
-   const base=snapshot.name+' · '+(measure?'Full mix':'Last WAV')+' · Sample peak '+db(20*Math.log10(levels.peak))+' dBFS · RMS '+db(20*Math.log10(levels.rms))+' dBFS';
-   const clipping=levels.clipped?' · Over full scale before encoding. Lower the master gain or enable the limiter.':'';
-   try{
-    const metrics=await measureStudioWav(blob);
-    report.textContent=base+' · Integrated '+db(metrics.lufs)+' LUFS · Estimated true peak '+db(metrics.truePeak)+' dBTP'+clipping;
-   }catch{report.textContent=base+' · Loudness analysis unavailable'+clipping}
-   textStatus(measure?'Full mix measured.':'WAV downloaded.');
+   await queueWavExport(async()=>{
+    report.textContent=measure?'Measuring the full arrangement…':'Rendering stereo WAV…';
+    let levels;
+    const blob=await studioSong.wav(snapshot,plan,result=>{levels=result},undefined,{floating});
+    if(!measure)download(blob,name+(floating?' - Float master.wav':'.wav'));
+    const db=n=>Number.isFinite(n)?n.toFixed(1):'−∞';
+    const base=snapshot.name+' · '+(measure?'Full mix':floating?'32-bit float master':'Last WAV')+' · Sample peak '+db(20*Math.log10(levels.peak))+' dBFS · RMS '+db(20*Math.log10(levels.rms))+' dBFS';
+    const clipping=!levels.clipped?'':floating?' · Peaks above full scale retained. Lower gain before playback or conversion.':
+     ' · Over full scale before encoding. Lower the master gain or enable the limiter.';
+    try{
+     const metrics=await measureStudioWav(blob);
+     report.textContent=base+' · Integrated '+db(metrics.lufs)+' LUFS · Estimated true peak '+db(metrics.truePeak)+' dBTP'+clipping;
+    }catch{report.textContent=base+' · Loudness analysis unavailable'+clipping}
+    textStatus(measure?'Full mix measured.':'WAV downloaded.');
+   });
   } catch (error) {
    console.error(error);
    if(render)report.textContent='Could not render this mix.';
    textStatus(measure?'Measurement failed. Please try again.':'Export failed. Please try again.');
   } finally {
-   if(render){exportingWav=false;$('analyzeMaster').disabled=$('studioWav').disabled=takingAudio()}
+   if(render){exportingWav=false;$('floatMaster').disabled=$('analyzeMaster').disabled=$('studioWav').disabled=takingAudio()}
    else control.disabled=false;
   }
  }
@@ -11670,18 +13018,22 @@ function mountStudioHelp(){
   target.click();
  };
  $('saveStem').onclick=async e=>{
-  if(takingAudio())return;
-  const button=e.currentTarget,selector=$('stemPart'),part=selector.value,snapshot=structuredClone(project);
+  if(takingAudio()||stemBusy)return;
+  const button=e.currentTarget,selector=$('stemPart'),part=selector.value,snapshot=projectSnapshot();
   const label=selector.selectedOptions[0].textContent;
-  stemBusy=button.disabled=true;textStatus('Rendering '+label+'…');
+  stemBusy=button.disabled=true;
   try{
-   const blob=await studioSong.wav(snapshot,studioSong.plan(snapshot),undefined,/^\d+$/.test(part)?Number(part):part);
-   download(blob,snapshot.name+' - '+label+'.wav');textStatus('Aligned 32-bit float stem downloaded.');
+   await queueWavExport(async()=>{
+    textStatus('Rendering '+label+'…');
+    const blob=await studioSong.wav(snapshot,studioSong.plan(snapshot),undefined,/^\d+$/.test(part)?Number(part):part);
+    download(blob,snapshot.name+' - '+label+'.wav');textStatus('Aligned 32-bit float stem downloaded.');
+   });
   }catch{ textStatus('Stem export failed. Try again.') }
   finally{stemBusy=false;button.disabled=takingAudio()}
  };
  $('studioMidi').onclick = event => exportSong('mid',event.currentTarget);
  $('studioWav').onclick = event => exportSong('wav',event.currentTarget);
+ $('floatMaster').onclick=event=>exportSong('float',event.currentTarget);
  $('analyzeMaster').onclick=event=>exportSong('measure',event.currentTarget);
  function playFromCue(){
   if(mode.hidden){writeSkySection(score());selectedLayer=(world+activeLine)%tracks.length}
@@ -11755,8 +13107,12 @@ function mountStudioHelp(){
  };
  // One revolution per bar. Playback and pointer input share the same
  // rotation so an animation can never override a hand on the record.
- function deckPosition(){
-  const time=currentTime();
+ function showDeckPosition(time){
+  const deckStep=deckPosition(time);
+  const deckLabel='Bar '+barAt(deckStep)+' · Beat '+beatAt(deckStep);
+  if($('deckPosition').textContent!==deckLabel)$('deckPosition').textContent=deckLabel;
+ }
+ function deckPosition(time=currentTime()){
   return time?Math.max(0,time.slot)*steps+time.position:Math.max(0,slotFor(selectedSection))*steps+cueStep;
  }
  function hotCuePosition(){
@@ -11791,17 +13147,17 @@ function mountStudioHelp(){
  $('goHotCue').onclick=()=>{const at=hotCuePosition();if(at>=0)seekDeck(at)};
  const platters=[];
  for(const id of ['cueOpening','cueFinal']){
-  const cue=()=>id==='cueFinal'?Math.floor((columns.length-1)/meter().bar)*meter().bar:0;
+  const cue=()=>id==='cueFinal'?timeline.barInfo(columns.length-1).start:0;
   const deck=$(id), disc=deck.querySelector('.platter'), hint=deck.querySelector('small');
   const turn=2*Math.PI, radiansPerStep=()=>turn/meter().bar;
-  let jog, suppress=false, angle=0, previousStep, playing;
+  let jog, suppress=false, angle=0, previousStep, previousTransport;
   function rotate(value){
    angle=value;
    disc.style.transform='rotate('+angle+'rad)';
   }
   platters.push(step=>{
-   if(playing===transport && !jog)rotate(angle+(step-previousStep)*radiansPerStep());
-   playing=transport;
+   if(previousTransport===transport.id && !jog)rotate(angle+(step-previousStep)*radiansPerStep());
+   previousTransport=transport.id;
    previousStep=step;
   });
   deck.title='Tap to cue · turn the record or drag across its centre to seek';
@@ -11848,7 +13204,9 @@ function mountStudioHelp(){
   deck.onkeydown=e=>{
    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
    e.preventDefault();
-   seekDeck(Math.floor(deckPosition())+(e.key==='ArrowLeft'?-meter().beat:meter().beat));
+   const position=Math.floor(deckPosition()),back=e.key==='ArrowLeft';
+   const beat=timeline.barInfo(back?position-1:position).beat;
+   seekDeck(position+(back?-beat:beat));
   };
  }
 
@@ -11880,13 +13238,13 @@ function mountStudioHelp(){
  };
  $('studioTempo').onchange = event => {
   const bpm = event.target.valueAsNumber;
-  if (Number.isInteger(bpm) && bpm >= 48 && bpm <= 144 && bpm !== project.bpm) {
+  if (Number.isFinite(bpm) && bpm >= 48 && bpm <= 144 && bpm !== timeline.bpmAt(0)) {
    stop();
    remember();
-   project.bpm = bpm;
+   studioSong.setTempo(project,bpm);
    syncMixer();
    update();
-  } else event.target.value = project.bpm;
+  } else event.target.value = timeline.bpmAt(0);
  };
  $('studioBeat').onchange = event => {
   beatBank = Number(event.target.value);
@@ -11904,7 +13262,7 @@ function mountStudioHelp(){
  document.addEventListener('moonwake:painting',event => {
   if (!mode.hidden && project.world === event.detail) updatePainting();
  });
- document.addEventListener('visibilitychange',() => { if(document.hidden&&!mode.hidden){leaveBooth();stop()} });
+ document.addEventListener('visibilitychange',() => { if(document.hidden&&!mode.hidden){retireWarmAudio();leaveBooth();stop()} });
  window.addEventListener('hashchange',() => closeMode(false),true);
  window.addEventListener('pagehide',() => { if (!mode.hidden) { leaveBooth();endGesture();stop(); } });
  if(copyCode){
@@ -11936,7 +13294,7 @@ function mountStudioHelp(){
  const ua = navigator.userAgent;
  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
  const android = /Android/.test(ua);
- let promptEvent, installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+ let promptEvent, installed = appWindow;
  let offline = 'Preparing offline play…';
  function setStatus(text) {
   offline = text;
@@ -11958,52 +13316,86 @@ function mountStudioHelp(){
 
  if (installed) return;
  window.addEventListener('beforeinstallprompt', event => {
+  if (installed) return;
   event.preventDefault();
   promptEvent = event;
   showPrompt();
  });
- window.addEventListener('appinstalled', () => {
+ function finishInstall() {
+  if (installed) return;
   installed = true;
   promptEvent = null;
+  $('installApp')?.remove();
   $('installMoonwake')?.remove();
   $('saveInstall')?.remove();
-  if ($('installDetails')) panel.close();
+  if ($('installDetails') && panel.open) panel.close();
+  resize();
   announce('Moonwake installed.');
+ }
+ window.addEventListener('appinstalled', finishInstall);
+ standaloneDisplay.addEventListener?.('change', event => {
+  if (event.matches) finishInstall();
  });
+ async function install() {
+  if (installed) return;
+  if (!promptEvent) return openInstall();
+  // The browser requires a user gesture and each prompt can only be used once.
+  const prompt = promptEvent;
+  promptEvent = null;
+  showPrompt();
+  try {
+   await prompt.prompt();
+  } catch {
+   if (!installed) openInstall();
+  }
+ }
  function showPrompt() {
   const control = $('installNow');
-  if (!control || !promptEvent) return;
-  control.hidden = false;
-  control.onclick = async () => {
-   const prompt = promptEvent;
-   promptEvent = null;
-   control.hidden = true;
-   try { await prompt.prompt(); } catch { /* Manual instructions remain visible. */ }
-  };
+  if (!control) return;
+  control.hidden = !promptEvent;
+  $('installSteps').hidden = !!promptEvent;
+  control.onclick = install;
  }
  function instructions() {
   if (ios)
-   return 'In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown and tap <b>Add</b>.';
+   return 'In Safari, tap <b>Share → Add to Home Screen</b>. Enable <b>Open as Web App</b> if shown, then tap <b>Add</b>.';
   if (android)
-   return 'In Chrome, open the <b>⋮</b> menu and choose <b>Add to Home screen</b>, then <b>Install</b>.';
+   return 'Open the browser menu <b>⋮</b> and choose <b>Install app</b>. If you see <b>Add to Home screen</b> or <b>Install and create shortcut</b>, choose <b>Install</b>.';
   if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua))
    return 'In Safari, choose <b>File → Add to Dock</b>, then <b>Add</b>.';
-  return 'Open this page in Chrome or Edge and choose the <b>Install</b> icon in the address bar or the install option in the browser menu.';
+  return 'Choose <b>Install</b> in your browser menu. If it’s missing, open Moonwake in Chrome or Edge.';
  }
  function openInstall() {
   if (!$('tintMenu').hidden) $('openTint').click();
+  // The shared dialog normally lives inside Sky, which is hidden in Studio.
+  if ($('instrument').hidden && panel.parentElement === $('instrument')) {
+   document.body.append(panel);
+   panel.addEventListener('close', () => $('instrument').append(panel), {once:true});
+  }
+  panel.setAttribute('aria-label','Install Moonwake');
+  panel.addEventListener('close', () => panel.removeAttribute('aria-label'), {once:true});
   openBox('Install Moonwake',
-   '<div id="installDetails"><img src="icons/moonwake-192.png" alt=""><p>Open Sky and Studio from your device.<small id="offlineStatus" role="status"></small></p></div>'+
-   '<p>'+instructions()+'</p><button type="button" id="installNow" class="primary" hidden>Install app</button>'+
-   '<details id="desktopApps"'+(ios||android?'':' open')+'><summary>Desktop installers</summary>'+
+   '<div id="installDetails"><img src="icons/moonwake-192.png" alt=""><p>Open Moonwake in its own window.<small id="offlineStatus" role="status"></small></p></div>'+
+   '<button type="button" id="installNow" class="primary" hidden>Install app</button><p id="installSteps">'+instructions()+'</p>'+
+   '<details id="desktopApps"><summary>Other downloads</summary>'+
    '<div><a href="'+release+'Moonwake-Setup.exe" target="_blank" rel="noopener">Windows .exe</a>'+
    '<a href="'+release+'moonwake_all.deb" target="_blank" rel="noopener">Linux .deb</a></div>'+
-   '<p class="fine">Windows uses Edge or Chrome. Debian and Ubuntu use Chromium or Chrome. These installers are unsigned. Check the <a href="'+release+'SHA256SUMS.txt" target="_blank" rel="noopener">SHA-256 checksums</a> before opening.</p></details>'+
+   '<p class="fine">Windows uses Edge or Chrome. Debian and Ubuntu use Chromium or Chrome. These installers are unsigned. Check the <a href="'+release+'SHA256SUMS.txt" target="_blank" rel="noopener">SHA-256 checksums</a> before opening.</p>'+
    '<a id="installDownload" href="Moonwake.html" download="Moonwake.html">Download offline player (.html)</a>'+
-   '<p class="fine">Open the file in a browser to play offline. The leaderboard needs internet.</p>');
+   '<p class="fine">Open the file in a browser to play offline. The leaderboard needs internet.</p></details>');
   setStatus(offline);
   showPrompt();
  }
+ panel.addEventListener('keydown', event => {
+  if ($('installDetails')) event.stopPropagation(); // Keep Studio shortcuts out of the dialog.
+ });
+ const entry = document.createElement('button');
+ entry.type = 'button';
+ entry.id = 'installApp';
+ entry.innerHTML = icon('download')+'Install app';
+ entry.onclick = install;
+ document.querySelector('header').append(entry);
+ resize();
  const adjust = document.createElement('button');
  adjust.type = 'button';
  adjust.id = 'installMoonwake';

@@ -8,6 +8,10 @@ Connect a microphone on HTTPS or localhost, wear headphones and check the input 
 
 **Hear original** and **Hear effects** solo the dry and treated takes through the same master. **Bypass effects** keeps the original in the arrangement. **Mute vocal** leaves the take in the project. Press **Record again** for a replacement. Undo restores the previous take during the editing session.
 
+## Recording with an interface
+
+Choose **Audio input** and **Input channel**, connect, then check the reported format and level. Each lane records one mono signal. Some browsers expose only a stereo pair. Use **Studio output** where the browser offers that control. Follow the [loopback procedure](studio-hardware.md#align-a-recording) with monitoring off to measure the delay before recording. **Take advance (ms)** changes playback and export alignment for the selected lane. The original samples stay intact.
+
 ## Hear your voice while recording
 
 1. Connect wired headphones and set them as the current output. Check the system volume first. The browser plays through the selected device, which may be speakers. Start low to avoid feedback.
@@ -25,11 +29,11 @@ For a rhythmic pocket, listen to phrase attacks against the kick and snare. Nudg
 
 ## Record, edit and recover
 
-- Choose **Audio input** and **Input channel** for an interface. Input 1 and Input 2 isolate the corresponding channel. Mono mix uses the browser's mono capture. Device names may appear only after microphone permission. **Studio output** is available where the browser offers output selection. For an interface with direct monitoring, choose either its hardware monitor or Studio’s software monitor to avoid a doubled headphone signal. [Ableton routing and monitoring](https://www.ableton.com/en/manual/routing-and-i-o/) · [Browser device enumeration](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices)
+- Choose **Audio input** and **Input channel** for an interface. Numbered inputs isolate the corresponding channel when the device and browser expose it. Mono mix uses the browser's mono capture. Device names may appear only after microphone permission. **Studio output** is available where the browser offers output selection. For an interface with direct monitoring, choose either its hardware monitor or Studio’s software monitor to avoid a doubled headphone signal. [Ableton routing and monitoring](https://www.ableton.com/en/manual/routing-and-i-o/) · [Browser device enumeration](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices)
 - Choose a lane and record or import an audio file that the browser can decode. Import accepts up to 160 seconds per lane and offers a mono mix or an isolated left or right channel. If the mix cancels or the selected audio is silent, your take stays unchanged. Choose a different **File channel** and import again. For a multichannel session recorded elsewhere, bring in the isolated vocal takes. Place a take at song start or at the first occurrence of a section.
 - Use the waveform and millisecond fields to trim the head or tail and apply fades. The selected audio begins at the lane’s placement. Dry audio stays intact for later edits. Each lane has its own correction, low cut, presence, compression, de-essing, drive, air, space, delay, pan and level.
 - Under **Save and reuse vocal chains**, name a chain to store its effects in the project. Applying it to another lane preserves the destination key, scale, level, pan and timing. The same name updates that chain. Undo restores the earlier settings.
-- The rendered room follows its impulse length and pre-delay. Delay repeats follow tempo and the preset subdivision until their level falls at least 80 dB below the first repeat. Vocal stems and the master share the same export boundaries.
+- The rendered room follows its impulse length and pre-delay. Delay repeats follow the base project tempo and the preset subdivision until their level falls at least 80 dB below the first repeat. Vocal stems and the master share the same export boundaries.
 - Use **Project versions** to save named snapshots in this browser. **Save project** downloads all three original takes and their edit settings in a portable JSON file. **Open project** and **Open version** support Undo. The mixer exports the vocal bus or individual aligned, stereo vocal stems. MIDI exports the note arrangement.
 
 ## Ten starting points
