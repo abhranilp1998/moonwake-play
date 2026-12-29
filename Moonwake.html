@@ -2367,14 +2367,20 @@ const gain=(c,v,dest)=>{let n=c.createGain();n.gain.value=v;n.connect(dest);retu
 // Reuse a bounded set of pitched samples across device reconnects,
 // offline renders and the live player. Studio keeps its own chromatic cache.
 const skySamples=new Map();
-// On the tablet the default interactive route only allows 4 ms per buffer.
-// Chrome on the SM-X510 maps a 12 ms request to 640 frames at 48 kHz.
-// Keep the native rate and a larger fallback for Sky and fixed-block engines.
+// Keep Android's live Studio mixer on one native render path. At 48 kHz
+// the tablet supplies 192 frames per interactive callback (two 96-frame
+// bursts). A matching quantum avoids alternating one and two graph pulls.
+// Sky, older engines and a retry after an underrun keep their headroom.
+const monitorContexts=new WeakSet();
 function liveAudioContext(fastStudio=false){
  const Context=window.AudioContext||window.webkitAudioContext;
  if(navigator.userAgentData?.platform==='Android'||/Android/i.test(navigator.userAgent)){
   if(fastStudio&&'renderQuantumSize' in Context.prototype&&'playbackStats' in Context.prototype){
-   try{return new Context({latencyHint:.012,renderSizeHint:640})}
+   try{
+    const context=new Context({latencyHint:.004,renderSizeHint:192});
+    monitorContexts.add(context);
+    return context;
+   }
    catch(error){if(error.name!=='NotSupportedError'&&error.name!=='TypeError')throw error}
   }
   try{return new Context({latencyHint:.024})}
@@ -2431,6 +2437,39 @@ function connectEchoReturn(c,source,output){
  return extra;
 }
 let reflectionLevel=.5;
+// A small Schroeder room for interactive Android monitoring. Parallel combs
+// build a decaying field. Different all-pass delays on each side scatter
+// the reflections without pulling either channel across the stereo image.
+function monitorRoom(c,output){
+ const input=c.createGain(),sum=c.createGain(),split=c.createChannelSplitter(2),merge=c.createChannelMerger(2);
+ // Match the wet energy of the normalized three-second stereo impulse.
+ // https://www.w3.org/TR/webaudio-1.1/#dom-convolvernode-normalize
+ const energy=.00125*44100/c.sampleRate*Math.sqrt(3*c.sampleRate);
+ const spans=[.0233,.0297,.0371,.0411];
+ for(const span of spans){
+  const tap=c.createDelay(.1),feedback=Math.exp(-span/.59);
+  tap.delayTime.value=Math.round(span*c.sampleRate)/c.sampleRate;
+  input.connect(tap);
+  tap.connect(gain(c,feedback,tap));
+  tap.connect(gain(c,energy*Math.sqrt((1-feedback*feedback)/spans.length),sum));
+ }
+ sum.connect(split);
+ for(const side of [0,1]){
+  let path=c.createGain();
+  split.connect(path,side);
+  for(const seconds of (side?[.0143,.0067]:[.0127,.0053])){
+   const delay=c.createDelay(.1),mix=c.createGain(),pass=c.createGain();
+   delay.delayTime.value=Math.round(seconds*c.sampleRate)/c.sampleRate;
+   path.connect(mix);mix.connect(delay);
+   delay.connect(gain(c,.68,mix));
+   path.connect(gain(c,-.68,pass));delay.connect(gain(c,1-.68*.68,pass));
+   path=pass;
+  }
+  path.connect(merge,0,side);
+ }
+ merge.connect(output);
+ return input;
+}
 function studio(c,reflections=reflectionLevel,separateSends=false){
  const limiter=c.createDynamicsCompressor();
  limiter.threshold.value=-15;limiter.knee.value=14;limiter.ratio.value=5;limiter.attack.value=.005;limiter.release.value=.32;
@@ -2446,8 +2485,14 @@ function studio(c,reflections=reflectionLevel,separateSends=false){
  const tap=gain(c,.34,returns);
  const echoOffset=connectEchoReturn(c,low,tap);
  low.connect(gain(c,.28,echo));
- const room=c.createConvolver();
- room.buffer=roomImpulse(c);send.connect(room);room.connect(gain(c,.64,returns));
+ const wet=gain(c,.64,returns);
+ let room;
+ if(separateSends&&monitorContexts.has(c))room=monitorRoom(c,wet);
+ else{
+  room=c.createConvolver();
+  room.buffer=roomImpulse(c);room.connect(wet);
+ }
+ send.connect(room);
  return {c,bus,out,send,echo,echoOffset,room,returns,samples:new Map()};
 }
 // Offline rendering owns a fixed graph. Live playback also needs to retire
@@ -2766,6 +2811,7 @@ const standaloneDisplay=matchMedia('(display-mode: standalone)');
 let appWindow=!!navigator.standalone||standaloneDisplay.matches;
 standaloneDisplay.addEventListener?.('change',e=>{if(e.matches)appWindow=true});
 const sky=$('sky'),ctx=sky.getContext('2d'),water=$('water');
+const touchSky=matchMedia('(any-pointer:coarse)');
 const paintings=worlds.map(()=>{const pic=new Image();pic.alt='';pic.onload=()=>pic.classList.remove('loading');$('scene').append(pic);return pic});
 let portrait;
 let W,H,D,topEdge,bottomEdge,margin,horizon,srcScale,srcTop,srcY;
@@ -2773,6 +2819,7 @@ let ripples=[],lights=[],sparks=[],shooters=[],dust=[],letterTime=0,sceneTimer,s
 let starDensity = 50, starPulseStrength = 1;
 let customStarGlow = null, starGlowColor;
 function updateStarGlow() {
+ lastAtmosphere=-Infinity;
  starGlowColor = customStarGlow || worlds[world].starGlow;
  $('customStarColor').value = starGlowColor;
 }
@@ -2786,6 +2833,7 @@ const starDust = Array.from({length:4800}, (_, i) => ({
 }));
 let starDustLayers = [];
 function layOutStarDust() {
+ lastAtmosphere=-Infinity;
  const height = H * Math.min(.53, horizon);
  const baseline = Math.min(starDust.length / 2, Math.ceil(W * height / 795));
  const count = Math.round(baseline * starDensity / 50);
@@ -2893,8 +2941,10 @@ function resize(){
  if($('instrument').hidden)return;
  const oldW=W,oldTop=topEdge,oldBottom=bottomEdge;
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
- // Bound fill cost on large Retina displays; score positions stay in CSS pixels.
- D=Math.min(devicePixelRatio,2,Math.sqrt(6000000/(W*H)));
+ // Only the transparent moving layer is redrawn every frame. Keep the
+ // painting and controls at full resolution, and hit testing in CSS pixels.
+ const pixelBudget=touchSky.matches?720000:6000000;
+ D=Math.min(devicePixelRatio,2,Math.sqrt(pixelBudget/(W*H)));
  // Assigning even the same dimensions discards a canvas's backing store.
  if(sky.width!==Math.floor(W*D))sky.width=Math.floor(W*D);
  if(sky.height!==Math.floor(H*D))sky.height=Math.floor(H*D);
@@ -3016,12 +3066,12 @@ function trigger(n,t){
   sparks.push({x,y,t,vx:Math.cos(a)*r,vy:Math.sin(a)*r-32,l:.4+Math.random()*.92});
  }
 }
-function gleam(x,y,r,alpha,clr='#fff4c7'){
+function gleam(x,y,r,alpha,clr='#fff4c7',brush=ctx){
  if(alpha<=0)return;
- ctx.globalAlpha=alpha;ctx.fillStyle=clr;
- ctx.beginPath();ctx.moveTo(x-r*.76,y);
- ctx.quadraticCurveTo(x,y,x,y-r);ctx.quadraticCurveTo(x,y,x+r*.76,y);
- ctx.quadraticCurveTo(x,y,x,y+r);ctx.quadraticCurveTo(x,y,x-r*.76,y);ctx.fill();
+ brush.globalAlpha=alpha;brush.fillStyle=clr;
+ brush.beginPath();brush.moveTo(x-r*.76,y);
+ brush.quadraticCurveTo(x,y,x,y-r);brush.quadraticCurveTo(x,y,x+r*.76,y);
+ brush.quadraticCurveTo(x,y,x,y+r);brush.quadraticCurveTo(x,y,x-r*.76,y);brush.fill();
 }
 // Rasterize each halo once. Radius and brightness only change how it is drawn.
 function makeHalo(color){
@@ -3033,9 +3083,9 @@ function makeHalo(color){
  return image;
 }
 const melodyHalo=makeHalo('255,203,111'),replyHalo=makeHalo('132,218,255');
-function glow(x,y,r,a,image=melodyHalo){
+function glow(x,y,r,a,image=melodyHalo,brush=ctx){
  if(a<=0 || r<=0)return;
- ctx.globalAlpha=a;ctx.drawImage(image,x-r,y-r,2*r,2*r);
+ brush.globalAlpha=a;brush.drawImage(image,x-r,y-r,2*r,2*r);
 }
 function shower(count=6){
  if(reduced)return;
@@ -3123,6 +3173,41 @@ function markBeat(beat){
  if(beat>=0)beatMarks[beat]?.classList.add('sounding');
  markedBeat=beat;
 }
+// Keep one raster of the slowly moving background. The playhead, notes,
+// ripples and sparks still draw on every frame. A new beat refreshes the
+// background immediately, even between twinkle updates.
+let atmosphere,lastAtmosphere=-Infinity,lastPulse=0;
+function drawAtmosphere(ms,clock,starPulse){
+ if(!atmosphere)atmosphere=document.createElement('canvas');
+ if(atmosphere.width!==sky.width)atmosphere.width=sky.width;
+ if(atmosphere.height!==sky.height)atmosphere.height=sky.height;
+ if(ms-lastAtmosphere>=49||starPulse>lastPulse+.1){
+  const brush=atmosphere.getContext('2d');
+  brush.setTransform(D,0,0,D,0,0);
+  brush.clearRect(0,0,W,H);
+  paintAtmosphere(brush,clock,clock,starPulse);
+  lastAtmosphere=ms;lastPulse=starPulse;
+ }
+ ctx.globalAlpha=1;ctx.drawImage(atmosphere,0,0,sky.width/D,sky.height/D);
+}
+function paintAtmosphere(brush,t,clock,starPulse){
+ brush.fillStyle=starGlowColor;
+ for(let i=0;i<starDustLayers.length;i++){
+  brush.globalAlpha=.26+.17*i+(.10+.05*i)*starPulse;
+  brush.fill(starDustLayers[i]);
+ }
+ const twinkling = Math.round(stars.length * starDensity / 100);
+ for(let i=0;i<twinkling;i++){
+  const [x,y,a,phase]=stars[i];
+  const radius=1+2.6*a+(.4+1.15*a)*starPulse;
+  const twinkle=.4+.37*Math.sin(clock*(.6+a)+phase);
+  gleam(W*x,H*y,radius,Math.min(1,twinkle+.32*starPulse),starGlowColor,brush);
+ }
+ if(!reduced)for(const [x,y,r,p] of motes){
+  let px=W*x+Math.sin(t*.3+p)*21,py=H*(.63+y*.21)-((t*r*6+p*36)%(H*.29));
+  glow(px,py,4.5*r,.45+.42*Math.sin(t*r+p),melodyHalo,brush);gleam(px,py,1.6*r,.74,undefined,brush);
+ }
+}
 function frame(ms){
  requestAnimationFrame(frame);
  if($('instrument').hidden||document.hidden)return;
@@ -3139,23 +3224,11 @@ function frame(ms){
  const starPulse=syncLights(t)*starPulseStrength;
  ripples=ripples.filter(r=>t-r.t<3.2);lights=lights.filter(n=>t-n.t<1.3);
  if(!reduced)lake?.frame(t,waterRate(activeMotion,elapsed));ctx.clearRect(0,0,W,H);
- ctx.globalCompositeOperation='lighter';
- ctx.fillStyle=starGlowColor;
- for(let i=0;i<starDustLayers.length;i++){
-  ctx.globalAlpha=.26+.17*i+(.10+.05*i)*starPulse;
-  ctx.fill(starDustLayers[i]);
- }
- const twinkling = Math.round(stars.length * starDensity / 100);
- for(let i=0;i<twinkling;i++){
-  const [x,y,a,phase]=stars[i];
-  const radius=1+2.6*a+(.4+1.15*a)*starPulse;
-  const twinkle=.4+.37*Math.sin(clock*(.6+a)+phase);
-  gleam(W*x,H*y,radius,Math.min(1,twinkle+.32*starPulse),starGlowColor);
- }
- if(!reduced)for(const [x,y,r,p] of motes){
-  let px=W*x+Math.sin(t*.3+p)*21,py=H*(.63+y*.21)-((t*r*6+p*36)%(H*.29));
-  glow(px,py,4.5*r,.45+.42*Math.sin(t*r+p));gleam(px,py,1.6*r,.74);
- }
+ // Additive blending is expensive on mobile GPUs even for small overlapping
+ // stars. These sprites already have an alpha falloff.
+ ctx.globalCompositeOperation=touchSky.matches?'source-over':'lighter';
+ if(!appWindow&&touchSky.matches&&activeMotion&&!reduced)drawAtmosphere(ms,clock,starPulse);
+ else paintAtmosphere(ctx,t,clock,starPulse);
  if(!reduced&&Math.random()<.0016*Math.min(elapsed,33)*.06)shower(1);
  shooters=shooters.filter(s=>t-s.t<s.d);
  for(const s of shooters){
@@ -7202,7 +7275,59 @@ const studioLimiter=(()=>{
   left.set(tailL,left.length-dsp.delay);right.set(tailR,right.length-dsp.delay);
   return buffer;
  }
+ // In the Android interactive path keep the entire graph on the browser's
+ // native audio render thread. The compressor is already doing the musical
+ // gain control. Only catch residual transients at the output here.
+ function connectMonitor(engine,getMix,meter){
+  const {c,out}=engine;
+  const split=c.createChannelSplitter(2),peak=c.createGain();
+  const linked=c.createGain(),control=c.createWaveShaper(),read=c.createAnalyser();
+  // |(L+R)/2| + |(L-R)/2| = max(|L|,|R|). Scale before the
+  // shapers so even peaks far above full scale stay in their input range.
+  const range=16;
+  out.connect(split);
+  for(const sign of [1,-1]){
+   const sum=c.createGain(),right=c.createGain(),abs=c.createWaveShaper();
+   sum.gain.value=.5/range;right.gain.value=sign;
+   split.connect(sum,0);split.connect(right,1);right.connect(sum);
+   abs.curve=new Float32Array([1,0,1]);
+   sum.connect(abs).connect(peak);
+  }
+  peak.connect(control).connect(linked.gain);
+  read.fftSize=4096;peak.connect(read);
+  const samples=new Float32Array(read.fftSize);
+  let ceiling,curve;
+  engine.setLimiter=mix=>{
+   const next=threshold(mix);
+   if(next===ceiling)return;
+   ceiling=next;
+   // Audio-rate changes in gain are shared by both channels. Start the
+   // soft knee just below the ceiling, leaving quiet samples at unity.
+   const half=16384;
+   curve=new Float32Array(2*half+1);
+   if(ceiling){
+    for(let i=Math.floor(half*.9*ceiling/range)+1;i<half;i++){
+     const x=i*range/half/ceiling;
+     curve[half+i]=(.9+.099*Math.tanh(10*(x-.9)))/x-1;
+    }
+    curve[2*half]=-1;
+   }
+   control.curve=curve;
+  };
+  engine.setLimiter(getMix());
+  out.disconnect(c.destination);out.connect(linked).connect(c.destination);
+  const monitor=setInterval(()=>{
+   if(c.state==='closed'){clearInterval(monitor);return}
+   if(c.state!=='running')return;
+   read.getFloatTimeDomainData(samples);
+   let maximum=0;
+   for(let i=0;i<samples.length;i++)maximum=Math.max(maximum,samples[i]);
+   const scale=1+curve[Math.round((1+Math.min(1,maximum))*(curve.length-1)/2)];
+   meter(-Math.round(200*Math.log10(Math.max(1e-8,scale)))/10,Math.round(200*Math.log10(maximum*range*scale))/10);
+  },50);
+ }
  async function connect(engine,getMix,meter){
+  if(monitorContexts.has(engine.c))return connectMonitor(engine,getMix,meter);
   const {c,out}=engine;
   let node,ceiling=threshold(getMix());
   if(c.audioWorklet){
@@ -8313,7 +8438,14 @@ const studioSong = (() => {
   function release(when){
    const decay=patch?.bars ? .09 : .009;
    level.gain.setTargetAtTime(0,when,decay);
-   source.stop(when+(patch?.bars ? .54 : .05));
+   const tail=patch?.bars ? .54 : .05;
+   if(audition&&!offset){
+    // The exponential is still at about -48 dB when a short key stops.
+    // Land every finger at zero, including simultaneous chord releases.
+    level.gain.setValueAtTime(volume*Math.exp(-tail/decay),when+tail);
+    level.gain.linearRampToValueAtTime(0,when+tail+.004);
+    source.stop(when+tail+.004);
+   }else source.stop(when+tail);
   }
   if(event.duration!==undefined)release(at+Math.max(0,(durationSeconds??event.duration*15/audio.bpm)-offset));
   else if(patch?.sustain&&!event.held){
@@ -10357,6 +10489,9 @@ function mountStudioHelp(){
   const releases=new Map();
   control.onpointerdown=event=>{
    if(event.button!==0)return;
+   // A touch already plays on pointerdown. Suppress the compatibility
+   // mouse focus change, which otherwise scrolls a pressed key into view.
+   if(event.pointerType==='touch'&&control.classList.contains('studioKey'))event.preventDefault();
    control.setPointerCapture(event.pointerId);
    releases.set(event.pointerId,press(event));
   };
@@ -10377,7 +10512,31 @@ function mountStudioHelp(){
   // Assistive technology can invoke a button without generating key or pointer events.
   control.onclick=event=>{if(event.detail===0){const release=press(event);release?.()}};
  }
- function playKey(index,pressure,external=false,track=selectedLayer,stamp) {
+ // Each finger is hit-tested separately. Changing key styles inside the
+ // first handler forces style work before Chrome can deliver the next one.
+ // Keep note-on/off synchronous and paint the whole chord together.
+ const keyFeedback=new Map();
+ function paintKey(midi,color){
+  for(const key of [keyButtons[midi],overview[midi]]){
+   if(color)flash(key,color);
+   if(heldPitches.has(midi)){
+    key.style.setProperty('--held-color',color);key.dataset.held='true';
+   }else{
+    delete key.dataset.held;key.style.removeProperty('--held-color');
+   }
+  }
+ }
+ function paintKeyFeedback(){
+  for(const [midi,color] of keyFeedback)paintKey(midi,color);
+  keyFeedback.clear();
+ }
+ function updateKeyFeedback(midi,touch,color){
+  if(!touch&&!keyFeedback.has(midi))return paintKey(midi,color);
+  if(!keyFeedback.size)requestAnimationFrame(paintKeyFeedback);
+  // A quick tap can finish before the next paint. Keep its attack flash.
+  if(color||!keyFeedback.has(midi))keyFeedback.set(midi,color);
+ }
+ function playKey(index,pressure,external=false,track=selectedLayer,stamp,touch=false) {
   const midi = keyBase+index;
   if(!external&&(midi<21||midi>108))return ()=>{};
   // Record the input time before sample generation or visual feedback.
@@ -10391,9 +10550,7 @@ function mountStudioHelp(){
   const color=project.layerStyles?.[track]?.color??tracks[track].color;
   if(keyButtons[midi]){
    heldPitches.set(midi,(heldPitches.get(midi)??0)+1);
-   for(const key of [keyButtons[midi],overview[midi]]){
-    key.style.setProperty('--held-color',color);key.dataset.held='true';flash(key,color);
-   }
+   updateKeyFeedback(midi,touch,color);
   }
   glow(layerButtons[track].choose.querySelector('i'),color);
   const pos=recordPosition(received),owner=project;
@@ -10420,7 +10577,7 @@ function mountStudioHelp(){
     if(left)heldPitches.set(midi,left);
     else{
      heldPitches.delete(midi);
-     for(const key of [keyButtons[midi],overview[midi]]){delete key.dataset.held;key.style.removeProperty('--held-color')}
+     updateKeyFeedback(midi,touch);
     }
    }
    live.then(voice=>{if(voice)voice.release(Math.max(voice.at+.035,voice.source.context.currentTime))});
@@ -12037,7 +12194,11 @@ function mountStudioHelp(){
    let whites=0;
    for(let midi=21;midi<=108;midi++){
     const name=pitchName(midi),black=[1,3,6,8,10].includes(midi%12),key=button('',null,'studioKey');
-    performanceButton(key,e=>playKey(midi-keyBase,e.pointerType==='pen'||e.pointerType==='touch'&&e.pressure!==.5?e.pressure:undefined));
+    performanceButton(key,e=>{
+     const touch=e.pointerType==='touch';
+     const pressure=e.pointerType==='pen'||touch&&e.pressure!==.5?e.pressure:undefined;
+     return playKey(midi-keyBase,pressure,false,selectedLayer,undefined,touch);
+    });
     key.setAttribute('aria-label',name+' note');
     key.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();
      const n=e.key==='Home'?21:e.key==='End'?108:clamp(midi+(e.key==='ArrowLeft'?-1:1),21,108);
@@ -12841,7 +13002,7 @@ function mountStudioHelp(){
    keyboardWidth=width;
   }).observe($('studioKeys'));
   $('followKeys').onclick=()=>{setFollow(!followKeys);notesShown=''};
-  const explore=()=>{if(transport)setFollow(false)};
+  const explore=()=>{if(transport&&followKeys)setFollow(false)};
   keys.addEventListener('pointerdown',explore);keys.addEventListener('keydown',explore);
   keys.addEventListener('wheel',explore,{passive:true});
   let remainder=0;
